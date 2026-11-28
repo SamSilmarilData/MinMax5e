@@ -5,10 +5,14 @@
 //! - [`compile`]: a [`Pack`](mm_load::Pack), a [`Build`](mm_core::Build) and a
 //!   [`RulingSet`](mm_core::RulingSet) give a [`CombatKit`], split into a [`KitShape`]
 //!   (with its `ShapeKey`, [`KitShape::key`]) and [`KitParams`] (with its `ParamsFp`,
-//!   [`KitParams::fp`]), each covering only the Rulings it read; or a [`CompileError`].
+//!   [`KitParams::fp`]), each covering only the Rulings it read, with [`KitLabels`] to name
+//!   its rows and riders by; or a [`CompileError`].
 //! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit`), an
 //!   [`AssumptionSet`](mm_core::AssumptionSet) and a [`Mode`] (Nova, Sustained or both)
-//!   give an [`Evaluation`].
+//!   give an [`Evaluation`]. Each mode's result holds its Round 1 [`TurnPlan`] under the
+//!   optimal Policy at the target AC.
+//! - [`validate`]: a kit and a hand-written [`TurnPlan`] give `Ok` or the first
+//!   [`turn::Illegal`] the plan meets, with its reason.
 //! - [`turn`]: the turn state machine, `legal_steps` and `apply`, and [`turn::Illegal`]: the
 //!   single legality authority (ADR-0012), public so the oracles share it.
 //!
@@ -18,10 +22,12 @@
 mod evaluate;
 mod interp;
 mod kit;
+mod plan;
 pub mod turn;
 
 pub use evaluate::{Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, evaluate};
 pub use kit::{
-    AttackSource, CombatKit, CompileError, KitParams, KitShape, OutcomeDamage, RiderParams,
-    RiderShape, RowParams, RowShape, SlotShape, compile,
+    AttackSource, CombatKit, CompileError, KitLabels, KitParams, KitShape, OutcomeDamage,
+    RiderParams, RiderShape, RowParams, RowShape, SlotShape, compile,
 };
+pub use plan::{Branch, TurnPlan, validate};

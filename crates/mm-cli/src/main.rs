@@ -12,7 +12,9 @@
 //! picks Nova DPR, Sustained DPR over the Assumption Set's Adventuring Day Model, or
 //! both, the default. Every
 //! Ruling takes the pack's default unless the `--rulings` file chooses another option;
-//! the output lists the Rulings the result read, with their options (ADR-0006).
+//! the output lists the Rulings the result read, with their options (ADR-0006). Each mode
+//! prints its Round 1 Turn Plan under the optimal Policy at the target AC, as a tree of
+//! roll outcomes, naming what each step passes up.
 //!
 //! `evaluate` infers the Ruleset from the Build's Content ID prefixes; `validate-packs`
 //! checks against the 2024 Ruleset, the only one `mm-cli` knows. The pack is the
@@ -35,7 +37,10 @@ use miette::NarratableReportHandler;
 use mm_core::{
     AssumptionSet, Build, EncounterProfile, Ruleset, RulingSet, Source, SourceRole, Sources,
 };
-use mm_engine::{CompileError, Evaluation, KillOdds, Mode, ModeResult};
+use mm_engine::turn::{self, Outcome, Step, TurnState};
+use mm_engine::{
+    AttackSource, CombatKit, CompileError, Evaluation, KillOdds, Mode, ModeResult, TurnPlan,
+};
 use mm_load::Pack;
 use mm_rules_2024::Rules2024;
 
@@ -52,9 +57,9 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Evaluate a Build: Nova and Sustained DPR, each with its SD, the least a round deals
-    /// and the Reliability Band at every AC from 10 to 25, and Time-to-kill and Kill
-    /// probability against the target's HP in each encounter, with the Rulings the result
-    /// read. The target is the Encounter Baseline for the Build's level unless
+    /// and the Reliability Band at every AC from 10 to 25, Time-to-kill and Kill
+    /// probability against the target's HP in each encounter, and the Round 1 Turn Plan
+    /// under the optimal Policy at the target AC, with the Rulings the result read. The target is the Encounter Baseline for the Build's level unless
     /// `--assumptions`, `--ac` or `--hp` say otherwise.
     Evaluate(EvaluateArgs),
     /// Load every pack and report problems, then list which in-scope records are
@@ -160,12 +165,12 @@ fn evaluate(args: &EvaluateArgs) -> Result<String> {
         Some(path) => read_rulings(path)?,
         None => RulingSet::default(),
     };
-    let evaluation = match ruleset {
+    let (kit, evaluation) = match ruleset {
         Rules2024::PREFIX => evaluate_in::<Rules2024>(&build, &target.assumptions, &rulings, args)?,
         other => bail!("the Build's Content IDs use Ruleset `{other}`, which mm-cli does not know"),
     };
     match args.format {
-        Format::Text => Ok(render_text(&evaluation, &target)),
+        Format::Text => Ok(render_text(&kit, &evaluation, &target)),
         Format::Ron => {
             let mut ron =
                 ron::ser::to_string_pretty(&evaluation, ron::ser::PrettyConfig::default())
@@ -181,7 +186,7 @@ fn evaluate_in<R: Ruleset>(
     assumptions: &AssumptionSet,
     rulings: &RulingSet,
     args: &EvaluateArgs,
-) -> Result<Evaluation> {
+) -> Result<(CombatKit, Evaluation)> {
     let pack = load_pack::<R>(&args.pack_dirs)?;
     let kit = match (mm_engine::compile(&pack, build, rulings), &args.rulings) {
         (Err(error @ CompileError::Ruling(_)), Some(path)) => {
@@ -190,7 +195,8 @@ fn evaluate_in<R: Ruleset>(
         }
         (kit, _) => kit?,
     };
-    Ok(mm_engine::evaluate(&kit, assumptions, args.mode.into()))
+    let evaluation = mm_engine::evaluate(&kit, assumptions, args.mode.into());
+    Ok((kit, evaluation))
 }
 
 /// The Ruling Set in the RON file at `path`.
@@ -380,7 +386,7 @@ fn collect_ron(dir: &Path, paths: &mut Vec<PathBuf>) -> io::Result<()> {
     Ok(())
 }
 
-fn render_text(evaluation: &Evaluation, target: &Target) -> String {
+fn render_text(kit: &CombatKit, evaluation: &Evaluation, target: &Target) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "{}", target.describe());
     if let Some(nova) = &evaluation.nova {
@@ -388,7 +394,13 @@ fn render_text(evaluation: &Evaluation, target: &Target) -> String {
             1 => "round 1".to_owned(),
             rounds => format!("rounds 1–{rounds}"),
         };
-        render_mode(&mut out, evaluation, &format!("Nova DPR, {rounds}"), nova);
+        render_mode(
+            &mut out,
+            kit,
+            evaluation,
+            &format!("Nova DPR, {rounds}"),
+            nova,
+        );
     }
     if let Some(sustained) = &evaluation.sustained {
         let day = &target.assumptions.adventuring_day;
@@ -408,7 +420,7 @@ fn render_text(evaluation: &Evaluation, target: &Target) -> String {
             day.rounds_per_encounter(),
             day.rounds()
         );
-        render_mode(&mut out, evaluation, &title, sustained);
+        render_mode(&mut out, kit, evaluation, &title, sustained);
     }
     let read: Vec<String> = evaluation
         .rulings
@@ -427,8 +439,15 @@ fn render_text(evaluation: &Evaluation, target: &Target) -> String {
     out
 }
 
-/// One mode's table under `title`, then its kill odds at the target AC.
-fn render_mode(out: &mut String, evaluation: &Evaluation, title: &str, mode: &ModeResult) {
+/// One mode's table under `title`, then its kill odds and Round 1 Turn Plan at the target
+/// AC.
+fn render_mode(
+    out: &mut String,
+    kit: &CombatKit,
+    evaluation: &Evaluation,
+    title: &str,
+    mode: &ModeResult,
+) {
     let _ = writeln!(
         out,
         "{title}, target AC {} (marked >)",
@@ -451,15 +470,35 @@ fn render_mode(out: &mut String, evaluation: &Evaluation, title: &str, mode: &Mo
             lane.ac, lane.dpr, lane.sd, lane.minimum, band.p10, band.p50, band.p90, band.floor
         );
     }
-    let Some(lane) = mode
-        .lanes
-        .iter()
-        .find(|lane| lane.ac == evaluation.target_ac)
-    else {
+    let ac = evaluation.target_ac;
+    let Some(plan) = &mode.turn_plan else {
+        let lanes = mode
+            .lanes
+            .first()
+            .zip(mode.lanes.last())
+            .map_or_else(String::new, |(first, last)| {
+                format!(" (AC {}–{})", first.ac, last.ac)
+            });
+        let _ = writeln!(
+            out,
+            "Round 1 Turn Plan: none, AC {ac} is outside the lanes{lanes}"
+        );
         return;
     };
+    if let Some(lane) = mode.lanes.iter().find(|lane| lane.ac == ac) {
+        render_kill_odds(out, evaluation, &lane.kill);
+    }
+    let _ = writeln!(
+        out,
+        "Round 1 Turn Plan under the optimal Policy, at AC {ac}:"
+    );
+    render_plan(out, kit, TurnState::start(&kit.shape), plan, 1, None);
+}
+
+/// Time-to-kill and Kill probability at the target AC, by encounter.
+fn render_kill_odds(out: &mut String, evaluation: &Evaluation, kill: &[KillOdds]) {
     let (hp, ac) = (evaluation.target_hp, evaluation.target_ac);
-    match lane.kill.as_slice() {
+    match kill {
         [kill] => {
             let _ = writeln!(out, "Against {hp} HP at AC {ac}, by round:");
             render_kill(out, kill, "horizon");
@@ -497,4 +536,93 @@ fn render_kill(out: &mut String, kill: &KillOdds, span: &str) {
     }
     let survives = 1.0 - kill.kill_probability.last().copied().unwrap_or(0.0);
     let _ = writeln!(out, "  survives the {span}: {:.2}%", survives * 100.0);
+}
+
+/// `plan` from `state`, one line per roll's outcome, indented `depth` levels: its steps,
+/// each with what it declines, after `outcome` if a roll led to it.
+fn render_plan(
+    out: &mut String,
+    kit: &CombatKit,
+    state: TurnState,
+    plan: &TurnPlan,
+    depth: usize,
+    outcome: Option<Outcome>,
+) {
+    let mut state = state;
+    let mut words = Vec::new();
+    for &step in &plan.steps {
+        words.extend(declined(kit, state, step));
+        words.push(describe(kit, step));
+        state = turn::apply(&kit.shape, state, step).expect("the Policy's plan is legal");
+    }
+    let lead = outcome.map_or_else(String::new, |outcome| format!("{}: ", name(outcome)));
+    let _ = writeln!(out, "{}{lead}{}", "  ".repeat(depth), words.join(", "));
+    for branch in &plan.then {
+        let after = turn::apply(&kit.shape, state, Step::Roll(branch.outcome))
+            .expect("a pending roll accepts every outcome");
+        render_plan(
+            out,
+            kit,
+            after,
+            &branch.plan,
+            depth + 1,
+            Some(branch.outcome),
+        );
+    }
+}
+
+/// What taking `step` in `state` passes up: each rider, and each attack a crit offers,
+/// that is legal before `step` and not after it. Another slot level of the rider `step`
+/// applies is not passed up.
+fn declined(kit: &CombatKit, state: TurnState, step: Step) -> Vec<String> {
+    let after = turn::apply(&kit.shape, state, step).expect("the Policy's plan is legal");
+    let legal_after = turn::legal_steps(&kit.shape, after);
+    let mut riders = Vec::new();
+    let mut words = Vec::new();
+    for other in turn::legal_steps(&kit.shape, state) {
+        match other {
+            Step::Rider { rider, .. } => {
+                let taken = matches!(step, Step::Rider { rider: r, .. } if r == rider);
+                let still = legal_after
+                    .iter()
+                    .any(|s| matches!(s, Step::Rider { rider: r, .. } if *r == rider));
+                if !taken && !still && !riders.contains(&rider) {
+                    riders.push(rider);
+                    words.push(format!("no {}", kit.labels.rider(rider)));
+                }
+            }
+            Step::Attack { row }
+                if other != step
+                    && kit.shape.rows[usize::from(row)].source
+                        == AttackSource::BonusActionAfterCrit
+                    && !legal_after.contains(&other) =>
+            {
+                words.push(format!("no {}", kit.labels.row(row)));
+            }
+            _ => {}
+        }
+    }
+    words
+}
+
+/// `step` in words.
+fn describe(kit: &CombatKit, step: Step) -> String {
+    match step {
+        Step::Attack { row } => kit.labels.row(row),
+        Step::Roll(outcome) => format!("the roll is a {}", name(outcome)),
+        Step::Rider { rider, slot: None } => kit.labels.rider(rider),
+        Step::Rider {
+            rider,
+            slot: Some(level),
+        } => format!("{} (level-{level} slot)", kit.labels.rider(rider)),
+        Step::EndTurn => "end the turn".to_owned(),
+    }
+}
+
+fn name(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Miss => "miss",
+        Outcome::Hit => "hit",
+        Outcome::Crit => "crit",
+    }
 }

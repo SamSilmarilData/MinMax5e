@@ -21,10 +21,11 @@
 //! a short rest refreshes. [`Dp::after`] is that one rule, for both passes.
 
 use mm_core::AdventuringDayModel;
-use mm_dice::{AcLanes, AttackRoll, Moments, OutcomeOdds, Pmf, RollMode};
+use mm_dice::{AcLanes, AttackRoll, LANE_ACS, Moments, OutcomeOdds, Pmf, RollMode};
 use rustc_hash::FxHashMap;
 
 use crate::kit::{KitParams, KitShape, OutcomeDamage, RowParams};
+use crate::plan::{Branch, TurnPlan};
 use crate::turn::{self, Outcome, Step, TurnState};
 
 /// What one evaluation of a kit over a horizon gives at one AC lane: totals, and one round.
@@ -40,11 +41,13 @@ pub(crate) struct LaneTotals {
 }
 
 /// Evaluates the kit over every round of `day`: the backward pass, then the forward pass.
+/// Also gives the Round 1 Turn Plan under the Policy at lane `plan_ac`, if it has a lane.
 pub(crate) fn totals(
     shape: &KitShape,
     params: &KitParams,
     day: &AdventuringDayModel,
-) -> AcLanes<LaneTotals> {
+    plan_ac: i32,
+) -> (AcLanes<LaneTotals>, Option<TurnPlan>) {
     let odds = params
         .rows
         .iter()
@@ -89,14 +92,18 @@ pub(crate) fn totals(
         policy: FxHashMap::default(),
     };
     let moments = dp.value(0, TurnState::start(shape));
-    AcLanes::from_fn(|ac| {
+    let lanes = AcLanes::from_fn(|ac| {
         let (by_round, one_round) = dp.forward(ac);
         LaneTotals {
             moments: moments[ac],
             by_round,
             one_round,
         }
-    })
+    });
+    let plan = LANE_ACS
+        .contains(&plan_ac)
+        .then(|| dp.plan(plan_ac, TurnState::start(shape)));
+    (lanes, plan)
 }
 
 /// A row's damage by outcome, in `Outcome::ALL` order.
@@ -304,6 +311,37 @@ impl Dp<'_> {
         let share = 1.0 / f64::from(self.rounds);
         let rounds: Vec<(f64, &Pmf)> = each_round.iter().map(|d| (share, d)).collect();
         (by_round, Pmf::mix(&rounds))
+    }
+
+    /// The Turn Plan from `state` in round 1 at lane `ac`, under the Policy: its decisions
+    /// up to the next roll, then a plan for each outcome.
+    fn plan(&self, ac: i32, state: TurnState) -> TurnPlan {
+        let mut state = state;
+        let mut steps = Vec::new();
+        while !state.ended() {
+            if state.pending_roll().is_some() {
+                let then = Outcome::ALL
+                    .into_iter()
+                    .map(|outcome| {
+                        let after = turn::apply(self.shape, state, Step::Roll(outcome))
+                            .expect("a pending roll accepts every outcome");
+                        Branch {
+                            outcome,
+                            plan: self.plan(ac, after),
+                        }
+                    })
+                    .collect();
+                return TurnPlan { steps, then };
+            }
+            let choice = self.policy[&(0, state)][ac];
+            let step = turn::legal_steps(self.shape, state)[choice];
+            steps.push(step);
+            state = turn::apply(self.shape, state, step).expect("legal_steps are legal");
+        }
+        TurnPlan {
+            steps,
+            then: Vec::new(),
+        }
     }
 
     /// Plays round `round` at lane `ac` under the Policy from `starts`, and returns the

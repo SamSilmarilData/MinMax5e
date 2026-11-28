@@ -941,3 +941,76 @@ fn a_day_of_more_rounds_than_a_u32_counts_is_a_clear_error() {
     ));
     assert!(error.contains("more rounds than a u32 counts"), "{error}");
 }
+
+// The Round 1 Turn Plan under the optimal Policy (spec #12, user stories 15 and 16).
+
+/// Each Round 1 Turn Plan section of `text`: its heading, then its indented lines.
+fn turn_plans(text: &str) -> Vec<String> {
+    let mut plans: Vec<String> = Vec::new();
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
+        if line.starts_with("Round 1 Turn Plan") {
+            let mut plan = vec![line];
+            while let Some(next) = lines.next_if(|next| next.starts_with("  ")) {
+                plan.push(next);
+            }
+            plans.push(plan.join("\n"));
+        }
+    }
+    plans
+}
+
+#[test]
+fn each_mode_prints_its_round_1_turn_plan_named_as_the_optimal_policy() {
+    let text = stdout_of(&evaluate("builds/crusader-5.ron", &[]));
+    let plans = turn_plans(&text);
+    assert_eq!(plans.len(), 2, "one per mode:\n{text}");
+    for plan in &plans {
+        assert!(
+            plan.starts_with("Round 1 Turn Plan under the optimal Policy, at AC 16"),
+            "{plan}"
+        );
+    }
+    assert!(!text.contains("Combat Script"), "{text}");
+}
+
+#[test]
+fn the_crusader_s_plan_decides_the_smite_on_each_hit_and_crit_branch() {
+    let text = stdout_of(&evaluate("builds/crusader-5.ron", &["--mode", "nova"]));
+    let plan = &turn_plans(&text)[0];
+    for outcome in ["hit", "crit"] {
+        assert!(
+            plan.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with(&format!("{outcome}: ")) && line.contains("Test Smite (level-")
+            }),
+            "a {outcome} smites somewhere:\n{plan}"
+        );
+    }
+    insta::assert_snapshot!("crusader-5-turn-plan", plan);
+}
+
+#[test]
+fn the_warrior_s_plan_takes_the_crit_gated_bonus_action_attack() {
+    let text = stdout_of(&evaluate("builds/warrior-5.ron", &["--mode", "nova"]));
+    let plan = &turn_plans(&text)[0];
+    assert!(
+        plan.lines().any(|line| line
+            .trim_start()
+            .starts_with("crit: Bonus Action attack (Test Heavy Hitter)")),
+        "{plan}"
+    );
+    insta::assert_snapshot!("warrior-5-turn-plan", plan);
+}
+
+#[test]
+fn a_target_ac_outside_the_lanes_prints_no_turn_plan() {
+    let text = stdout_of(&evaluate_untargeted(
+        "builds/warrior-5.ron",
+        &["--ac", "30", "--mode", "nova"],
+    ));
+    assert!(
+        text.contains("Round 1 Turn Plan: none, AC 30 is outside the lanes (AC 10–25)"),
+        "{text}"
+    );
+}

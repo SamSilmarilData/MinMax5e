@@ -20,11 +20,41 @@ use mm_load::{FeaturesKind, Pack};
 
 use crate::turn::{MAX_RIDERS, MAX_SLOT_LEVEL};
 
-/// A Build compiled for evaluation: its structure and its numbers.
+/// A Build compiled for evaluation: its structure and its numbers, with names to show
+/// them by.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CombatKit {
     pub shape: KitShape,
     pub params: KitParams,
+    pub labels: KitLabels,
+}
+
+/// What to call the rows and riders of a [`KitShape`] when showing a Turn Plan. Neither
+/// fingerprint covers them: they change no result (ADR-0047 amendment).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KitLabels {
+    /// One per row of the shape: how its attack is made.
+    pub rows: Vec<String>,
+    /// One per rider of the shape: the feature that grants it.
+    pub riders: Vec<String>,
+}
+
+impl KitLabels {
+    /// The name of row `row`, or its index if it has none.
+    pub fn row(&self, row: u8) -> String {
+        self.rows
+            .get(usize::from(row))
+            .cloned()
+            .unwrap_or_else(|| format!("row {row}"))
+    }
+
+    /// The name of rider `rider`, or its index if it has none.
+    pub fn rider(&self, rider: u8) -> String {
+        self.riders
+            .get(usize::from(rider))
+            .cloned()
+            .unwrap_or_else(|| format!("rider {rider}"))
+    }
 }
 
 /// What decides which turn states exist and which steps are legal (architecture §2.1).
@@ -235,21 +265,26 @@ pub fn compile<R: Ruleset>(
 
     // Row 0 is the Attack action. A crit-gated Bonus Action attack, if any rider offers
     // one, is row `BONUS_ROW`, with the same weapon.
-    let offers_bonus = gained
+    let offered_by = gained
         .riders
         .iter()
-        .any(|rider| rider.effect == Op::BonusActionAttack);
-    let attacks = if offers_bonus {
-        vec![
-            attack(AttackSource::AttackAction),
-            attack(AttackSource::BonusActionAfterCrit),
-        ]
-    } else {
-        vec![attack(AttackSource::AttackAction)]
-    };
+        .position(|rider| rider.effect == Op::BonusActionAttack)
+        .map(|index| &gained.rider_features[index]);
+    let mut attacks = vec![attack(AttackSource::AttackAction)];
+    let mut row_labels = vec!["attack".to_owned()];
+    if let Some(feature) = offered_by {
+        attacks.push(attack(AttackSource::BonusActionAfterCrit));
+        row_labels.push(format!("Bonus Action attack ({feature})"));
+    }
 
     // The riders applied as steps of their own, in the order they were gained.
-    let stepped: Vec<&Rider> = gained.riders.iter().filter(|r| is_stepped(r)).collect();
+    let (stepped, rider_labels): (Vec<&Rider>, Vec<String>) = gained
+        .riders
+        .iter()
+        .zip(&gained.rider_features)
+        .filter(|(rider, _)| is_stepped(rider))
+        .map(|(rider, feature)| (rider, feature.clone()))
+        .unzip();
     if stepped.len() > MAX_RIDERS {
         return Err(CompileError::TooManyRiders(stepped.len()));
     }
@@ -282,6 +317,10 @@ pub fn compile<R: Ruleset>(
             rows: param_rows,
             riders: rider_params,
             rulings: recorder.params,
+        },
+        labels: KitLabels {
+            rows: row_labels,
+            riders: rider_labels,
         },
     })
 }
@@ -522,6 +561,8 @@ fn not_in_pack<K: Kind>(id: &ContentId) -> CompileError {
 #[derive(Debug)]
 struct Gained {
     riders: Vec<Rider>,
+    /// The feature each of `riders` came from, by name.
+    rider_features: Vec<String>,
     attacks_per_action: u8,
     weapon_mastery: bool,
 }
@@ -530,6 +571,7 @@ impl Default for Gained {
     fn default() -> Self {
         Gained {
             riders: Vec::new(),
+            rider_features: Vec::new(),
             attacks_per_action: 1,
             weapon_mastery: false,
         }
@@ -569,6 +611,7 @@ impl Gained {
                 reason,
             })?;
             self.riders.push(rider.clone());
+            self.rider_features.push(feature.to_owned());
         }
         for grant in grants {
             match *grant {

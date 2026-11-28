@@ -439,7 +439,8 @@ crates/
                   owns the Fetcher port
   mm-engine       (depends on mm-load for Pack<R>)
                   compile: Build → CombatKit → (KitShape, KitParams) ★, records the Rulings read
-                  turn:    TurnState, legal_steps, apply, validate → Illegal(reason)  (pub, for oracles)
+                  turn:    TurnState, legal_steps, apply → Illegal(reason)  (pub, for oracles)
+                  plan:    TurnPlan; validate (facade) replays one through turn → Illegal(reason)
                   interp:  hash-map DP over lanes; the permanent differential reference
                   trace ★: KitShape → Tape (canonicalisation, multi-root, liveness slots)
                   reduce ★: unique-table reduction + liveness slot allocation
