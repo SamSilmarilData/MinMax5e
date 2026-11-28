@@ -53,6 +53,15 @@ fn sustained(kit: &CombatKit) -> Vec<LaneResult> {
         .lanes
 }
 
+/// `kit` with one more to-hit on every row.
+fn one_more_to_hit(kit: &CombatKit) -> CombatKit {
+    let mut sharper = kit.clone();
+    for row in &mut sharper.params.rows {
+        row.to_hit += 1;
+    }
+    sharper
+}
+
 /// Asserts that E (per round, over the same rounds) of `more` is at least that of `less` at
 /// every lane.
 fn assert_never_lower(what: &str, more: &[LaneResult], less: &[LaneResult]) {
@@ -64,10 +73,7 @@ fn assert_never_lower(what: &str, more: &[LaneResult], less: &[LaneResult]) {
 proptest! {
     #[test]
     fn one_more_to_hit_equals_one_less_ac_bit_for_bit(kit in strategy::kits()) {
-        let mut sharper = kit.clone();
-        for row in &mut sharper.params.rows {
-            row.to_hit += 1;
-        }
+        let sharper = one_more_to_hit(&kit);
         let before = nova(&kit, 2);
         let after = nova(&sharper, 2);
         // Lane `i` is AC 10 + i: AC `a` with one more to-hit is AC `a − 1` without it.
@@ -91,10 +97,7 @@ proptest! {
     #[test]
     fn one_more_to_hit_never_lowers_e(kit in strategy::kits()) {
         prop_assume!(relations::of_kit(&kit.shape).contains(&Relation::ToHitPlusOne));
-        let mut sharper = kit.clone();
-        for row in &mut sharper.params.rows {
-            row.to_hit += 1;
-        }
+        let sharper = one_more_to_hit(&kit);
         assert_never_lower("one more to-hit", &nova(&sharper, 2), &nova(&kit, 2));
     }
 

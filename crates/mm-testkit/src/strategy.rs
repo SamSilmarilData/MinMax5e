@@ -1,5 +1,6 @@
 //! proptest strategies for Kit Shapes, resource declarations and Kit Params (spec #12): small
-//! raw kits for the relation catalogue ([`crate::relations`]) to run on.
+//! raw kits for the relation catalogue ([`crate::relations`]) to run on. "Strategy" here is
+//! proptest's word for a generator, not a Policy.
 //!
 //! Each part of a kit is drawn on its own at its largest size and then cut to fit, rather
 //! than drawn from what another part came out as, so each part shrinks on its own: a
@@ -18,18 +19,18 @@ use mm_engine::{
     AttackSource, CombatKit, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
     RiderShape, RowParams, RowShape, SlotShape,
 };
-use proptest::array::uniform2;
+use proptest::array::uniform;
 use proptest::collection::vec;
 use proptest::prelude::*;
 
 /// The most riders a generated kit has.
-pub const MAX_RIDERS: usize = 2;
+pub const MAX_GENERATED_RIDERS: usize = 2;
 
 /// The highest slot level a generated kit has slots at.
-pub const MAX_SLOT_LEVEL: usize = 2;
+pub const MAX_GENERATED_SLOT_LEVEL: usize = 2;
 
 /// The most slots a generated kit has at one level.
-pub const MAX_SLOTS: u8 = 2;
+pub const MAX_GENERATED_SLOTS: u8 = 2;
 
 /// Generated kits: a Kit Shape and Kit Params that fit it, with default labels.
 pub fn kits() -> impl Strategy<Value = CombatKit> {
@@ -41,15 +42,15 @@ pub fn kits() -> impl Strategy<Value = CombatKit> {
 }
 
 /// Generated Kit Shapes: one or two attacks an Attack action, a crit-gated Bonus Action
-/// attack or not, up to [`MAX_RIDERS`] riders that each row triggers or not, and spell
+/// attack or not, up to [`MAX_GENERATED_RIDERS`] riders that each row triggers or not, and spell
 /// slots under a generated [`resource_decls`] declaration.
 pub fn kit_shapes() -> impl Strategy<Value = KitShape> {
     (
         1..=2_u8,
         any::<bool>(),
-        uniform2(row_parts()),
-        vec(rider_shapes(), 0..=MAX_RIDERS),
-        vec(0..=MAX_SLOTS, 0..=MAX_SLOT_LEVEL),
+        uniform::<_, ROWS>(row_parts()),
+        vec(rider_shapes(), 0..=MAX_GENERATED_RIDERS),
+        vec(0..=MAX_GENERATED_SLOTS, 0..=MAX_GENERATED_SLOT_LEVEL),
         resource_decls(),
     )
         .prop_map(
@@ -146,23 +147,27 @@ pub fn rider_shapes() -> impl Strategy<Value = RiderShape> {
 /// its hit grants advantage.
 #[derive(Debug, Clone)]
 struct RowParts {
-    riders: [bool; MAX_RIDERS],
+    riders: [bool; MAX_GENERATED_RIDERS],
     hit_grants_advantage: bool,
 }
 
 fn row_parts() -> impl Strategy<Value = RowParts> {
-    (uniform2(any::<bool>()), any::<bool>()).prop_map(|(riders, hit_grants_advantage)| RowParts {
+    (uniform(any::<bool>()), any::<bool>()).prop_map(|(riders, hit_grants_advantage)| RowParts {
         riders,
         hit_grants_advantage,
     })
 }
 
+/// The most rows a generated kit has: the Attack action's, and the crit-gated Bonus
+/// Action attack's.
+const ROWS: usize = 2;
+
 /// The numbers for the largest shape, cut to fit a smaller one.
 #[derive(Debug, Clone)]
 struct ParamsParts {
-    rows: [RowParams; 2],
+    rows: [RowParams; ROWS],
     /// Per rider, its damage with each slot level.
-    riders: [[OutcomeDamage; MAX_SLOT_LEVEL]; MAX_RIDERS],
+    riders: [[OutcomeDamage; MAX_GENERATED_SLOT_LEVEL]; MAX_GENERATED_RIDERS],
 }
 
 impl ParamsParts {
@@ -192,7 +197,7 @@ impl ParamsParts {
 }
 
 fn params_parts() -> impl Strategy<Value = ParamsParts> {
-    (uniform2(row_params()), uniform2(uniform2(rider_damage())))
+    (uniform(row_params()), uniform(uniform(rider_damage())))
         .prop_map(|(rows, riders)| ParamsParts { rows, riders })
 }
 

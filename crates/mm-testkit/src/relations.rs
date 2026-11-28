@@ -6,19 +6,23 @@
 //! kind declares only what its own rules guarantee:
 //!
 //! - **Rows** ([`of_row`]) declare every kit-wide relation, except that a row whose hit
-//!   grants advantage carries something past the turn. A crit-gated Bonus Action row also
-//!   declares that enabling it is never worse: taking it is the Policy's choice.
+//!   grants advantage carries that advantage past the turn, so it does not declare
+//!   [`Relation::SustainedIsOneRound`]. A crit-gated Bonus Action row also declares that
+//!   enabling it is never worse: taking it is the Policy's choice.
 //! - **Riders** ([`of_rider`]) declare a better roll never worse only if they cannot make a
-//!   hit cost more than a miss: not one triggered by a miss (it pays for missing), and not a
-//!   mandatory one that is limited (it must take the first roll it can, which may spend a
-//!   once-per-turn use a later crit would pay more for) or costly (it must spend what
-//!   another step might want). Enabling a rider on a row is never worse unless it is such a
-//!   mandatory one.
-//! - **Spell slots** ([`of_slots`]) declare every kit-wide relation, but outlast a turn if
-//!   there are any.
+//!   hit cost more than a miss: not one triggered by a miss (it pays for missing); not a
+//!   mandatory one that costs something (it must spend what another step might want); and
+//!   not a mandatory limited one triggered by a hit (it must take the first hit, which may
+//!   spend a once-per-turn use a later crit would pay more for). A mandatory limited rider
+//!   triggered by a crit pays the same on any crit, so it declares them. Enabling a rider on
+//!   a row is never worse unless it is mandatory and limited or costly.
+//! - **The spell-slot resource** ([`of_slots`]), read from the kit's [`SlotShape`]: the
+//!   spend cap and refresh point its `ResourceDecl` gives a kit, with the slots the kit
+//!   has. It declares every kit-wide relation, but outlasts a turn if there are any slots.
 //!
-//! A kit-wide relation runs on a kit only if every row, rider and the slots declare it
-//! ([`of_kit`]). One about a single rider or row runs where that rider or row declares it.
+//! A kit-wide relation runs on a kit only if every row, every rider some row triggers and
+//! the slots declare it ([`of_kit`]): a rider no row triggers is never applied. One about a
+//! single rider or row runs where that rider or row declares it.
 
 use mm_core::effect::Stage;
 use mm_engine::{AttackSource, KitShape, RiderShape, RowShape, SlotShape};
@@ -61,7 +65,8 @@ pub const KIT_WIDE: [Relation; 6] = [
 
 /// The relations `rider` declares.
 pub fn of_rider(rider: &RiderShape) -> Vec<Relation> {
-    let forced_with_a_catch = !rider.optional && (rider.limit.is_some() || !rider.costs.is_empty());
+    let mandatory_and_costly = !rider.optional && !rider.costs.is_empty();
+    let mandatory_and_limited = !rider.optional && rider.limit.is_some();
     let mut declared = vec![
         Relation::ExtraSlot,
         Relation::ExtraRound,
@@ -69,10 +74,15 @@ pub fn of_rider(rider: &RiderShape) -> Vec<Relation> {
         Relation::SustainedIsOneRound,
         Relation::MoreRiderDamage,
     ];
-    if rider.on != Stage::AttackMiss && !forced_with_a_catch {
+    let better_roll_never_worse = match rider.on {
+        Stage::AttackMiss => false,
+        Stage::AttackHit => !mandatory_and_costly && !mandatory_and_limited,
+        Stage::AttackCrit => !mandatory_and_costly,
+    };
+    if better_roll_never_worse {
         declared.extend([Relation::AcPlusOne, Relation::ToHitPlusOne]);
     }
-    if !forced_with_a_catch {
+    if !mandatory_and_costly && !mandatory_and_limited {
         declared.push(Relation::EnableRider);
     }
     declared
@@ -101,14 +111,19 @@ pub fn of_slots(slots: &SlotShape) -> Vec<Relation> {
         .collect()
 }
 
-/// The kit-wide relations that hold for `shape`: those every row, rider and the slots
-/// declare.
+/// The kit-wide relations that hold for `shape`: those every row, every rider some row
+/// triggers, and the slots declare.
 pub fn of_kit(shape: &KitShape) -> Vec<Relation> {
     let declared = shape
         .rows
         .iter()
         .map(of_row)
-        .chain(shape.riders.iter().map(of_rider))
+        .chain(
+            (0..)
+                .zip(&shape.riders)
+                .filter(|(index, _)| shape.rows.iter().any(|row| row.riders.contains(index)))
+                .map(|(_, rider)| of_rider(rider)),
+        )
         .chain([of_slots(&shape.slots)])
         .collect::<Vec<_>>();
     KIT_WIDE
