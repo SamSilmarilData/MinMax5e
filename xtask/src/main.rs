@@ -12,7 +12,8 @@
 //! `leak-scan`, `glossary` and `comment-width` read tracked files as staged in the git
 //! index, which is what a commit records, so an edit counts once it is staged. The
 //! pre-commit hook in `.githooks` runs them, with the other fast guards, at that moment,
-//! and `wasm` when a staged change touches a manifest, the lock file or cargo config.
+//! and `wasm` when a staged change touches the build configuration (the hook lists the
+//! files).
 
 mod adr;
 mod comment_width;

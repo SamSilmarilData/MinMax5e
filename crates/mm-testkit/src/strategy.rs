@@ -48,6 +48,7 @@ pub struct Sizes {
     /// Attack rows: 1 for the Attack action's alone, 2 with the crit-gated Bonus Action
     /// attack's.
     pub rows: RangeInclusive<usize>,
+    /// Riders, up to [`MAX_GENERATED_RIDERS`].
     pub riders: RangeInclusive<usize>,
     /// Slot levels the kit has slots at (each with 0 to [`MAX_GENERATED_SLOTS`]).
     pub slot_levels: RangeInclusive<usize>,
@@ -70,8 +71,21 @@ pub fn kits() -> impl Strategy<Value = CombatKit> {
     kits_of(Sizes::default())
 }
 
-/// Generated kits of `sizes`, each range within [`Sizes::default`]'s.
+/// Generated kits of `sizes`.
+///
+/// # Panics
+/// If a range of `sizes` is empty or reaches outside [`Sizes::default`]'s.
 pub fn kits_of(sizes: Sizes) -> impl Strategy<Value = CombatKit> {
+    let all = Sizes::default();
+    let within = |range: &RangeInclusive<usize>, of: &RangeInclusive<usize>| {
+        !range.is_empty() && of.contains(range.start()) && of.contains(range.end())
+    };
+    assert!(
+        within(&sizes.rows, &all.rows)
+            && within(&sizes.riders, &all.riders)
+            && within(&sizes.slot_levels, &all.slot_levels),
+        "sizes {sizes:?} reach outside {all:?}"
+    );
     (kit_shapes_of(sizes), params_parts()).prop_map(|(shape, parts)| CombatKit {
         params: parts.fit(&shape),
         shape,

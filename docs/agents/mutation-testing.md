@@ -9,12 +9,12 @@ The usual case: code in `mm-testkit` (a strategy, the relation catalogue) whose 
 ```sh
 cargo mutants --file crates/mm-testkit/src/relations.rs \
   --test-package mm-engine --baseline skip --timeout 300 -j 4 \
-  -o "$SCRATCH/mutants" -- --test relations
+  -o /tmp/mutants -- --test relations
 ```
 
 - `--test-package` names the crate whose tests run against each mutant. cargo-mutants 27's baseline run ignores it and tests the mutated crate instead, which fails when that crate has no such test target; `--baseline skip` avoids that, so run the test once yourself first, and give `--timeout`, since the baseline normally sets it.
 - Everything after `--` goes to `cargo test`: `--test relations` runs one test target.
-- `-o` sends `mutants.out/` outside the repo; without it, cargo-mutants writes it at the root.
+- `-o` puts `mutants.out/` in a directory outside the repo (any scratch directory will do); without it, cargo-mutants writes it at the repo root.
 
 Code tested in its own crate needs only `--file <path>` and `-- --test <target>`.
 

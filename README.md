@@ -83,7 +83,7 @@ The repo guards, which CI also runs on every push:
 | `cargo xtask adr-check` | Accepted ADRs change only by dated amendment, compared with `main` |
 | `cargo xtask glossary` | No content kind name (Content ID kind, `Kind::NAME`, `Record` or `Encoding` variant) is a term [`GLOSSARY.md`](GLOSSARY.md) says to avoid |
 | `cargo xtask comment-width` | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments |
-| `cargo xtask wasm` | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets. The pre-commit hook runs it when a manifest, the lock file or cargo config is staged |
+| `cargo xtask wasm` | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets. The pre-commit hook runs it when a staged change touches the build configuration; `.githooks/pre-commit` lists the files |
 | `cargo xtask xhash` | Evaluation gives the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH; CI runs it on macOS. The hashed fixture Builds are listed in `xtask/xhash.toml`, which says how to add one |
 | `cargo deny check` | Advisories, licences and banned crates (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)) |
 

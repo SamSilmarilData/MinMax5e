@@ -7,8 +7,8 @@
 //! Cargo's errors print as cargo writes them; the report names what failed.
 //!
 //! A library crate most often stops building for wasm32 through a new dependency, so the
-//! pre-commit hook runs this guard when a staged change touches a manifest, the lock file,
-//! the cargo config or the toolchain file.
+//! pre-commit hook runs this guard when a staged change touches the build configuration;
+//! the hook's own pattern lists the files.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -72,13 +72,12 @@ pub fn run(manifest_path: &Path) -> Result<Outcome> {
         .filter(|name| !NATIVE_ONLY.contains(&name.as_str()))
         .collect();
     if !browser.is_empty() {
-        let status = Command::new(&cargo)
-            .current_dir(root)
-            .args(["check", "--locked", "--target", BROWSER_TARGET])
-            .args(browser.iter().map(|name| format!("--package={name}")))
-            .status()
-            .context("running cargo check")?;
-        if !status.success() {
+        let packages = browser.iter().map(|name| format!("--package={name}"));
+        let mut args: Vec<OsString> = ["--locked", "--target", BROWSER_TARGET]
+            .map(OsString::from)
+            .into();
+        args.extend(packages.map(OsString::from));
+        if !cargo_check(&cargo, root, args)? {
             report.push(Check::Browser.problem(
                 browser.join(", "),
                 format!("do not all build for {BROWSER_TARGET}; cargo's errors are above"),
@@ -91,15 +90,13 @@ pub fn run(manifest_path: &Path) -> Result<Outcome> {
     std::fs::write(canary.join("Cargo.toml"), CANARY_MANIFEST)?;
     std::fs::write(canary.join("src/lib.rs"), CANARY_LIB)?;
     for target in CANARY_TARGETS {
-        let status = Command::new(&cargo)
-            .current_dir(root)
-            .arg("check")
-            .arg("--manifest-path")
-            .arg(canary.join("Cargo.toml"))
-            .args(["--target", target])
-            .status()
-            .context("running cargo check on the canary")?;
-        if !status.success() {
+        let args = [
+            OsString::from("--manifest-path"),
+            canary.join("Cargo.toml").into_os_string(),
+            OsString::from("--target"),
+            OsString::from(target),
+        ];
+        if !cargo_check(&cargo, root, args)? {
             report.push(Check::Simd128.problem(
                 ".cargo/config.toml",
                 format!("simd128 is not enabled for {target}"),
@@ -114,6 +111,22 @@ pub fn run(manifest_path: &Path) -> Result<Outcome> {
             CANARY_TARGETS.join(" and ")
         ),
         "Fix cargo's errors above: every crate but the native CLI and xtask must build for \
-         the browser (ADR-0042).",
+         the browser (ADR-0042), and `.cargo/config.toml` must enable simd128 for both wasm \
+         targets.",
     ))
+}
+
+/// Runs `cargo check` with `args` at `root`, where cargo reads its config; whether it passed.
+fn cargo_check(
+    cargo: &OsString,
+    root: &Path,
+    args: impl IntoIterator<Item = OsString>,
+) -> Result<bool> {
+    let status = Command::new(cargo)
+        .current_dir(root)
+        .arg("check")
+        .args(args)
+        .status()
+        .context("running cargo check")?;
+    Ok(status.success())
 }

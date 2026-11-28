@@ -1,6 +1,6 @@
 # Coding standards
 
-Read during review. Tooling already enforces fmt, clippy (`all` and `pedantic`, the float and hash-map iteration bans in `clippy.toml`; iteration the ban misses, as ADR-0050's amendment lists, is review's to catch), the crate dependency rules (`cargo xtask deps`), the leak scan, content kind names (Content ID kinds, `Kind::NAME`, `Record` and `Encoding` variants) against GLOSSARY.md's _Avoid_ lists (`cargo xtask glossary`; avoided words in prose and other identifiers stay with review), comment width (`cargo xtask comment-width`), ADR immutability (`cargo xtask adr-check`) and native/WebAssembly bit identity of the hashed fixture Builds (`cargo xtask xhash`), so review spends its attention on the judgement calls below.
+Read during review. Tooling already enforces fmt, clippy (`all` and `pedantic`, the float and hash-map iteration bans in `clippy.toml`; iteration the ban misses, as ADR-0050's amendment lists, is review's to catch), the crate dependency rules (`cargo xtask deps`), the wasm32 build of every library crate (`cargo xtask wasm`), the leak scan, content kind names (Content ID kinds, `Kind::NAME`, `Record` and `Encoding` variants) against GLOSSARY.md's _Avoid_ lists (`cargo xtask glossary`; avoided words in prose and other identifiers stay with review), comment width (`cargo xtask comment-width`), ADR immutability (`cargo xtask adr-check`) and native/WebAssembly bit identity of the hashed fixture Builds (`cargo xtask xhash`), so review spends its attention on the judgement calls below.
 
 ## Where the conventions live
 
