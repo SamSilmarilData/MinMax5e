@@ -13,3 +13,7 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## Before `ready-for-agent`
+
+Check each acceptance criterion against the synthetic fixture encodings it relies on (`crates/mm-testkit/fixtures/pack/encodings/`). An encoding's limits and costs decide which `Illegal` reason a plan meets first. For example, a once-per-turn smite never reaches the spend cap.

@@ -144,7 +144,7 @@ fn the_summary_says_untracked_files_got_only_the_simd_check() {
     run.assert_ok();
     let stdout = run.stdout();
     assert!(
-        stdout.contains("1 tracked file(s) clean")
+        stdout.contains("1 staged file(s) clean")
             && stdout.contains("1 untracked file(s) checked for")
             && stdout.contains("only; stage them to scan them fully"),
         "{stdout}"
