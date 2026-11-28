@@ -3,14 +3,24 @@
 //!
 //! - [`rational`]: exact `BigRational` arithmetic, the oracle `mm-dice` is checked against
 //!   (ADR-0023).
-//! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028).
+//! - [`monte_carlo`]: the seeded Monte Carlo oracle, sampled days over the public turn state
+//!   machine under the interpreter's recorded Policy, with the in-tree
+//!   [`SplitMix64`](monte_carlo::SplitMix64) generator; the reference for the interpreter's
+//!   moments (ADR-0056).
+//! - [`replay`]: the replay oracle, every path the interpreter explores sent through
+//!   `turn::apply` (ADR-0012).
+//! - [`day`]: the Adventuring Day Model's boundaries, as both oracles cross them.
+//! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028), and each
+//!   fixture Build compiled on the fixture pack under the 2024 Ruleset.
 //! - [`tolerance`]: the float bounds tests compare within, and their sources.
 //!
-//! `TestRules` arrives with #27. Until then `mm-engine` compiles Builds only under test
-//! through `mm-cli`, because `cargo xtask deps` keeps rules crates out of `mm-engine`,
-//! dev-dependencies included; its own integration tests evaluate raw Kit Shapes and Kit
-//! Params. The Monte Carlo oracle and the proptest strategies arrive with #25 and #26.
+//! `cargo xtask deps` keeps rules crates out of `mm-engine`, dev-dependencies included, so
+//! its integration tests compile fixture Builds through [`fixtures::kit`]. `TestRules`
+//! arrives with #27, and the proptest strategies with #26.
 
+pub mod day;
 pub mod fixtures;
+pub mod monte_carlo;
 pub mod rational;
+pub mod replay;
 pub mod tolerance;

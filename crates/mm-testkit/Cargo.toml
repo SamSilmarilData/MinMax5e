@@ -8,7 +8,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+mm-core = { path = "../mm-core" }
 mm-dice = { path = "../mm-dice" }
+mm-engine = { path = "../mm-engine" }
+mm-load = { path = "../mm-load" }
+mm-rules-2024 = { path = "../mm-rules-2024" }
+ron.workspace = true
 num-bigint.workspace = true
 num-rational.workspace = true
 num-traits.workspace = true
