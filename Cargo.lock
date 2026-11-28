@@ -507,10 +507,15 @@ dependencies = [
 name = "mm-testkit"
 version = "0.0.0"
 dependencies = [
+ "mm-core",
  "mm-dice",
+ "mm-engine",
+ "mm-load",
+ "mm-rules-2024",
  "num-bigint",
  "num-rational",
  "num-traits",
+ "ron",
 ]
 
 [[package]]

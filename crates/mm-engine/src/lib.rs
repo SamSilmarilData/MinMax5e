@@ -14,6 +14,10 @@
 //!   optimal Policy at the target AC.
 //! - [`validate`]: a kit and a hand-written [`TurnPlan`] give `Ok` or the first
 //!   [`turn::Illegal`] the plan meets, with its reason.
+//! - [`explore`]: a kit and an [`AdventuringDayModel`](mm_core::AdventuringDayModel) give
+//!   an [`Exploration`]: the interpreter's backward pass over that day as the oracles see
+//!   it, the Policy it recorded as a lookup from round, [`turn::TurnState`] and AC to a
+//!   [`turn::Step`], and every state it [`Explored`] with the steps it took from it.
 //! - [`turn`]: the turn state machine, `legal_steps` and `apply`, and [`turn::Illegal`]: the
 //!   single legality authority (ADR-0012), public so the oracles share it.
 //!
@@ -21,12 +25,14 @@
 //! canonicalisation yet (step 4).
 
 mod evaluate;
+mod explore;
 mod interp;
 mod kit;
 mod plan;
 pub mod turn;
 
 pub use evaluate::{Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, evaluate};
+pub use explore::{Exploration, Explored, explore};
 pub use kit::{
     AttackSource, CombatKit, CompileError, KitLabels, KitParams, KitShape, OutcomeDamage,
     RiderParams, RiderShape, RowParams, RowShape, SlotShape, compile,

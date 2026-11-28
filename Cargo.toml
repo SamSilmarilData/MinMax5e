@@ -60,3 +60,11 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# The Monte Carlo oracle samples millions of days through the turn state machine; unoptimised,
+# its test takes a minute (#25). Overflow checks and debug assertions stay on.
+[profile.dev.package.mm-engine]
+opt-level = 2
+
+[profile.dev.package.mm-testkit]
+opt-level = 2

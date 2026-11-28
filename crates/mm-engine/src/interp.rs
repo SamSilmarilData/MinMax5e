@@ -24,6 +24,7 @@ use mm_core::AdventuringDayModel;
 use mm_dice::{AcLanes, AttackRoll, LANE_ACS, Moments, OutcomeOdds, Pmf, RollMode};
 use rustc_hash::FxHashMap;
 
+use crate::explore::Explored;
 use crate::kit::{KitParams, KitShape, OutcomeDamage, RowParams};
 use crate::plan::{Branch, TurnPlan};
 use crate::turn::{self, Outcome, Step, TurnState};
@@ -48,49 +49,7 @@ pub(crate) fn totals(
     day: &AdventuringDayModel,
     plan_ac: i32,
 ) -> (AcLanes<LaneTotals>, Option<TurnPlan>) {
-    let odds = params
-        .rows
-        .iter()
-        .map(|row| {
-            [RollMode::Normal, RollMode::Advantage].map(|mode| {
-                AcLanes::from_fn(|ac| {
-                    AttackRoll {
-                        bonus: row.to_hit,
-                        ac,
-                        crit_on: row.crit_on,
-                        mode,
-                    }
-                    .odds()
-                })
-            })
-        })
-        .collect();
-    let mut dp = Dp {
-        shape,
-        params,
-        moments: params
-            .rows
-            .iter()
-            .map(|row| dealt(row).map(Pmf::moments))
-            .collect(),
-        rider_moments: params
-            .riders
-            .iter()
-            .map(|rider| {
-                rider
-                    .by_level
-                    .iter()
-                    .map(|damage| by_outcome(damage).map(Pmf::moments))
-                    .collect()
-            })
-            .collect(),
-        odds,
-        rounds: day.rounds().get(),
-        rounds_per_encounter: day.rounds_per_encounter().get(),
-        short_rests_after: day.short_rests_after().iter().map(|e| e.get()).collect(),
-        memo: FxHashMap::default(),
-        policy: FxHashMap::default(),
-    };
+    let mut dp = Dp::new(shape, params, day);
     let moments = dp.value(0, TurnState::start(shape));
     let lanes = AcLanes::from_fn(|ac| {
         let (by_round, one_round) = dp.forward(ac);
@@ -105,6 +64,22 @@ pub(crate) fn totals(
         .then(|| dp.plan(plan_ac, TurnState::start(shape)));
     (lanes, plan)
 }
+
+/// What the backward pass over `day` did: the Policy it recorded, and every state it
+/// scored with the steps it took from it, each once, in the order it finished scoring them.
+pub(crate) fn explore(
+    shape: &KitShape,
+    params: &KitParams,
+    day: &AdventuringDayModel,
+) -> (PolicyRecord, Vec<Explored>) {
+    let mut dp = Dp::new(shape, params, day);
+    dp.value(0, TurnState::start(shape));
+    (dp.policy, dp.explored)
+}
+
+/// The Policy the backward pass recorded: at each decision, by round (from 0) and state,
+/// the step it chose per lane.
+pub(crate) type PolicyRecord = FxHashMap<(u32, TurnState), AcLanes<Step>>;
 
 /// A row's damage by outcome, in `Outcome::ALL` order.
 fn dealt(row: &RowParams) -> [&Pmf; 3] {
@@ -172,12 +147,62 @@ struct Dp<'a> {
     /// The encounters, counted from 1, that a short rest follows.
     short_rests_after: Vec<u32>,
     memo: FxHashMap<(u32, TurnState), AcLanes<Moments>>,
-    /// At each decision, per lane, the index into `legal_steps` the backward pass chose.
-    /// Only looked up, never iterated, so its layout cannot reach a result.
-    policy: FxHashMap<(u32, TurnState), AcLanes<usize>>,
+    /// At each decision, per lane, the step the backward pass chose. Only looked up, never
+    /// iterated, so its layout cannot reach a result.
+    policy: PolicyRecord,
+    /// Every state `value` has scored, with the steps it took from it, in the order it
+    /// finished scoring them.
+    explored: Vec<Explored>,
 }
 
-impl Dp<'_> {
+impl<'a> Dp<'a> {
+    fn new(shape: &'a KitShape, params: &'a KitParams, day: &AdventuringDayModel) -> Dp<'a> {
+        let odds = params
+            .rows
+            .iter()
+            .map(|row| {
+                [RollMode::Normal, RollMode::Advantage].map(|mode| {
+                    AcLanes::from_fn(|ac| {
+                        AttackRoll {
+                            bonus: row.to_hit,
+                            ac,
+                            crit_on: row.crit_on,
+                            mode,
+                        }
+                        .odds()
+                    })
+                })
+            })
+            .collect();
+        Dp {
+            shape,
+            params,
+            moments: params
+                .rows
+                .iter()
+                .map(|row| dealt(row).map(Pmf::moments))
+                .collect(),
+            rider_moments: params
+                .riders
+                .iter()
+                .map(|rider| {
+                    rider
+                        .by_level
+                        .iter()
+                        .map(|damage| by_outcome(damage).map(Pmf::moments))
+                        .collect()
+                })
+                .collect(),
+            odds,
+            rounds: day.rounds().get(),
+            rounds_per_encounter: day.rounds_per_encounter().get(),
+            short_rests_after: day.short_rests_after().iter().map(|e| e.get()).collect(),
+            memo: FxHashMap::default(),
+            policy: FxHashMap::default(),
+            explored: Vec::new(),
+        }
+    }
+
     /// The start of the turn after `ended`, a turn that ended in round `round` (from 0):
     /// the next turn of the encounter, or the first of the next, after its short rest if
     /// one follows.
@@ -207,23 +232,35 @@ impl Dp<'_> {
         if let Some(&value) = self.memo.get(&(round, state)) {
             return value;
         }
-        let value = if state.ended() {
-            if round + 1 < self.rounds {
+        let (value, steps) = if state.ended() {
+            let rest = if round + 1 < self.rounds {
                 self.value(round + 1, self.after(round, state))
             } else {
                 AcLanes::from_fn(|_| Moments::point(0))
-            }
+            };
+            (rest, Vec::new())
         } else if let Some(row) = state.pending_roll() {
             self.chance(round, state, usize::from(row))
         } else {
             self.decide(round, state)
         };
         self.memo.insert((round, state), value);
+        self.explored.push(Explored {
+            round,
+            state,
+            steps,
+        });
         value
     }
 
-    /// A pending roll: each outcome's damage plus what follows, weighted by its odds.
-    fn chance(&mut self, round: u32, state: TurnState, row: usize) -> AcLanes<Moments> {
+    /// A pending roll: each outcome's damage plus what follows, weighted by its odds. Also
+    /// gives the steps taken: every outcome.
+    fn chance(
+        &mut self,
+        round: u32,
+        state: TurnState,
+        row: usize,
+    ) -> (AcLanes<Moments>, Vec<Step>) {
         let after = Outcome::ALL.map(|outcome| {
             let next = turn::apply(self.shape, state, Step::Roll(outcome))
                 .expect("a pending roll accepts every outcome");
@@ -231,21 +268,23 @@ impl Dp<'_> {
         });
         let dealt = self.moments[row];
         let odds = &self.odds[row][usize::from(state.has_advantage())];
-        AcLanes::from_fn(|ac| {
+        let value = AcLanes::from_fn(|ac| {
             let weights = weights(odds[ac]);
             let branches: [(f64, Moments); 3] =
                 std::array::from_fn(|i| (weights[i], dealt[i].add_independent(after[i][ac])));
             Moments::mix(&branches)
-        })
+        });
+        (value, Outcome::ALL.map(Step::Roll).to_vec())
     }
 
     /// A decision: per lane, the legal step with the highest mean, counting the damage the
     /// step itself deals; ties go to the first. The choice is recorded for the forward
-    /// pass.
-    fn decide(&mut self, round: u32, state: TurnState) -> AcLanes<Moments> {
-        let options: Vec<AcLanes<Moments>> = turn::legal_steps(self.shape, state)
-            .into_iter()
-            .map(|step| {
+    /// pass. Also gives the steps taken: every legal step.
+    fn decide(&mut self, round: u32, state: TurnState) -> (AcLanes<Moments>, Vec<Step>) {
+        let steps = turn::legal_steps(self.shape, state);
+        let options: Vec<AcLanes<Moments>> = steps
+            .iter()
+            .map(|&step| {
                 let next = turn::apply(self.shape, state, step).expect("legal_steps are legal");
                 let after = self.value(round, next);
                 match self.step_moments(state, step) {
@@ -264,8 +303,9 @@ impl Dp<'_> {
                 }
             })
         });
-        self.policy.insert((round, state), choice);
-        AcLanes::from_fn(|ac| options[choice[ac]][ac])
+        self.policy
+            .insert((round, state), choice.map(|option| steps[option]));
+        (AcLanes::from_fn(|ac| options[choice[ac]][ac]), steps)
     }
 
     /// The moments of the damage `step` deals from `state`, if it deals any.
@@ -333,8 +373,7 @@ impl Dp<'_> {
                     .collect();
                 return TurnPlan { steps, then };
             }
-            let choice = self.policy[&(0, state)][ac];
-            let step = turn::legal_steps(self.shape, state)[choice];
+            let step = self.policy[&(0, state)][ac];
             steps.push(step);
             state = turn::apply(self.shape, state, step).expect("legal_steps are legal");
         }
@@ -368,8 +407,7 @@ impl Dp<'_> {
                         next.add(after, scaled(weights[i], &so_far.convolve(dealt[i])));
                     }
                 } else {
-                    let choice = self.policy[&(round, state)][ac];
-                    let step = turn::legal_steps(self.shape, state)[choice];
+                    let step = self.policy[&(round, state)][ac];
                     let after =
                         turn::apply(self.shape, state, step).expect("legal_steps are legal");
                     match self.step_damage(state, step) {
