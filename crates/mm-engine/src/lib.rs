@@ -6,8 +6,9 @@
 //!   [`RulingSet`](mm_core::RulingSet) give a [`CombatKit`], split into a [`KitShape`]
 //!   (with its `ShapeKey`, [`KitShape::key`]) and [`KitParams`] (with its `ParamsFp`,
 //!   [`KitParams::fp`]), each covering only the Rulings it read; or a [`CompileError`].
-//! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit`) and an
-//!   [`AssumptionSet`](mm_core::AssumptionSet) give an [`Evaluation`].
+//! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit`), an
+//!   [`AssumptionSet`](mm_core::AssumptionSet) and a [`Mode`] (Nova, Sustained or both)
+//!   give an [`Evaluation`].
 //! - [`turn`]: the turn state machine, `legal_steps` and `apply`, and [`turn::Illegal`]: the
 //!   single legality authority (ADR-0012), public so the oracles share it.
 //!
@@ -19,7 +20,7 @@ mod interp;
 mod kit;
 pub mod turn;
 
-pub use evaluate::{Evaluation, KillOdds, LaneResult, ModeResult, ReliabilityBand, evaluate};
+pub use evaluate::{Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, evaluate};
 pub use kit::{
     AttackSource, CombatKit, CompileError, KitParams, KitShape, OutcomeDamage, RiderParams,
     RiderShape, RowParams, RowShape, SlotShape, compile,

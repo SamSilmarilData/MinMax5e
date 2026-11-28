@@ -67,12 +67,37 @@ struct Evaluation {
     target_ac: i32,
     target_hp: u32,
     rulings: BTreeMap<String, String>,
-    nova: Mode,
+    nova: Option<Mode>,
+    sustained: Option<Mode>,
+}
+
+impl Evaluation {
+    /// The Nova result, which these tests expect.
+    fn nova(&self) -> &Mode {
+        self.nova.as_ref().expect("a Nova result")
+    }
+
+    /// The Sustained result, which these tests expect.
+    fn sustained(&self) -> &Mode {
+        self.sustained.as_ref().expect("a Sustained result")
+    }
 }
 
 #[derive(Debug, Deserialize)]
 struct Mode {
+    rounds: u32,
+    encounters: u32,
     lanes: Vec<Lane>,
+}
+
+impl Mode {
+    /// The lane at `ac`.
+    fn lane(&self, ac: i32) -> &Lane {
+        self.lanes
+            .iter()
+            .find(|lane| lane.ac == ac)
+            .unwrap_or_else(|| panic!("no lane for AC {ac}"))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -82,7 +107,8 @@ struct Lane {
     sd: f64,
     minimum: f64,
     band: Band,
-    kill: Kill,
+    /// One per encounter.
+    kill: Vec<Kill>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -118,15 +144,10 @@ const WARRIOR_1_VAR_PER_ROUND_AC16: f64 = 751.9 / 12.0 - 5.35 * 5.35;
 #[test]
 fn evaluate_matches_the_hand_derived_nova_dpr_and_sd_at_ac_16() {
     let evaluation = evaluation(&evaluate("builds/warrior-1.ron", &["--format", "ron"]));
-    let lane = evaluation
-        .nova
-        .lanes
-        .iter()
-        .find(|lane| lane.ac == 16)
-        .expect("an AC 16 lane");
+    let lane = evaluation.nova().lane(16);
     assert_close(lane.dpr, WARRIOR_1_DPR_AC16);
     assert_close(lane.sd, (2.0 * WARRIOR_1_VAR_PER_ROUND_AC16).sqrt() / 2.0);
-    let acs: Vec<i32> = evaluation.nova.lanes.iter().map(|lane| lane.ac).collect();
+    let acs: Vec<i32> = evaluation.nova().lanes.iter().map(|lane| lane.ac).collect();
     assert_eq!(acs, (10..=25).collect::<Vec<_>>(), "one lane per AC 10–25");
 }
 
@@ -196,6 +217,7 @@ fn round_1_at_ac_16(build: &str) -> Lane {
 fn ac_16_lane(build: &str, extra: &[&str]) -> Lane {
     evaluation(&evaluate(build, &args(extra, &["--format", "ron"])))
         .nova
+        .expect("a Nova result")
         .lanes
         .into_iter()
         .find(|lane| lane.ac == 16)
@@ -278,7 +300,9 @@ fn over_two_rounds_the_band_is_still_that_of_a_round() {
 /// The AC 16 lane's Kill odds for `build` over the default Nova horizon (rounds 1–2)
 /// against `hp`.
 fn kill_at_ac_16(build: &str, hp: &str) -> Kill {
-    ac_16_lane(build, &["--hp", hp]).kill
+    let [kill] = <[Kill; 1]>::try_from(ac_16_lane(build, &["--hp", hp]).kill)
+        .expect("Nova is one encounter");
+    kill
 }
 
 // By hand, for the level-1 warrior (one 2d6 + 3 attack: miss 1/2, hit 9/20, crit 1/20 at
@@ -372,14 +396,9 @@ fn an_assumptions_file_replaces_the_defaults_and_feeds_the_kill_odds() {
     let evaluation = evaluation(&evaluate_untargeted("builds/warrior-1.ron", &args));
     assert_eq!((evaluation.target_ac, evaluation.target_hp), (16, 6));
     // The hand count beside `time_to_kill_and_kill_probability_match_a_hand_count`.
-    let lane = evaluation
-        .nova
-        .lanes
-        .iter()
-        .find(|lane| lane.ac == 16)
-        .expect("an AC 16 lane");
-    assert_close(lane.kill.kill_probability[0], 39.0 / 80.0);
-    assert_close(lane.kill.kill_probability[1], 59.0 / 80.0);
+    let kill = &evaluation.nova().lane(16).kill[0];
+    assert_close(kill.kill_probability[0], 39.0 / 80.0);
+    assert_close(kill.kill_probability[1], 59.0 / 80.0);
 
     let text = stdout_of(&evaluate_untargeted(
         "builds/warrior-1.ron",
@@ -401,8 +420,12 @@ fn flags_take_precedence_over_the_assumptions_file() {
     );
     let hp = evaluation(&evaluate_untargeted("builds/warrior-1.ron", &args));
     assert_eq!((hp.target_ac, hp.target_hp), (16, 30));
-    let lane = &hp.nova.lanes[0];
-    assert_eq!(lane.kill.kill_probability.len(), 1, "--nova-rounds 1 wins");
+    let lane = &hp.nova().lanes[0];
+    assert_eq!(
+        lane.kill[0].kill_probability.len(),
+        1,
+        "--nova-rounds 1 wins"
+    );
 
     let args = with_hand_count(path, &["--ac", "12", "--format", "ron"]);
     let ac = evaluation(&evaluate_untargeted("builds/warrior-1.ron", &args));
@@ -811,4 +834,110 @@ fn a_build_past_its_class_slot_table_is_a_compile_error() {
         ),
         "{stderr}"
     );
+}
+
+// Sustained mode (#23): the default Adventuring Day Model, 4 encounters of 3 rounds with a
+// short rest after encounter 2, solved as one MDP.
+
+#[test]
+fn mode_sustained_on_the_crusader_prints_sustained_dpr_over_the_12_round_day() {
+    let text = stdout_of(&evaluate("builds/crusader-5.ron", &["--mode", "sustained"]));
+    assert!(
+        text.contains(
+            "Sustained DPR, 4 encounters × 3 rounds (12 rounds), short rest after encounter \
+             2, target AC 16 (marked >)"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("Nova DPR"), "Sustained alone:\n{text}");
+    assert!(table_row(&text, 16).0, "AC 16 is highlighted:\n{text}");
+    assert!(
+        text.contains("Encounter 4"),
+        "kill odds per encounter:\n{text}"
+    );
+
+    let ron = evaluation(&evaluate(
+        "builds/crusader-5.ron",
+        &["--mode", "sustained", "--format", "ron"],
+    ));
+    assert!(ron.nova.is_none(), "Sustained alone");
+    let sustained = ron.sustained();
+    assert_eq!((sustained.rounds, sustained.encounters), (12, 4));
+    let kill = &sustained.lane(16).kill;
+    assert_eq!(kill.len(), 4, "one per encounter");
+    assert!(
+        kill.iter()
+            .all(|encounter| encounter.time_to_kill.len() == 3)
+    );
+}
+
+#[test]
+fn the_crusader_smites_less_per_round_over_the_day_than_in_nova() {
+    // Six slots cover every turn of rounds 1–2, but only half the day's 12 turns.
+    let both = evaluation(&evaluate("builds/crusader-5.ron", &["--format", "ron"]));
+    for ac in 10..=25 {
+        let (nova, sustained) = (both.nova().lane(ac).dpr, both.sustained().lane(ac).dpr);
+        assert!(sustained < nova, "AC {ac}: {sustained} against {nova}");
+    }
+}
+
+#[test]
+fn the_warrior_spends_nothing_so_its_sustained_dpr_is_its_nova_round_1_dpr() {
+    // Every round of the level-5 warrior is alike and independent of the others.
+    let both = evaluation(&evaluate(
+        "builds/warrior-5.ron",
+        &["--nova-rounds", "1", "--format", "ron"],
+    ));
+    for ac in 10..=25 {
+        assert_close(both.sustained().lane(ac).dpr, both.nova().lane(ac).dpr);
+    }
+}
+
+#[test]
+fn both_modes_are_the_default_and_mode_both_prints_both() {
+    for extra in [&[][..], &["--mode", "both"][..]] {
+        let text = stdout_of(&evaluate("builds/warrior-1.ron", extra));
+        let nova = text.find("Nova DPR, rounds 1–2").expect("Nova first");
+        let sustained = text
+            .find("Sustained DPR, 4 encounters")
+            .expect("then Sustained");
+        assert!(nova < sustained, "{text}");
+        let ron = evaluation(&evaluate(
+            "builds/warrior-1.ron",
+            &args(extra, &["--format", "ron"]),
+        ));
+        assert!(ron.nova.is_some() && ron.sustained.is_some());
+    }
+    let nova = evaluation(&evaluate(
+        "builds/warrior-1.ron",
+        &["--mode", "nova", "--format", "ron"],
+    ));
+    assert!(nova.sustained.is_none(), "Nova alone");
+
+    let help = Command::new(env!("CARGO_BIN_EXE_mm-cli"))
+        .args(["evaluate", "--help"])
+        .output()
+        .expect("mm-cli runs");
+    let help = stdout_of(&help);
+    assert!(
+        help.contains("[default: both]"),
+        "the default is documented:\n{help}"
+    );
+}
+
+#[test]
+fn a_day_of_more_rounds_than_a_u32_counts_is_a_clear_error() {
+    let path = scratch_file(
+        "too-many-rounds",
+        "assumptions.ron",
+        "(encounter_profile: (target_ac: 16, target_hp: 6), \
+         adventuring_day: (encounters: 65536, rounds_per_encounter: 65536, \
+         short_rests_after: []), nova_rounds: 2)",
+    );
+    let path = path.to_str().expect("a UTF-8 path");
+    let error = stderr_of_failure(&evaluate_untargeted(
+        "builds/warrior-1.ron",
+        &["--assumptions", path],
+    ));
+    assert!(error.contains("more rounds than a u32 counts"), "{error}");
 }

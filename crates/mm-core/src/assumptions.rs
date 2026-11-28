@@ -58,7 +58,8 @@ pub struct EncounterProfile {
 }
 
 /// The encounters, their rounds and the rests between them that budget resources for
-/// Sustained DPR (GLOSSARY.md, **Adventuring Day Model**). Sustained mode reads it (#23).
+/// Sustained DPR (GLOSSARY.md, **Adventuring Day Model**). Sustained mode solves it as one
+/// MDP across all its rounds (architecture §3.3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "AdventuringDayFields")]
 pub struct AdventuringDayModel {
@@ -86,6 +87,14 @@ pub enum AssumptionError {
     RestsOutOfOrder {
         encounters: u32,
         short_rests_after: Vec<u32>,
+    },
+    #[error(
+        "{encounters} encounters of {rounds_per_encounter} rounds come to more rounds than \
+         a u32 counts"
+    )]
+    TooManyRounds {
+        encounters: u32,
+        rounds_per_encounter: u32,
     },
     #[error("the Encounter Baseline covers character levels 1 to 20, not {level}")]
     BeyondBaseline { level: usize },
@@ -146,7 +155,7 @@ impl AdventuringDayModel {
     ///
     /// # Errors
     /// Unless the rests follow distinct encounters, in increasing order, each before the
-    /// last encounter.
+    /// last encounter, and the day's rounds fit a `u32`.
     pub fn new(
         encounters: NonZeroU32,
         rounds_per_encounter: NonZeroU32,
@@ -162,6 +171,12 @@ impl AdventuringDayModel {
                 short_rests_after: short_rests_after.iter().map(|n| n.get()).collect(),
             });
         }
+        if encounters.checked_mul(rounds_per_encounter).is_none() {
+            return Err(AssumptionError::TooManyRounds {
+                encounters: encounters.get(),
+                rounds_per_encounter: rounds_per_encounter.get(),
+            });
+        }
         Ok(AdventuringDayModel {
             encounters,
             rounds_per_encounter,
@@ -175,6 +190,16 @@ impl AdventuringDayModel {
 
     pub fn rounds_per_encounter(&self) -> NonZeroU32 {
         self.rounds_per_encounter
+    }
+
+    /// The rounds of the whole day: every encounter's, end to end.
+    ///
+    /// # Panics
+    /// Never: [`new`](Self::new), the only way to make one, checks that they fit a `u32`.
+    pub fn rounds(&self) -> NonZeroU32 {
+        self.encounters
+            .checked_mul(self.rounds_per_encounter)
+            .expect("`new` checks the day's rounds fit")
     }
 
     /// The encounters, counted from 1, that a short rest follows, in increasing order.

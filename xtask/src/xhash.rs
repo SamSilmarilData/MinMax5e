@@ -5,7 +5,8 @@
 //! WebAssembly build runs under wasmtime, which must be on PATH.
 //!
 //! What is hashed is `mm-cli evaluate --format ron` output, with `--assumptions`, `--ac`,
-//! `--hp` and `--rulings` where the entry gives them. An entry with none of the first three
+//! `--hp` and `--rulings` where the entry gives them. The default mode is `both`, so each
+//! output holds Nova and Sustained results. An entry with none of the first three
 //! is evaluated against the Encounter Baseline, and one without `--rulings` under every
 //! Ruling's default. RON writes each float in Rust's shortest round-trip form, so the
 //! text carries every bit of every finite result. The entries are hashed in set order,

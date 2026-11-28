@@ -9,14 +9,18 @@
 //!
 //! The forward pass then follows the recorded Policy from the start of round 1, carrying
 //! each reachable state's share of the Damage Distribution of the damage dealt so far
-//! (research 03 §3.1). It gives the exact distribution of the total after every round,
-//! and of each round's own damage.
+//! (research 03 §3.1). It gives the exact distribution of the total after every round of
+//! each encounter, counted from the encounter's start, and of each round's own damage.
 //!
-//! Damage comes on two kinds of edge: a roll's outcome deals its row's damage, and a
-//! decision to apply a rider deals the rider's, by the outcome of the roll it is applied
-//! to and the slot it spends. An ended turn leads to the next turn's start, carrying the
-//! slots left and any advantage.
+//! The horizon is an Adventuring Day Model, solved as one MDP across all its rounds
+//! (architecture §3.3): Nova is a day of one encounter. Damage comes on two kinds of
+//! edge: a roll's outcome deals its row's damage, and a decision to apply a rider deals
+//! the rider's, by the outcome of the roll it is applied to and the slot it spends. An
+//! ended turn leads to the next turn's start, carrying the slots left and any advantage;
+//! at the end of an encounter advantage lapses, and a short rest after it restores what
+//! a short rest refreshes. [`Dp::after`] is that one rule, for both passes.
 
+use mm_core::AdventuringDayModel;
 use mm_dice::{AcLanes, AttackRoll, Moments, OutcomeOdds, Pmf, RollMode};
 use rustc_hash::FxHashMap;
 
@@ -27,16 +31,20 @@ use crate::turn::{self, Outcome, Step, TurnState};
 pub(crate) struct LaneTotals {
     /// The moments of total damage over the horizon, from the backward pass.
     pub moments: Moments,
-    /// The Damage Distribution of the total over rounds 1 to `k`, for each `k` from 1 to
-    /// the horizon, from the forward pass under the same Policy.
+    /// For each round of the horizon, the Damage Distribution of the total from the start
+    /// of its encounter to its end, from the forward pass under the same Policy.
     pub by_round: Vec<Pmf>,
     /// The Damage Distribution of one round of the horizon, each equally likely: the
     /// mixture of every round's own damage.
     pub one_round: Pmf,
 }
 
-/// Evaluates the kit over `rounds` rounds: the backward pass, then the forward pass.
-pub(crate) fn totals(shape: &KitShape, params: &KitParams, rounds: u32) -> AcLanes<LaneTotals> {
+/// Evaluates the kit over every round of `day`: the backward pass, then the forward pass.
+pub(crate) fn totals(
+    shape: &KitShape,
+    params: &KitParams,
+    day: &AdventuringDayModel,
+) -> AcLanes<LaneTotals> {
     let odds = params
         .rows
         .iter()
@@ -74,7 +82,9 @@ pub(crate) fn totals(shape: &KitShape, params: &KitParams, rounds: u32) -> AcLan
             })
             .collect(),
         odds,
-        rounds,
+        rounds: day.rounds().get(),
+        rounds_per_encounter: day.rounds_per_encounter().get(),
+        short_rests_after: day.short_rests_after().iter().map(|e| e.get()).collect(),
         memo: FxHashMap::default(),
         policy: FxHashMap::default(),
     };
@@ -149,7 +159,11 @@ struct Dp<'a> {
     rider_moments: Vec<Vec<[Moments; 3]>>,
     /// Per row, the odds of each outcome at each lane, without and with advantage.
     odds: Vec<[AcLanes<OutcomeOdds>; 2]>,
+    /// The horizon: every round of the day.
     rounds: u32,
+    rounds_per_encounter: u32,
+    /// The encounters, counted from 1, that a short rest follows.
+    short_rests_after: Vec<u32>,
     memo: FxHashMap<(u32, TurnState), AcLanes<Moments>>,
     /// At each decision, per lane, the index into `legal_steps` the backward pass chose.
     /// Only looked up, never iterated, so its layout cannot reach a result.
@@ -157,6 +171,30 @@ struct Dp<'a> {
 }
 
 impl Dp<'_> {
+    /// The start of the turn after `ended`, a turn that ended in round `round` (from 0):
+    /// the next turn of the encounter, or the first of the next, after its short rest if
+    /// one follows.
+    fn after(&self, round: u32, ended: TurnState) -> TurnState {
+        let played = round + 1;
+        if !played.is_multiple_of(self.rounds_per_encounter) {
+            return ended.next_turn();
+        }
+        let next = ended.next_encounter();
+        if self
+            .short_rests_after
+            .contains(&(played / self.rounds_per_encounter))
+        {
+            next.short_rest(self.shape)
+        } else {
+            next
+        }
+    }
+
+    /// Whether round `round` (from 0) is the first of an encounter.
+    fn starts_encounter(&self, round: u32) -> bool {
+        round.is_multiple_of(self.rounds_per_encounter)
+    }
+
     /// The moments of the damage from `state` in round `round` (from 0) to the horizon.
     fn value(&mut self, round: u32, state: TurnState) -> AcLanes<Moments> {
         if let Some(&value) = self.memo.get(&(round, state)) {
@@ -164,7 +202,7 @@ impl Dp<'_> {
         }
         let value = if state.ended() {
             if round + 1 < self.rounds {
-                self.value(round + 1, state.next_turn())
+                self.value(round + 1, self.after(round, state))
             } else {
                 AcLanes::from_fn(|_| Moments::point(0))
             }
@@ -235,9 +273,10 @@ impl Dp<'_> {
         Some(by_outcome(&self.params.riders[at.rider].by_level[at.level])[at.outcome])
     }
 
-    /// The forward pass at lane `ac`: the distribution of the total after each round, and
-    /// that of one round picked evenly from the horizon. Each round is played twice, from
-    /// the damage so far and from nothing, which is cheap at these sizes.
+    /// The forward pass at lane `ac`: the distribution of the total from the start of the
+    /// encounter after each round, and that of one round picked evenly from the horizon.
+    /// Each round is played twice, from the damage so far and from nothing, which is cheap
+    /// at these sizes.
     fn forward(&self, ac: i32) -> (Vec<Pmf>, Pmf) {
         let mut by_round = Vec::new();
         let mut each_round = Vec::new();
@@ -249,13 +288,17 @@ impl Dp<'_> {
             for (state, so_far) in &starts.entries {
                 fresh.add(*state, scaled(so_far.mass(), &Pmf::point(0)));
             }
+            // A new encounter is a fresh target: its total starts from nothing too.
+            if self.starts_encounter(round) {
+                starts = fresh.clone();
+            }
             each_round.push(self.play_round(round, ac, fresh).total());
             let ended = self.play_round(round, ac, starts);
             by_round.push(ended.total());
             // As in `value`: every ended turn leads to the start of the next turn.
             starts = Frontier::default();
             for (state, so_far) in ended.entries {
-                starts.add(state.next_turn(), so_far);
+                starts.add(self.after(round, state), so_far);
             }
         }
         let share = 1.0 / f64::from(self.rounds);
@@ -311,7 +354,7 @@ fn scaled(weight: f64, dist: &Pmf) -> Pmf {
 /// The reachable states of one step of the forward pass, each with its share of the
 /// distribution of damage so far. Entries stay in the order they were first reached, so
 /// the sums run in a fixed order on every target (ADR-0050); the index is only looked up.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Frontier {
     entries: Vec<(TurnState, Pmf)>,
     index: FxHashMap<TurnState, usize>,

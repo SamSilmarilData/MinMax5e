@@ -9,10 +9,10 @@
 use std::num::NonZeroU32;
 
 use mm_core::effect::{Cost, Limit, Stage};
-use mm_core::{AssumptionSet, EncounterProfile, RulingSet};
+use mm_core::{AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitParams, KitShape, OutcomeDamage, RiderParams, RiderShape,
+    AttackSource, CombatKit, KitParams, KitShape, Mode, OutcomeDamage, RiderParams, RiderShape,
     RowParams, RowShape, SlotShape,
 };
 use mm_testkit::tolerance::assert_close;
@@ -80,6 +80,7 @@ fn kit(attacks: u8, rider: RiderShape, slots: u8, cap: u8) -> CombatKit {
             slots: SlotShape {
                 per_level: vec![slots],
                 spend_cap_per_turn: cap,
+                refresh: Refresh::LongRest,
             },
             rulings: RulingSet::default(),
         },
@@ -100,9 +101,10 @@ fn total(kit: &CombatKit, rounds: u32) -> f64 {
             target_hp: NonZeroU32::MIN,
         })
     };
-    let evaluation = mm_engine::evaluate(kit, &assumptions);
-    let lane = evaluation
+    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova)
         .nova
+        .expect("Nova mode");
+    let lane = nova
         .lanes
         .iter()
         .find(|lane| lane.ac == 16)

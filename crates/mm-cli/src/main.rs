@@ -2,12 +2,15 @@
 //! §11.1).
 //!
 //! - `mm-cli evaluate <build.ron> [--assumptions <file.ron>] [--ac <AC>] [--hp <HP>]
-//!   [--nova-rounds <N>] [--rulings <file.ron>] [--pack-dir <dir>]… [--format text|ron]`
+//!   [--nova-rounds <N>] [--mode nova|sustained|both] [--rulings <file.ron>]
+//!   [--pack-dir <dir>]… [--format text|ron]`
 //! - `mm-cli validate-packs [--pack-dir <dir>]…`
 //!
 //! `evaluate` starts from the default Assumption Set, whose target is the Encounter
 //! Baseline for the Build's level (ADR-0024), or from the `--assumptions` file in its
-//! place. `--ac`, `--hp` and `--nova-rounds` then override what either gives. Every
+//! place. `--ac`, `--hp` and `--nova-rounds` then override what either gives. `--mode`
+//! picks Nova DPR, Sustained DPR over the Assumption Set's Adventuring Day Model, or
+//! both, the default. Every
 //! Ruling takes the pack's default unless the `--rulings` file chooses another option;
 //! the output lists the Rulings the result read, with their options (ADR-0006).
 //!
@@ -32,7 +35,7 @@ use miette::NarratableReportHandler;
 use mm_core::{
     AssumptionSet, Build, EncounterProfile, Ruleset, RulingSet, Source, SourceRole, Sources,
 };
-use mm_engine::{CompileError, Evaluation};
+use mm_engine::{CompileError, Evaluation, KillOdds, Mode, ModeResult};
 use mm_load::Pack;
 use mm_rules_2024::Rules2024;
 
@@ -48,10 +51,11 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Evaluate a Build: Nova DPR, its SD, the least a round deals and the Reliability Band
-    /// at every AC from 10 to 25, and Time-to-kill and Kill probability against the
-    /// target's HP, with the Rulings the result read. The target is the Encounter Baseline
-    /// for the Build's level unless `--assumptions`, `--ac` or `--hp` say otherwise.
+    /// Evaluate a Build: Nova and Sustained DPR, each with its SD, the least a round deals
+    /// and the Reliability Band at every AC from 10 to 25, and Time-to-kill and Kill
+    /// probability against the target's HP in each encounter, with the Rulings the result
+    /// read. The target is the Encounter Baseline for the Build's level unless
+    /// `--assumptions`, `--ac` or `--hp` say otherwise.
     Evaluate(EvaluateArgs),
     /// Load every pack and report problems, then list which in-scope records are
     /// encoded. Fails on any problem or unencoded record (ADR-0002).
@@ -78,6 +82,11 @@ struct EvaluateArgs {
     /// Defaults to rounds 1–2, as GLOSSARY.md defines Nova DPR.
     #[arg(long)]
     nova_rounds: Option<NonZeroU32>,
+    /// Which DPR to evaluate: Nova over the Nova horizon, Sustained over the Adventuring
+    /// Day Model (by default 4 encounters of 3 rounds, a short rest after encounter 2, or
+    /// the `--assumptions` file's), or both.
+    #[arg(long, value_enum, default_value_t = ModeArg::Both)]
+    mode: ModeArg,
     /// A Ruling Set file (RON): a map from Ruling id to the option chosen. Rulings it
     /// does not name take the pack's default.
     #[arg(long)]
@@ -95,6 +104,23 @@ struct ValidatePacksArgs {
     /// A directory of records and encodings to load into the pack. Repeatable.
     #[arg(long = "pack-dir")]
     pack_dirs: Vec<PathBuf>,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ModeArg {
+    Nova,
+    Sustained,
+    Both,
+}
+
+impl From<ModeArg> for Mode {
+    fn from(mode: ModeArg) -> Mode {
+        match mode {
+            ModeArg::Nova => Mode::Nova,
+            ModeArg::Sustained => Mode::Sustained,
+            ModeArg::Both => Mode::Both,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -163,7 +189,7 @@ fn evaluate_in<R: Ruleset>(
         }
         (kit, _) => kit?,
     };
-    Ok(mm_engine::evaluate(&kit, assumptions))
+    Ok(mm_engine::evaluate(&kit, assumptions, args.mode.into()))
 }
 
 /// The Ruling Set in the RON file at `path`.
@@ -354,63 +380,34 @@ fn collect_ron(dir: &Path, paths: &mut Vec<PathBuf>) -> io::Result<()> {
 }
 
 fn render_text(evaluation: &Evaluation, target: &Target) -> String {
-    let nova = &evaluation.nova;
     let mut out = String::new();
     let _ = writeln!(out, "{}", target.describe());
-    let rounds = match nova.rounds {
-        1 => "round 1".to_owned(),
-        rounds => format!("rounds 1–{rounds}"),
-    };
-    let _ = writeln!(
-        out,
-        "Nova DPR, {rounds}, target AC {} (marked >)",
-        evaluation.target_ac
-    );
-    let _ = writeln!(
-        out,
-        "     AC      DPR       SD    Min    p10    p50    p90  Floor"
-    );
-    for lane in &nova.lanes {
-        let mark = if lane.ac == evaluation.target_ac {
-            '>'
-        } else {
-            ' '
+    if let Some(nova) = &evaluation.nova {
+        let rounds = match nova.rounds {
+            1 => "round 1".to_owned(),
+            rounds => format!("rounds 1–{rounds}"),
         };
-        let band = &lane.band;
-        let _ = writeln!(
-            out,
-            "{mark}    {:>2} {:>8.3} {:>8.3} {:>6.1} {:>6.1} {:>6.1} {:>6.1} {:>6.1}",
-            lane.ac, lane.dpr, lane.sd, lane.minimum, band.p10, band.p50, band.p90, band.floor
-        );
+        render_mode(&mut out, evaluation, &format!("Nova DPR, {rounds}"), nova);
     }
-    let target_lane = nova
-        .lanes
-        .iter()
-        .find(|lane| lane.ac == evaluation.target_ac);
-    if let Some(kill) = target_lane.map(|lane| &lane.kill) {
-        let hp = evaluation.target_hp;
-        let _ = writeln!(
-            out,
-            "Against {hp} HP at AC {}, by round:",
-            evaluation.target_ac
-        );
-        let _ = writeln!(out, "  round  Time-to-kill  Kill probability");
-        for (i, (first, by_now)) in kill
-            .time_to_kill
+    if let Some(sustained) = &evaluation.sustained {
+        let day = &target.assumptions.adventuring_day;
+        let rests: Vec<String> = day
+            .short_rests_after()
             .iter()
-            .zip(&kill.kill_probability)
-            .enumerate()
-        {
-            let _ = writeln!(
-                out,
-                "  {:>5} {:>12.2}% {:>16.2}%",
-                i + 1,
-                first * 100.0,
-                by_now * 100.0
-            );
-        }
-        let survives = 1.0 - kill.kill_probability.last().copied().unwrap_or(0.0);
-        let _ = writeln!(out, "  survives the horizon: {:.2}%", survives * 100.0);
+            .map(ToString::to_string)
+            .collect();
+        let rests = match rests.as_slice() {
+            [] => "no short rest".to_owned(),
+            [one] => format!("short rest after encounter {one}"),
+            many => format!("short rests after encounters {}", many.join(", ")),
+        };
+        let title = format!(
+            "Sustained DPR, {} encounters × {} rounds ({} rounds), {rests}",
+            day.encounters(),
+            day.rounds_per_encounter(),
+            day.rounds()
+        );
+        render_mode(&mut out, evaluation, &title, sustained);
     }
     let read: Vec<String> = evaluation
         .rulings
@@ -427,4 +424,76 @@ fn render_text(evaluation: &Evaluation, target: &Target) -> String {
     let _ = writeln!(out, "ShapeKey {}", evaluation.shape_key);
     let _ = writeln!(out, "ParamsFp {}", evaluation.params_fp);
     out
+}
+
+/// One mode's table under `title`, then its kill odds at the target AC.
+fn render_mode(out: &mut String, evaluation: &Evaluation, title: &str, mode: &ModeResult) {
+    let _ = writeln!(
+        out,
+        "{title}, target AC {} (marked >)",
+        evaluation.target_ac
+    );
+    let _ = writeln!(
+        out,
+        "     AC      DPR       SD    Min    p10    p50    p90  Floor"
+    );
+    for lane in &mode.lanes {
+        let mark = if lane.ac == evaluation.target_ac {
+            '>'
+        } else {
+            ' '
+        };
+        let band = &lane.band;
+        let _ = writeln!(
+            out,
+            "{mark}    {:>2} {:>8.3} {:>8.3} {:>6.1} {:>6.1} {:>6.1} {:>6.1} {:>6.1}",
+            lane.ac, lane.dpr, lane.sd, lane.minimum, band.p10, band.p50, band.p90, band.floor
+        );
+    }
+    let Some(lane) = mode
+        .lanes
+        .iter()
+        .find(|lane| lane.ac == evaluation.target_ac)
+    else {
+        return;
+    };
+    let (hp, ac) = (evaluation.target_hp, evaluation.target_ac);
+    match lane.kill.as_slice() {
+        [kill] => {
+            let _ = writeln!(out, "Against {hp} HP at AC {ac}, by round:");
+            render_kill(out, kill, "horizon");
+        }
+        encounters => {
+            let _ = writeln!(
+                out,
+                "Against {hp} HP at AC {ac}, a fresh target each encounter, by round:"
+            );
+            for (i, kill) in encounters.iter().enumerate() {
+                let _ = writeln!(out, "  Encounter {}", i + 1);
+                render_kill(out, kill, "encounter");
+            }
+        }
+    }
+}
+
+/// One encounter's Time-to-kill and Kill probability by round, then the chance the target
+/// survives the `span` (the horizon, or the encounter).
+fn render_kill(out: &mut String, kill: &KillOdds, span: &str) {
+    let _ = writeln!(out, "  round  Time-to-kill  Kill probability");
+    for (i, (first, by_now)) in kill
+        .time_to_kill
+        .iter()
+        .zip(&kill.kill_probability)
+        .enumerate()
+    {
+        let _ = writeln!(
+            out,
+            "  {:>5} {:>12.2}% {:>16.2}%",
+            i + 1,
+            first * 100.0,
+            by_now * 100.0
+        );
+    }
+    let survives = 1.0 - kill.kill_probability.last().copied().unwrap_or(0.0);
+    let _ = writeln!(out, "  survives the {span}: {:.2}%", survives * 100.0);
 }

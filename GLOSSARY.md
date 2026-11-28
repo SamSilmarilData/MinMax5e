@@ -198,7 +198,7 @@ Expected damage per round against a single target under a stated Assumption Set:
 _Avoid_: DPS, damage output
 
 **Sustained DPR**:
-DPR averaged over a combat, spending resources only within the Adventuring Day Model's budget.
+DPR averaged over every round of the Adventuring Day Model, its encounters end to end, spending resources only within its budget: what a rest refreshes comes back at that rest.
 _Avoid_: average DPR, at-will DPR
 
 **Nova DPR**:
