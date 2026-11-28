@@ -6,10 +6,13 @@
 //! - `glossary`: content kind names use no term GLOSSARY.md avoids.
 //! - `comment-width`: Rust comments wrap at 100 columns, as rustfmt does code.
 //! - `xhash`: evaluation gives the same bits natively and in WebAssembly (ADR-0050).
+//! - `wasm`: every crate but the native CLI and xtask builds for the browser (ADR-0042),
+//!   and simd128 reaches wasm builds.
 //!
 //! `leak-scan`, `glossary` and `comment-width` read tracked files as staged in the git
 //! index, which is what a commit records, so an edit counts once it is staged. The
-//! pre-commit hook in `.githooks` runs them, with the other fast guards, at that moment.
+//! pre-commit hook in `.githooks` runs them, with the other fast guards, at that moment,
+//! and `wasm` when a staged change touches a manifest, the lock file or cargo config.
 
 mod adr;
 mod comment_width;
@@ -19,6 +22,7 @@ mod git;
 mod glossary;
 mod leak;
 mod report;
+mod wasm;
 mod xhash;
 
 use std::path::PathBuf;
@@ -69,6 +73,13 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Check that every crate but the native CLI and xtask builds for
+    /// wasm32-unknown-unknown (ADR-0042), and that simd128 reaches both wasm targets.
+    Wasm {
+        /// The workspace manifest to check; defaults to this repository's.
+        #[arg(long)]
+        manifest_path: Option<PathBuf>,
+    },
     /// Check that evaluation gives the same bits natively and under wasmtime (ADR-0050).
     ///
     /// Builds mm-cli for the host and for wasm32-wasip1, evaluates every Build in the
@@ -92,6 +103,9 @@ fn main() -> ExitCode {
         Command::AdrCheck { root, base } => adr::run(&root.unwrap_or_else(repo_root), &base),
         Command::Glossary { root } => glossary::run(&root.unwrap_or_else(repo_root)),
         Command::CommentWidth { root } => comment_width::run(&root.unwrap_or_else(repo_root)),
+        Command::Wasm { manifest_path } => {
+            wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
+        }
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
     };
     match result {

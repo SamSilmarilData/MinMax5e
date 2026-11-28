@@ -6,6 +6,10 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-29 (retro after #26):*
+>
+> - **The wasm32 check is `cargo xtask wasm`,** run by CI's wasm32 job and by the pre-commit hook when a staged change touches a manifest, `Cargo.lock`, `.cargo/` or `rust-toolchain.toml`. It checks every crate but `mm-cli` and `xtask` for `wasm32-unknown-unknown`, then the simd128 canary for both wasm targets; the canary stays now that library crates exist. #26 made proptest a normal dependency of `mm-testkit`, which does not build for wasm32, and nothing short of CI could run the check: its command lived only in the workflow, and copied into zsh it did not split the package list. The crate list now lives in `xtask/src/wasm.rs`.
+
 > *Amended 2026-11-28 (retro after #20):*
 >
 > - **`cargo xtask comment-width`** joins the repo guards and CI. It fails on any comment line (`//`, `///`, `//!`) in a tracked `.rs` file that is wider than 100 columns, counting characters, which is rustfmt's default `max_width`. Stable rustfmt does not wrap comments, so #20's review had to flag one. A comment with no space to break at, such as a link alone on its line, passes; a line that is not UTF-8 fails, since its width cannot be counted; and the frozen `spikes/` are not checked. Comment width is a property of text, not of Rust syntax, so this guard reads lines rather than parsing with `syn`.
