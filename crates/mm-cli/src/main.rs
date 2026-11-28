@@ -59,8 +59,9 @@ enum Command {
     /// Evaluate a Build: Nova and Sustained DPR, each with its SD, the least a round deals
     /// and the Reliability Band at every AC from 10 to 25, Time-to-kill and Kill
     /// probability against the target's HP in each encounter, and the Round 1 Turn Plan
-    /// under the optimal Policy at the target AC, with the Rulings the result read. The target is the Encounter Baseline for the Build's level unless
-    /// `--assumptions`, `--ac` or `--hp` say otherwise.
+    /// under the optimal Policy at the target AC, with the Rulings the result read. The
+    /// target is the Encounter Baseline for the Build's level unless `--assumptions`,
+    /// `--ac` or `--hp` say otherwise.
     Evaluate(EvaluateArgs),
     /// Load every pack and report problems, then list which in-scope records are
     /// encoded. Fails on any problem or unencoded record (ADR-0002).
@@ -471,7 +472,16 @@ fn render_mode(
         );
     }
     let ac = evaluation.target_ac;
-    let Some(plan) = &mode.turn_plan else {
+    if let Some(lane) = mode.lanes.iter().find(|lane| lane.ac == ac) {
+        render_kill_odds(out, evaluation, &lane.kill);
+    }
+    if let Some(plan) = &mode.turn_plan {
+        let _ = writeln!(
+            out,
+            "Round 1 Turn Plan under the optimal Policy, at AC {ac}:"
+        );
+        render_plan(out, kit, TurnState::start(&kit.shape), plan, 1, None);
+    } else {
         let lanes = mode
             .lanes
             .first()
@@ -483,16 +493,7 @@ fn render_mode(
             out,
             "Round 1 Turn Plan: none, AC {ac} is outside the lanes{lanes}"
         );
-        return;
-    };
-    if let Some(lane) = mode.lanes.iter().find(|lane| lane.ac == ac) {
-        render_kill_odds(out, evaluation, &lane.kill);
     }
-    let _ = writeln!(
-        out,
-        "Round 1 Turn Plan under the optimal Policy, at AC {ac}:"
-    );
-    render_plan(out, kit, TurnState::start(&kit.shape), plan, 1, None);
 }
 
 /// Time-to-kill and Kill probability at the target AC, by encounter.
@@ -555,7 +556,9 @@ fn render_plan(
         words.push(describe(kit, step));
         state = turn::apply(&kit.shape, state, step).expect("the Policy's plan is legal");
     }
-    let lead = outcome.map_or_else(String::new, |outcome| format!("{}: ", name(outcome)));
+    let lead = outcome.map_or_else(String::new, |outcome| {
+        format!("{}: ", outcome_word(outcome))
+    });
     let _ = writeln!(out, "{}{lead}{}", "  ".repeat(depth), words.join(", "));
     for branch in &plan.then {
         let after = turn::apply(&kit.shape, state, Step::Roll(branch.outcome))
@@ -609,7 +612,7 @@ fn declined(kit: &CombatKit, state: TurnState, step: Step) -> Vec<String> {
 fn describe(kit: &CombatKit, step: Step) -> String {
     match step {
         Step::Attack { row } => kit.labels.row(row),
-        Step::Roll(outcome) => format!("the roll is a {}", name(outcome)),
+        Step::Roll(outcome) => format!("the roll is a {}", outcome_word(outcome)),
         Step::Rider { rider, slot: None } => kit.labels.rider(rider),
         Step::Rider {
             rider,
@@ -619,7 +622,7 @@ fn describe(kit: &CombatKit, step: Step) -> String {
     }
 }
 
-fn name(outcome: Outcome) -> &'static str {
+fn outcome_word(outcome: Outcome) -> &'static str {
     match outcome {
         Outcome::Miss => "miss",
         Outcome::Hit => "hit",

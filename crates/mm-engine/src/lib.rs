@@ -7,7 +7,8 @@
 //!   (with its `ShapeKey`, [`KitShape::key`]) and [`KitParams`] (with its `ParamsFp`,
 //!   [`KitParams::fp`]), each covering only the Rulings it read, with [`KitLabels`] to name
 //!   its rows and riders by; or a [`CompileError`].
-//! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit`), an
+//! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit` with
+//!   default [`KitLabels`] or labels of their own), an
 //!   [`AssumptionSet`](mm_core::AssumptionSet) and a [`Mode`] (Nova, Sustained or both)
 //!   give an [`Evaluation`]. Each mode's result holds its Round 1 [`TurnPlan`] under the
 //!   optimal Policy at the target AC.

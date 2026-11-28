@@ -143,6 +143,10 @@ _Avoid_: sub-build, partial build
 The combat-relevant projection of a Build state (attack bonuses, damage, riders, resources, actions, masteries) that a Rotation is solved over.
 _Avoid_: stat block, compiled character
 
+**Kit Labels**:
+The names a Combat Kit's attack rows and riders are shown by in a Turn Plan. They change no result, so no fingerprint covers them.
+_Avoid_: display names
+
 **Loadout**:
 The weapons, armor, and shield a Build carries, and the mastery assignments for those weapons.
 _Avoid_: gear set, kit
