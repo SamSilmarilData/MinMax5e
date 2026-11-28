@@ -1,12 +1,12 @@
 //! The interpreter against the independent oracles (ADR-0056; spec #12, seam 3: only they
-//! use `mm_engine::turn`): every path it explores replays through `turn::apply`, and a
-//! seeded Monte Carlo walk of the turn state machine under its Policy agrees with its
-//! moments.
+//! use `mm_engine::turn`): every path it explores replays through `turn::apply` and reaches
+//! exactly the states it explored, and a seeded Monte Carlo walk of the turn state machine
+//! under its Policy agrees with its moments.
 
 use std::num::NonZeroU32;
 
-use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile};
-use mm_engine::Mode;
+use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh};
+use mm_engine::{CombatKit, Mode};
 use mm_testkit::monte_carlo::{self, Summary};
 use mm_testkit::{fixtures, replay, tolerance};
 
@@ -27,8 +27,28 @@ fn against(ac: i32) -> AssumptionSet {
     })
 }
 
+/// Every fixture Build's kit, by name, and one more: `crusader-5-sideblade` with slots that
+/// a short rest restores, since every fixture's wait for a long rest, and the default day
+/// has a short rest.
+fn kits() -> Vec<(String, CombatKit)> {
+    let mut kits: Vec<(String, CombatKit)> = fixtures::builds()
+        .into_iter()
+        .map(|build| {
+            let kit = fixtures::kit(&build);
+            (build, kit)
+        })
+        .collect();
+    let mut short_rest = fixtures::kit("crusader-5-sideblade");
+    short_rest.shape.slots.refresh = Refresh::ShortRest;
+    kits.push((
+        "crusader-5-sideblade, slots back on a short rest".to_owned(),
+        short_rest,
+    ));
+    kits
+}
+
 /// The days each mode solves under the default assumptions: Nova's one encounter, and the
-/// default Adventuring Day Model.
+/// default Adventuring Day Model. Neither depends on the target.
 fn days() -> [(&'static str, AdventuringDayModel); 2] {
     let defaults = against(ACS[0]);
     [
@@ -42,9 +62,8 @@ fn days() -> [(&'static str, AdventuringDayModel); 2] {
 }
 
 #[test]
-fn every_path_the_interpreter_explores_replays_through_apply() {
-    for build in fixtures::builds() {
-        let kit = fixtures::kit(&build);
+fn every_path_the_interpreter_explores_replays_through_apply_to_exactly_its_states() {
+    for (build, kit) in kits() {
         for (mode, day) in days() {
             let exploration = mm_engine::explore(&kit, &day);
             if let Err(error) = replay::replay(&kit, &day, &exploration) {
@@ -56,8 +75,7 @@ fn every_path_the_interpreter_explores_replays_through_apply() {
 
 #[test]
 fn the_monte_carlo_mean_and_sd_agree_with_the_interpreter() {
-    for build in fixtures::builds() {
-        let kit = fixtures::kit(&build);
+    for (build, kit) in kits() {
         let [(_, nova_day), (_, sustained_day)] = days();
         let explorations = [
             mm_engine::explore(&kit, &nova_day),

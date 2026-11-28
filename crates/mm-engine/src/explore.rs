@@ -45,8 +45,8 @@ impl Exploration {
         self.policy.get(&(round, state))?.get(ac).copied()
     }
 
-    /// Every state the pass scored, each once, with the steps it took from it, in the
-    /// order it finished scoring them.
+    /// Every state the pass scored, each once, with the steps it took from it. Their order
+    /// is fixed for a kit and day, and nothing else about it is promised.
     pub fn explored(&self) -> &[Explored] {
         &self.explored
     }

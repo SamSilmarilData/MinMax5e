@@ -6,6 +6,11 @@
 //! own [`day::after`]. Each step must be legal and each state it reaches must be one the
 //! interpreter explored in that round; once every path is followed, each explored state
 //! must have been reached, so the interpreter scored no state off a legal path.
+//!
+//! The interpreter takes its steps from `turn::legal_steps`, so a step `apply` rejects
+//! means its record is wrong. Most of what the replay checks is the other half: that the
+//! interpreter's day, crossed at each turn, encounter and rest, reaches exactly the states
+//! an independent reading of the Adventuring Day Model reaches.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -59,8 +64,8 @@ impl fmt::Display for ReplayError {
 /// Replays every path `exploration` took for `kit` over `day` through `turn::apply`.
 ///
 /// # Errors
-/// The first fault met, paths followed depth first in the order the interpreter took
-/// their steps, then the first explored state left unreached.
+/// A fault it meets: every path is checked before any explored state is reported
+/// unreached.
 pub fn replay(
     kit: &CombatKit,
     day: &AdventuringDayModel,

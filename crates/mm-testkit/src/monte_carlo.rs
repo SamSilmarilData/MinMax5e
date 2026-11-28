@@ -5,7 +5,7 @@
 //! interpreter recorded ([`Exploration::policy`]), and shares none of the interpreter's
 //! code: it rolls d20s and damage itself, crosses the day's boundaries with its own
 //! [`day::after`](crate::day::after), and sums each day's damage in integers. The
-//! generator is the in-tree [`SplitMix64`], so a seed fixes every result on every target.
+//! generator is the in-tree [`SplitMix64`], so a seed fixes the result.
 
 use mm_core::AdventuringDayModel;
 use mm_dice::Pmf;
@@ -104,8 +104,8 @@ pub fn sample(
     let n = i128::from(samples);
     // n·Σx² − (Σx)², exact in integers: n(n − 1) times the sample variance.
     let spread = n * sum_sq - sum * sum;
-    let mean = exact(sum) / exact(n);
-    let variance = exact(spread) / exact(n * (n - 1));
+    let mean = as_exact_f64(sum) / as_exact_f64(n);
+    let variance = as_exact_f64(spread) / as_exact_f64(n * (n - 1));
     Summary {
         samples,
         mean,
@@ -121,7 +121,7 @@ pub fn sample(
     clippy::cast_precision_loss,
     reason = "the assert keeps x within an f64's 53-bit significand, so the cast is exact"
 )]
-fn exact(x: i128) -> f64 {
+fn as_exact_f64(x: i128) -> f64 {
     assert!(x.abs() < 1 << 53, "{x} is past what an f64 holds exactly");
     x as f64
 }

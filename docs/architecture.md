@@ -441,6 +441,7 @@ crates/
                   compile: Build → CombatKit → (KitShape, KitParams, KitLabels) ★, records the Rulings read
                   turn:    TurnState, legal_steps, apply → Illegal(reason)  (pub, for oracles)
                   plan:    TurnPlan; validate (facade) replays one through turn → Illegal(reason)
+                  explore: the interpreter's recorded Policy and explored states (facade, for oracles)
                   interp:  hash-map DP over lanes; the permanent differential reference
                   trace ★: KitShape → Tape (canonicalisation, multi-root, liveness slots)
                   reduce ★: unique-table reduction + liveness slot allocation
@@ -457,7 +458,7 @@ crates/
   mm-gui          egui shell, native + wasm32
   mm-worker       web worker binary: coordinator | compute | interactive roles
   mm-cli          solve | evaluate | explain ★ | fetch | import | validate-packs | golden | bench
-  mm-testkit      synthetic fixtures ★, TestRules ★, Rational + Sample oracles, proptest strategies,
+  mm-testkit      synthetic fixtures ★, TestRules ★, Rational, Sample and replay oracles, proptest strategies,
                   metamorphic relations (used only from integration tests)
 xtask/ ★          dep-graph check (ADR-0034 via cargo metadata), dist/ content check, leak scan,
                   ADR immutability, glossary check of content kind names, comment width,
