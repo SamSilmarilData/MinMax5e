@@ -65,3 +65,19 @@ pub fn assert_agrees_with_monte_carlo(what: &str, mean: f64, sd: f64, sampled: &
         off * 100.0
     );
 }
+
+/// Whether `got` is at least `floor`, up to rounding: a metamorphic relation's inequality
+/// holds in the reals, and each side is a float result, within `RELATIVE` of its exact
+/// value.
+pub fn at_least(got: f64, floor: f64) -> bool {
+    got >= floor - RELATIVE * floor.abs()
+}
+
+/// Asserts [`at_least`].
+///
+/// # Panics
+/// If `got` is below `floor` by more than `RELATIVE` of `floor`.
+#[track_caller]
+pub fn assert_at_least(what: &str, got: f64, floor: f64) {
+    assert!(at_least(got, floor), "{what}: got {got}, below {floor}");
+}

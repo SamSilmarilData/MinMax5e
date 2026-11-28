@@ -479,6 +479,7 @@ dependencies = [
  "mm-dice",
  "mm-load",
  "mm-testkit",
+ "proptest",
  "rustc-hash",
  "serde",
  "thiserror",
@@ -515,6 +516,7 @@ dependencies = [
  "num-bigint",
  "num-rational",
  "num-traits",
+ "proptest",
  "ron",
 ]
 
