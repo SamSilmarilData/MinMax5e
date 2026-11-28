@@ -68,7 +68,7 @@ The design is written up:
 
 The toolchain is pinned in `rust-toolchain.toml` (Rust 1.100.0, with the `wasm32-unknown-unknown` and `wasm32-wasip1` targets); rustup installs it on first use.
 
-Enable the pre-commit hook once per clone. It runs the leak scan before every commit:
+Enable the pre-commit hook once per clone. Before every commit it runs the fast guards that `.githooks/pre-commit` lists, on what the commit records:
 
 ```sh
 git config core.hooksPath .githooks

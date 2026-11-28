@@ -6,6 +6,10 @@
 //! - `glossary`: content kind names use no term GLOSSARY.md avoids.
 //! - `comment-width`: Rust comments wrap at 100 columns, as rustfmt does code.
 //! - `xhash`: evaluation gives the same bits natively and in WebAssembly (ADR-0050).
+//!
+//! `leak-scan`, `glossary` and `comment-width` read tracked files as staged in the git
+//! index, which is what a commit records, so an edit counts once it is staged. The
+//! pre-commit hook in `.githooks` runs them, with the other fast guards, at that moment.
 
 mod adr;
 mod comment_width;
@@ -46,19 +50,20 @@ enum Command {
         #[arg(long, default_value = "main")]
         base: String,
     },
-    /// Scan tracked files for upstream rules data (ADR-0028).
+    /// Scan tracked files, as staged, for upstream rules data (ADR-0028).
     LeakScan {
         /// The git working tree to scan; defaults to this repository.
         #[arg(long)]
         root: Option<PathBuf>,
     },
-    /// Check that no content kind name is a term GLOSSARY.md says to avoid.
+    /// Check that no content kind name in a tracked file, as staged, is a term GLOSSARY.md
+    /// says to avoid.
     Glossary {
         /// The git working tree to check; defaults to this repository.
         #[arg(long)]
         root: Option<PathBuf>,
     },
-    /// Check that no comment in a tracked Rust file is wider than 100 columns.
+    /// Check that no comment in a tracked Rust file, as staged, is wider than 100 columns.
     CommentWidth {
         /// The git working tree to check; defaults to this repository.
         #[arg(long)]

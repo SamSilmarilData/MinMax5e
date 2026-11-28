@@ -196,7 +196,7 @@ pub fn run(root: &Path) -> Result<Outcome> {
     Ok(report.finish(
         &format!(
             "{kinds} Content ID kind(s), {kind_names} Kind::NAME(s) and {variants} content enum \
-             variant(s) in {scanned} tracked file(s) clean against {} avoided term(s)",
+             variant(s) in {scanned} staged file(s) clean against {} avoided term(s)",
             avoided.len()
         ),
         "Name it after the glossary entry it belongs to.",

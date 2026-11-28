@@ -76,7 +76,7 @@ pub fn run(root: &Path) -> Result<Outcome> {
         }
     }
     Ok(report.finish(
-        &format!("{checked} tracked Rust file(s) have comments within {WIDTH} columns"),
+        &format!("{checked} staged Rust file(s) have comments within {WIDTH} columns"),
         "Wrap each comment at 100 columns, as rustfmt does code.",
     ))
 }
