@@ -17,6 +17,13 @@ ron.workspace = true
 num-bigint.workspace = true
 num-rational.workspace = true
 num-traits.workspace = true
+# Optional, so the crate still builds for wasm32 (ADR-0042): proptest needs `getrandom`,
+# which does not build there. Integration tests turn it on.
+proptest = { workspace = true, optional = true }
+
+[features]
+# The proptest strategies in `strategy`.
+proptest = ["dep:proptest"]
 
 [lints]
 workspace = true

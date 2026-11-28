@@ -1,0 +1,253 @@
+//! proptest strategies for Kit Shapes, resource declarations and Kit Params (spec #12): small
+//! raw kits for the relation catalogue ([`crate::relations`]) to run on. "Strategy" here is
+//! proptest's word for a generator, not a Policy.
+//!
+//! Each part of a kit is drawn on its own at its largest size and then cut to fit, rather
+//! than drawn from what another part came out as, so each part shrinks on its own: a
+//! failing kit shrinks towards one attack, one row, no riders and no slots.
+//!
+//! A row's numbers keep a better outcome at least as good as a worse one, as a weapon's
+//! do: a miss deals a flat amount no greater than a hit's flat part, and a crit rolls a
+//! hit's dice twice. A rider's numbers are freer, so the kinds the catalogue excludes from
+//! a relation can break it: applied to a miss it deals what it deals on a hit, and a crit
+//! may add up to 10 more than doubling its dice does.
+
+use mm_core::effect::{Cost, Limit, Stage};
+use mm_core::{Refresh, ResourceDecl, RulingSet};
+use mm_dice::Pmf;
+use mm_engine::{
+    AttackSource, CombatKit, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
+    RiderShape, RowParams, RowShape, SlotShape,
+};
+use proptest::array::uniform;
+use proptest::collection::vec;
+use proptest::prelude::*;
+
+/// The most riders a generated kit has.
+pub const MAX_GENERATED_RIDERS: usize = 2;
+
+/// The highest slot level a generated kit has slots at.
+pub const MAX_GENERATED_SLOT_LEVEL: usize = 2;
+
+/// The most slots a generated kit has at one level.
+pub const MAX_GENERATED_SLOTS: u8 = 2;
+
+/// Generated kits: a Kit Shape and Kit Params that fit it, with default labels.
+pub fn kits() -> impl Strategy<Value = CombatKit> {
+    (kit_shapes(), params_parts()).prop_map(|(shape, parts)| CombatKit {
+        params: parts.fit(&shape),
+        shape,
+        labels: KitLabels::default(),
+    })
+}
+
+/// Generated Kit Shapes: one or two attacks an Attack action, a crit-gated Bonus Action
+/// attack or not, up to [`MAX_GENERATED_RIDERS`] riders that each row triggers or not, and spell
+/// slots under a generated [`resource_decls`] declaration.
+pub fn kit_shapes() -> impl Strategy<Value = KitShape> {
+    (
+        1..=2_u8,
+        any::<bool>(),
+        uniform::<_, ROWS>(row_parts()),
+        vec(rider_shapes(), 0..=MAX_GENERATED_RIDERS),
+        vec(0..=MAX_GENERATED_SLOTS, 0..=MAX_GENERATED_SLOT_LEVEL),
+        resource_decls(),
+    )
+        .prop_map(
+            |(attacks_per_action, bonus_row, row_parts, riders, per_level, decl)| {
+                let row = |parts: &RowParts, source, crit_offers| RowShape {
+                    source,
+                    crit_offers,
+                    riders: (0..)
+                        .zip(&parts.riders)
+                        .take(riders.len())
+                        .filter(|(_, triggers)| **triggers)
+                        .map(|(index, _)| index)
+                        .collect(),
+                    hit_grants_advantage: parts.hit_grants_advantage,
+                };
+                let mut rows = vec![row(
+                    &row_parts[0],
+                    AttackSource::AttackAction,
+                    bonus_row.then_some(1),
+                )];
+                if bonus_row {
+                    rows.push(row(&row_parts[1], AttackSource::BonusActionAfterCrit, None));
+                }
+                KitShape {
+                    attacks_per_action,
+                    rows,
+                    riders,
+                    slots: SlotShape {
+                        per_level,
+                        spend_cap_per_turn: decl.spend_cap_per_turn,
+                        refresh: decl.refresh,
+                    },
+                    rulings: RulingSet::default(),
+                }
+            },
+        )
+}
+
+/// Generated Kit Params that fit `shape`.
+pub fn kit_params(shape: &KitShape) -> impl Strategy<Value = KitParams> + use<> {
+    let shape = shape.clone();
+    params_parts().prop_map(move |parts| parts.fit(&shape))
+}
+
+/// Generated declarations of the spell-slot resource: a spend cap of 1 or 2, restored on a
+/// long rest or a short one.
+pub fn resource_decls() -> impl Strategy<Value = ResourceDecl> {
+    (
+        1..=2_u8,
+        prop_oneof![Just(Refresh::LongRest), Just(Refresh::ShortRest)],
+    )
+        .prop_map(|(spend_cap_per_turn, refresh)| ResourceDecl {
+            name: ResourceDecl::SPELL_SLOT,
+            spend_cap_per_turn,
+            ordered: true,
+            refresh,
+        })
+}
+
+/// Generated riders: triggered by a hit, a crit or a miss; optional or not; once per turn
+/// or not. An optional rider may cost a Bonus Action, a spell slot or both. A mandatory one
+/// may cost a Bonus Action, which only a raw kit can have (compile makes every costly rider
+/// optional), but never a slot: the turn state machine never makes a rider spend one.
+pub fn rider_shapes() -> impl Strategy<Value = RiderShape> {
+    (
+        prop_oneof![
+            Just(Stage::AttackHit),
+            Just(Stage::AttackCrit),
+            Just(Stage::AttackMiss)
+        ],
+        any::<bool>(),
+        proptest::option::of(Just(Limit::OncePerTurn)),
+        any::<bool>(),
+        any::<bool>(),
+    )
+        .prop_map(|(on, optional, limit, bonus_action, slot)| {
+            let mut costs = Vec::new();
+            if bonus_action {
+                costs.push(Cost::BonusAction);
+            }
+            if slot && optional {
+                costs.push(Cost::SpellSlot);
+            }
+            RiderShape {
+                on,
+                optional,
+                limit,
+                costs,
+            }
+        })
+}
+
+/// What a row of the shape is drawn from: the riders it triggers, by index, and whether
+/// its hit grants advantage.
+#[derive(Debug, Clone)]
+struct RowParts {
+    riders: [bool; MAX_GENERATED_RIDERS],
+    hit_grants_advantage: bool,
+}
+
+fn row_parts() -> impl Strategy<Value = RowParts> {
+    (uniform(any::<bool>()), any::<bool>()).prop_map(|(riders, hit_grants_advantage)| RowParts {
+        riders,
+        hit_grants_advantage,
+    })
+}
+
+/// The most rows a generated kit has: the Attack action's, and the crit-gated Bonus
+/// Action attack's.
+const ROWS: usize = 2;
+
+/// The numbers for the largest shape, cut to fit a smaller one.
+#[derive(Debug, Clone)]
+struct ParamsParts {
+    rows: [RowParams; ROWS],
+    /// Per rider, its damage with each slot level.
+    riders: [[OutcomeDamage; MAX_GENERATED_SLOT_LEVEL]; MAX_GENERATED_RIDERS],
+}
+
+impl ParamsParts {
+    /// The params for `shape`: one row each, and per rider one entry, or one per slot
+    /// level if it costs a slot.
+    fn fit(self, shape: &KitShape) -> KitParams {
+        KitParams {
+            rows: self.rows.into_iter().take(shape.rows.len()).collect(),
+            riders: self
+                .riders
+                .into_iter()
+                .zip(&shape.riders)
+                .map(|(by_level, rider)| {
+                    let levels = if rider.costs.contains(&Cost::SpellSlot) {
+                        shape.slots.per_level.len()
+                    } else {
+                        1
+                    };
+                    RiderParams {
+                        by_level: by_level.into_iter().take(levels).collect(),
+                    }
+                })
+                .collect(),
+            rulings: RulingSet::default(),
+        }
+    }
+}
+
+fn params_parts() -> impl Strategy<Value = ParamsParts> {
+    (uniform(row_params()), uniform(uniform(rider_damage())))
+        .prop_map(|(rows, riders)| ParamsParts { rows, riders })
+}
+
+/// A row's numbers: a to-hit of −2 to +12, crits on 20 or 19–20, and its damage.
+fn row_params() -> impl Strategy<Value = RowParams> {
+    (-2..=12_i32, any::<bool>(), outcome_damage()).prop_map(|(to_hit, wide, damage)| RowParams {
+        to_hit,
+        crit_on: if wide { 19 } else { 20 },
+        miss: damage.miss,
+        hit: damage.hit,
+        crit: damage.crit,
+    })
+}
+
+/// Damage by outcome: one or two d4, d6 or d8 plus a flat 0–5 on a hit, the dice doubled
+/// on a crit, and a flat amount no greater than the hit's on a miss.
+fn outcome_damage() -> impl Strategy<Value = OutcomeDamage> {
+    (
+        1..=2_u32,
+        prop_oneof![Just(4_u32), Just(6), Just(8)],
+        0..=2_i32,
+        0..=3_i32,
+    )
+        .prop_map(|(count, sides, miss, above_miss)| {
+            let die = Pmf::die(sides);
+            let flat = miss + above_miss;
+            OutcomeDamage {
+                miss: Pmf::point(miss),
+                hit: die.sum_of(count).shift(flat),
+                crit: die.sum_of(2 * count).shift(flat),
+            }
+        })
+}
+
+/// A rider's damage by outcome: one or two d4, d6 or d8 plus a flat 0–5, the same on a miss
+/// as on a hit, and on a crit the dice doubled and 0–10 more.
+fn rider_damage() -> impl Strategy<Value = OutcomeDamage> {
+    (
+        1..=2_u32,
+        prop_oneof![Just(4_u32), Just(6), Just(8)],
+        0..=5_i32,
+        0..=10_i32,
+    )
+        .prop_map(|(count, sides, flat, crit_extra)| {
+            let die = Pmf::die(sides);
+            let hit = die.sum_of(count).shift(flat);
+            OutcomeDamage {
+                miss: hit.clone(),
+                crit: die.sum_of(2 * count).shift(flat + crit_extra),
+                hit,
+            }
+        })
+}
