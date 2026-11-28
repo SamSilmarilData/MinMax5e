@@ -40,7 +40,7 @@ Revision 2 had already added resource canonicalisation, demoted kit batching, ru
 
 The ADRs fix the stack: Rust everywhere, egui for native and web, RON encodings, exact maths, deterministic parallel solving, and invite-gated web delivery. This note fixes **how the hot path runs**, which decides whether "live" is achievable. Four moves, each with its evidence:
 
-1. **Trace each Kit Shape's rotation MDP once into a flat Tape, then read it in several algebras** (ADR-0047). A Combat Kit splits into a *Kit Shape* (structure) and *Kit Params* (numbers). The `legal_steps`/`apply` state machine (ADR-0012) runs once per shape and records a post-order DAG with liveness-based value-slot reuse. Screen moments, exact PMFs, attribution and the test oracles all read that tape. **[measured] 3.4–6.2× faster than per-kit hash-map DP, bit-identical, with 2–16% of nodes live at once. Policy-aware E and SD agree with an independent Monte Carlo within 2σ and 0.2%.**
+1. **Trace each Kit Shape's rotation MDP once into a flat Tape, then read it in several algebras** (ADR-0047). A Combat Kit splits into a *Kit Shape* (structure) and *Kit Params* (numbers), with *Kit Labels* (names, for showing a Turn Plan) beside them. The `legal_steps`/`apply` state machine (ADR-0012) runs once per shape and records a post-order DAG with liveness-based value-slot reuse. Screen moments, exact PMFs, attribution and the test oracles all read that tape. **[measured] 3.4–6.2× faster than per-kit hash-map DP, bit-identical, with 2–16% of nodes live at once. Policy-aware E and SD agree with an independent Monte Carlo within 2σ and 0.2%.**
 2. **Clamp resource state to what can still be spent** (ADR-0048). With R turns left and a per-turn spending cap, only the top R slots can matter. The tracer canonicalises at turn boundaries, so states that differ only in unspendable resources merge. **[measured] Exact (bit-identical), up to 21× fewer nodes. The 12-round default adventuring day drops from 4.2 ms to 0.34 ms per kit.** This defuses the risk research 09 ranked largest (spike S2).
 3. **Push projections down the enumeration** (ADR-0049). Build enumeration is treated as a relational join of factors (species, origin, abilities, class skeleton, feats, loadout). Each factor is projected onto its *kit contribution*, deduplicated and skyline-pruned **before** the next join. Equal kits are merged when they are constructed, so the web build (no shared memory, ADR-0045) needs no shared memo. It also lets the UI say which choices are DPR-neutral.
 4. **The Solve is data** (ADR-0050). `mm-solver` emits a deterministic plan of serialisable Jobs plus an ordered merge. Three interchangeable executors run it: inline, rayon, and the Web Worker pool. The B&B incumbent is a monotone hint. **[measured] Bit-identical at 1–10 threads and across native, WASM and WASM+SIMD128 (one result hash). 4.3–5.5× on the M5's 10 cores. WASM costs 1.0–1.5× native per core.**
@@ -438,8 +438,9 @@ crates/
   mm-import       fetch + verify + resolve corpus → records → packs (library; native and worker);
                   owns the Fetcher port
   mm-engine       (depends on mm-load for Pack<R>)
-                  compile: Build → CombatKit → (KitShape, KitParams) ★, records the Rulings read
-                  turn:    TurnState, legal_steps, apply, validate → Illegal(reason)  (pub, for oracles)
+                  compile: Build → CombatKit → (KitShape, KitParams, KitLabels) ★, records the Rulings read
+                  turn:    TurnState, legal_steps, apply → Illegal(reason)  (pub, for oracles)
+                  plan:    TurnPlan; validate (facade) replays one through turn → Illegal(reason)
                   interp:  hash-map DP over lanes; the permanent differential reference
                   trace ★: KitShape → Tape (canonicalisation, multi-root, liveness slots)
                   reduce ★: unique-table reduction + liveness slot allocation
@@ -590,7 +591,7 @@ The level-5 warrior reproduces research 03 §7.2 end to end; the crusader mirror
 
 **Assumptions:** Nova (rounds 1–2) and Sustained (default Adventuring Day Model: 4 encounters × 3 rounds, short rest after encounter 2, solved as one MDP). Target from ADR-0024 (AC and HP only), overridable.
 
-**CLI:** `mm-cli evaluate <build.ron> [--assumptions] [--ac] [--hp] [--nova-rounds] [--mode nova|sustained|both] [--rulings] [--pack-dir]… [--format text|ron]` and `mm-cli validate-packs`. `compile` already emits `(KitShape, KitParams)` with `ShapeKey`/`ParamsFp` over the Rulings read, so the tape drops in behind the same call at step 4.
+**CLI:** `mm-cli evaluate <build.ron> [--assumptions] [--ac] [--hp] [--nova-rounds] [--mode nova|sustained|both] [--rulings] [--pack-dir]… [--format text|ron]` and `mm-cli validate-packs`. `compile` already emits `(KitShape, KitParams, KitLabels)` with `ShapeKey`/`ParamsFp` over the Rulings read, so the tape drops in behind the same call at step 4.
 
 **Done** when CI is green (fmt, clippy, tests, the wasm32 check, `xtask deps`, `xtask leak-scan`, `xtask adr-check`, `xtask glossary`, `xtask comment-width`, `mm-cli validate-packs`, `cargo deny`, `xtask xhash`) and these pass:
 

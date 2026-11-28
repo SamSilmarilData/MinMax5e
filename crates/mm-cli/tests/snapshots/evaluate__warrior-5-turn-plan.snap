@@ -1,0 +1,33 @@
+---
+source: crates/mm-cli/tests/evaluate.rs
+expression: plan
+---
+Round 1 Turn Plan under the optimal Policy, at AC 16:
+  attack
+    miss: attack
+      miss: end the turn
+      hit: end the turn
+      crit: Bonus Action attack (Test Heavy Hitter)
+        miss: end the turn
+        hit: end the turn
+        crit: end the turn
+    hit: attack
+      miss: end the turn
+      hit: end the turn
+      crit: Bonus Action attack (Test Heavy Hitter)
+        miss: end the turn
+        hit: end the turn
+        crit: end the turn
+    crit: Bonus Action attack (Test Heavy Hitter)
+      miss: attack
+        miss: end the turn
+        hit: end the turn
+        crit: end the turn
+      hit: attack
+        miss: end the turn
+        hit: end the turn
+        crit: end the turn
+      crit: attack
+        miss: end the turn
+        hit: end the turn
+        crit: end the turn

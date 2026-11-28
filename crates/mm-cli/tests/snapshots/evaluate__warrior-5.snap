@@ -399,6 +399,282 @@ expression: ron
                 ],
             ),
         ],
+        turn_plan: Some((
+            steps: [
+                Attack(
+                    row: 0,
+                ),
+            ],
+            then: [
+                (
+                    outcome: Miss,
+                    plan: (
+                        steps: [
+                            Attack(
+                                row: 0,
+                            ),
+                        ],
+                        then: [
+                            (
+                                outcome: Miss,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Hit,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Crit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 1,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
+                (
+                    outcome: Hit,
+                    plan: (
+                        steps: [
+                            Attack(
+                                row: 0,
+                            ),
+                        ],
+                        then: [
+                            (
+                                outcome: Miss,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Hit,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Crit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 1,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
+                (
+                    outcome: Crit,
+                    plan: (
+                        steps: [
+                            Attack(
+                                row: 1,
+                            ),
+                        ],
+                        then: [
+                            (
+                                outcome: Miss,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 0,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                            (
+                                outcome: Hit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 0,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                            (
+                                outcome: Crit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 0,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
+            ],
+        )),
     )),
     sustained: Some((
         rounds: 12,
@@ -1397,5 +1673,281 @@ expression: ron
                 ],
             ),
         ],
+        turn_plan: Some((
+            steps: [
+                Attack(
+                    row: 0,
+                ),
+            ],
+            then: [
+                (
+                    outcome: Miss,
+                    plan: (
+                        steps: [
+                            Attack(
+                                row: 0,
+                            ),
+                        ],
+                        then: [
+                            (
+                                outcome: Miss,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Hit,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Crit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 1,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
+                (
+                    outcome: Hit,
+                    plan: (
+                        steps: [
+                            Attack(
+                                row: 0,
+                            ),
+                        ],
+                        then: [
+                            (
+                                outcome: Miss,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Hit,
+                                plan: (
+                                    steps: [
+                                        EndTurn,
+                                    ],
+                                    then: [],
+                                ),
+                            ),
+                            (
+                                outcome: Crit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 1,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
+                (
+                    outcome: Crit,
+                    plan: (
+                        steps: [
+                            Attack(
+                                row: 1,
+                            ),
+                        ],
+                        then: [
+                            (
+                                outcome: Miss,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 0,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                            (
+                                outcome: Hit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 0,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                            (
+                                outcome: Crit,
+                                plan: (
+                                    steps: [
+                                        Attack(
+                                            row: 0,
+                                        ),
+                                    ],
+                                    then: [
+                                        (
+                                            outcome: Miss,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Hit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                        (
+                                            outcome: Crit,
+                                            plan: (
+                                                steps: [
+                                                    EndTurn,
+                                                ],
+                                                then: [],
+                                            ),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
+            ],
+        )),
     )),
 )

@@ -17,6 +17,7 @@
 
 use mm_core::Refresh;
 use mm_core::effect::{Cost, Limit, Stage};
+use serde::Serialize;
 
 use crate::kit::{AttackSource, KitShape};
 
@@ -60,7 +61,7 @@ enum Advantage {
 }
 
 /// One step of a turn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 pub enum Step {
     /// Make an attack with this row of the Kit Shape.
     Attack {
@@ -78,7 +79,7 @@ pub enum Step {
 }
 
 /// The outcome of an attack roll.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 pub enum Outcome {
     Miss,
     Hit,

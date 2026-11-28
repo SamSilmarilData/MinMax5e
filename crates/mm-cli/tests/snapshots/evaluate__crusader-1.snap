@@ -397,6 +397,50 @@ expression: ron
                 ],
             ),
         ],
+        turn_plan: Some((
+            steps: [
+                Attack(
+                    row: 0,
+                ),
+            ],
+            then: [
+                (
+                    outcome: Miss,
+                    plan: (
+                        steps: [
+                            EndTurn,
+                        ],
+                        then: [],
+                    ),
+                ),
+                (
+                    outcome: Hit,
+                    plan: (
+                        steps: [
+                            Rider(
+                                rider: 0,
+                                slot: Some(1),
+                            ),
+                            EndTurn,
+                        ],
+                        then: [],
+                    ),
+                ),
+                (
+                    outcome: Crit,
+                    plan: (
+                        steps: [
+                            Rider(
+                                rider: 0,
+                                slot: Some(1),
+                            ),
+                            EndTurn,
+                        ],
+                        then: [],
+                    ),
+                ),
+            ],
+        )),
     )),
     sustained: Some((
         rounds: 12,
@@ -1395,5 +1439,45 @@ expression: ron
                 ],
             ),
         ],
+        turn_plan: Some((
+            steps: [
+                Attack(
+                    row: 0,
+                ),
+            ],
+            then: [
+                (
+                    outcome: Miss,
+                    plan: (
+                        steps: [
+                            EndTurn,
+                        ],
+                        then: [],
+                    ),
+                ),
+                (
+                    outcome: Hit,
+                    plan: (
+                        steps: [
+                            EndTurn,
+                        ],
+                        then: [],
+                    ),
+                ),
+                (
+                    outcome: Crit,
+                    plan: (
+                        steps: [
+                            Rider(
+                                rider: 0,
+                                slot: Some(1),
+                            ),
+                            EndTurn,
+                        ],
+                        then: [],
+                    ),
+                ),
+            ],
+        )),
     )),
 )

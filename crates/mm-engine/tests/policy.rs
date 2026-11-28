@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use mm_core::{AssumptionSet, EncounterProfile, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitParams, KitShape, Mode, RowParams, RowShape, SlotShape,
+    AttackSource, CombatKit, KitLabels, KitParams, KitShape, Mode, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::tolerance::assert_close;
 
@@ -44,6 +44,7 @@ fn kit(rows: &[&Pmf]) -> CombatKit {
             riders: Vec::new(),
             rulings: RulingSet::default(),
         },
+        labels: KitLabels::default(),
     }
 }
 

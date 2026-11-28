@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::interp;
 use crate::kit::CombatKit;
+use crate::plan::TurnPlan;
 
 /// The result of evaluating one kit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -49,6 +50,10 @@ pub struct ModeResult {
     pub encounters: u32,
     /// One per AC from 10 to 25, in increasing AC.
     pub lanes: Vec<LaneResult>,
+    /// The Round 1 Turn Plan under the optimal Policy at the target AC: round 1 of this
+    /// mode's Policy, so a mode that holds slots for later encounters may play it
+    /// differently. None if the target AC is outside the lanes.
+    pub turn_plan: Option<TurnPlan>,
 }
 
 /// Damage per round at one target AC.
@@ -116,8 +121,8 @@ pub fn evaluate(kit: &CombatKit, assumptions: &AssumptionSet, mode: Mode) -> Eva
         target_ac: assumptions.encounter_profile.target_ac,
         target_hp,
         rulings: kit.rulings_read(),
-        nova: nova.then(|| over_day(kit, &nova_day(assumptions.nova_rounds), target_hp)),
-        sustained: sustained.then(|| over_day(kit, &assumptions.adventuring_day, target_hp)),
+        nova: nova.then(|| over_day(kit, &nova_day(assumptions.nova_rounds), assumptions)),
+        sustained: sustained.then(|| over_day(kit, &assumptions.adventuring_day, assumptions)),
     }
 }
 
@@ -127,12 +132,15 @@ fn nova_day(rounds: NonZeroU32) -> AdventuringDayModel {
         .expect("one encounter has no rests to misplace, and its rounds fit")
 }
 
-/// One mode's results: `kit` over every round of `day`, against targets of `hp` HP.
-fn over_day(kit: &CombatKit, day: &AdventuringDayModel, hp: u32) -> ModeResult {
+/// One mode's results: `kit` over every round of `day`, against the target of
+/// `assumptions`.
+fn over_day(kit: &CombatKit, day: &AdventuringDayModel, assumptions: &AssumptionSet) -> ModeResult {
+    let profile = &assumptions.encounter_profile;
+    let hp = profile.target_hp.get();
     let rounds = day.rounds().get();
     let per_encounter = usize::try_from(day.rounds_per_encounter().get())
         .expect("an encounter's rounds fit a usize");
-    let lanes = interp::totals(&kit.shape, &kit.params, day);
+    let (lanes, turn_plan) = interp::totals(&kit.shape, &kit.params, day, profile.target_ac);
     let per_round = f64::from(rounds);
     ModeResult {
         rounds,
@@ -164,6 +172,7 @@ fn over_day(kit: &CombatKit, day: &AdventuringDayModel, hp: u32) -> ModeResult {
                 }
             })
             .collect(),
+        turn_plan,
     }
 }
 

@@ -12,8 +12,8 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitParams, KitShape, Mode, OutcomeDamage, RiderParams, RiderShape,
-    RowParams, RowShape, SlotShape,
+    AttackSource, CombatKit, KitLabels, KitParams, KitShape, Mode, OutcomeDamage, RiderParams,
+    RiderShape, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::tolerance::assert_close;
 
@@ -89,6 +89,7 @@ fn kit(attacks: u8, rider: RiderShape, slots: u8, cap: u8) -> CombatKit {
             riders: vec![smite_params()],
             rulings: RulingSet::default(),
         },
+        labels: KitLabels::default(),
     }
 }
 
