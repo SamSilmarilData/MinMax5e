@@ -1,0 +1,19 @@
+// fixture: synthetic
+// The level-5 synthetic crusader with the Light sideblade and no feat: two 1d6 + 4
+// attacks at +7 with the Vex-like mastery property, and the smite with four level-1 and
+// two level-2 slots: the spike's smite model with its vex flag and no hew (research 13).
+Build(
+    species: "2024:species/test-folk|tst",
+    background: "2024:background/test-drillhand|tst",
+    origin_feat: "2024:feat/test-steady|tst",
+    abilities: (str: 18, dex: 10, con: 14, int: 8, wis: 12, cha: 10),
+    levels: [
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+    ],
+    feats: [],
+    loadout: (main_hand: "2024:item/test-sideblade|tst"),
+)

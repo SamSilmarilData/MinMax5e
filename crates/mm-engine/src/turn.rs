@@ -5,11 +5,23 @@
 //! `mm-testkit` replay through `apply`.
 //!
 //! A turn is a sequence of steps. Taking an attack leaves its roll pending, and the next
-//! step is the roll's outcome, a chance step with odds from the Kit Params.
+//! step is the roll's outcome, a chance step with odds from the Kit Params. Once a roll
+//! has resolved, the riders of the Kit Shape that it triggers may be applied to it, each
+//! as a step of its own, until the next attack or the end of the turn. A crit that offers
+//! a Bonus Action attack offers it for that long too.
+//!
+//! The state also carries what outlasts a turn: the spell slots left, and advantage a
+//! hit has granted on the next attack roll. [`TurnState::next_turn`] starts the next turn
+//! from it.
+
+use mm_core::effect::{Cost, Limit, Stage};
 
 use crate::kit::{AttackSource, KitShape};
 
-/// Where a turn stands.
+/// The highest spell slot level.
+pub const MAX_SLOT_LEVEL: usize = 9;
+
+/// Where a turn stands, with what carries over from earlier turns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TurnState {
     action_used: bool,
@@ -18,10 +30,28 @@ pub struct TurnState {
     attacks_left: u8,
     /// The attack row whose roll is pending.
     pending: Option<u8>,
-    /// The row a crit has just offered: the next step may take it, and any other step
-    /// forfeits it.
-    offered: Option<u8>,
+    /// The roll that has just resolved, by row and outcome: riders it triggers, and the
+    /// attack a crit offers, may be taken until the next attack or the end of the turn.
+    resolved: Option<(u8, Outcome)>,
+    /// The riders applied to the resolved roll, one bit per rider of the Kit Shape.
+    applied: u32,
+    /// The riders applied this turn, one bit per rider, for once-per-turn limits.
+    used: u32,
+    /// Spell slots spent this turn, against the spend cap.
+    slots_spent: u8,
+    /// Spell slots left at each level: entry `level − 1`.
+    slots: [u8; MAX_SLOT_LEVEL],
+    advantage: Advantage,
     ended: bool,
+}
+
+/// Advantage a hit has granted on the next attack roll, and when it lapses: at the end of
+/// the turn after the one it was granted in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Advantage {
+    None,
+    GrantedThisTurn,
+    GrantedLastTurn,
 }
 
 /// One step of a turn.
@@ -33,6 +63,12 @@ pub enum Step {
     },
     /// The pending attack roll comes up with this outcome.
     Roll(Outcome),
+    /// Apply this rider of the Kit Shape to the roll that has just resolved, spending a
+    /// spell slot of level `slot` if it costs one.
+    Rider {
+        rider: u8,
+        slot: Option<u8>,
+    },
     EndTurn,
 }
 
@@ -65,18 +101,73 @@ pub enum Illegal {
     BonusActionUsed,
     #[error("no crit has just offered this attack")]
     NotOffered,
+    #[error("the Kit Shape has no rider {0}")]
+    NoSuchRider(u8),
+    #[error("the roll that has just resolved does not trigger rider {0}")]
+    RiderNotTriggered(u8),
+    #[error("rider {0} is already applied to this roll")]
+    RiderApplied(u8),
+    #[error("rider {0} applies once per turn, and it has applied this turn")]
+    OncePerTurn(u8),
+    #[error("rider {0} must be applied to the roll that has just resolved")]
+    RiderPending(u8),
+    #[error("rider {0} spends a spell slot, so a slot level must be given")]
+    SlotNeeded(u8),
+    #[error("rider {0} spends no spell slot")]
+    NoSlotCost(u8),
+    #[error("no spell slot of level {0} is left")]
+    NoSlotLeft(u8),
+    #[error("the spell slots spent this turn have reached the spend cap")]
+    SpendCapReached,
 }
 
 impl TurnState {
-    /// The start of a turn: nothing used yet.
-    pub fn start() -> TurnState {
+    /// The start of the first turn: nothing used yet, every spell slot of `shape` left.
+    ///
+    /// # Panics
+    /// If `shape` has slots above level 9.
+    pub fn start(shape: &KitShape) -> TurnState {
+        let per_level = &shape.slots.per_level;
+        assert!(
+            per_level.len() <= MAX_SLOT_LEVEL,
+            "spell slot levels go up to {MAX_SLOT_LEVEL}"
+        );
+        let mut slots = [0; MAX_SLOT_LEVEL];
+        slots[..per_level.len()].copy_from_slice(per_level);
         TurnState {
             action_used: false,
             bonus_action_used: false,
             attacks_left: 0,
             pending: None,
-            offered: None,
+            resolved: None,
+            applied: 0,
+            used: 0,
+            slots_spent: 0,
+            slots,
+            advantage: Advantage::None,
             ended: false,
+        }
+    }
+
+    /// The start of the turn after this one: the turn's own uses reset, the slots left and
+    /// any unlapsed advantage carry over.
+    #[must_use]
+    pub fn next_turn(self) -> TurnState {
+        TurnState {
+            action_used: false,
+            bonus_action_used: false,
+            attacks_left: 0,
+            pending: None,
+            resolved: None,
+            applied: 0,
+            used: 0,
+            slots_spent: 0,
+            advantage: match self.advantage {
+                Advantage::GrantedThisTurn => Advantage::GrantedLastTurn,
+                Advantage::GrantedLastTurn | Advantage::None => Advantage::None,
+            },
+            ended: false,
+            ..self
         }
     }
 
@@ -85,21 +176,43 @@ impl TurnState {
         self.pending
     }
 
+    /// Whether the next attack roll has advantage.
+    pub fn has_advantage(self) -> bool {
+        self.advantage != Advantage::None
+    }
+
+    /// The roll that has just resolved, by row and outcome, if riders may still apply to it.
+    pub fn resolved(self) -> Option<(u8, Outcome)> {
+        self.resolved
+    }
+
     pub fn ended(self) -> bool {
         self.ended
     }
 }
 
 /// The steps `apply` accepts from `state`, in a fixed order: attacks by row, then rolls
-/// (miss, hit, crit), then ending the turn.
+/// (miss, hit, crit), then riders by index, each with no slot and then each slot level
+/// from 1, then ending the turn.
 ///
 /// # Panics
-/// If the shape has more than 256 attack rows.
+/// If the shape has 256 or more attack rows, or 33 or more riders.
 pub fn legal_steps(shape: &KitShape, state: TurnState) -> Vec<Step> {
     let rows = u8::try_from(shape.rows.len()).expect("a Kit Shape has under 256 attack rows");
+    let riders = u8::try_from(shape.riders.len())
+        .ok()
+        .filter(|&n| n <= 32)
+        .expect("a Kit Shape has at most 32 riders");
+    let levels = u8::try_from(shape.slots.per_level.len()).expect("at most 9 slot levels");
+    let rider_steps = (0..riders).flat_map(|rider| {
+        std::iter::once(None)
+            .chain((1..=levels).map(Some))
+            .map(move |slot| Step::Rider { rider, slot })
+    });
     (0..rows)
         .map(|row| Step::Attack { row })
         .chain(Outcome::ALL.map(Step::Roll))
+        .chain(rider_steps)
         .chain([Step::EndTurn])
         .filter(|&step| apply(shape, state, step).is_ok())
         .collect()
@@ -114,8 +227,6 @@ pub fn apply(shape: &KitShape, state: TurnState, step: Step) -> Result<TurnState
         return Err(Illegal::TurnOver);
     }
     let mut next = state;
-    // An offer lasts one step: taking it or not, it is gone after this one.
-    next.offered = None;
     match step {
         Step::Attack { row } => {
             if state.pending.is_some() {
@@ -125,6 +236,7 @@ pub fn apply(shape: &KitShape, state: TurnState, step: Step) -> Result<TurnState
                 .rows
                 .get(usize::from(row))
                 .ok_or(Illegal::NoSuchRow(row))?;
+            leave_roll(shape, state)?;
             match shape_row.source {
                 AttackSource::AttackAction => {
                     if state.attacks_left > 0 {
@@ -140,26 +252,118 @@ pub fn apply(shape: &KitShape, state: TurnState, step: Step) -> Result<TurnState
                     if state.bonus_action_used {
                         return Err(Illegal::BonusActionUsed);
                     }
-                    if state.offered != Some(row) {
+                    let offered = match state.resolved {
+                        Some((by, Outcome::Crit)) => shape.rows[usize::from(by)].crit_offers,
+                        _ => None,
+                    };
+                    if offered != Some(row) {
                         return Err(Illegal::NotOffered);
                     }
                     next.bonus_action_used = true;
                 }
             }
             next.pending = Some(row);
+            next.resolved = None;
+            next.applied = 0;
         }
         Step::Roll(outcome) => {
             let row = state.pending.ok_or(Illegal::NoRollPending)?;
             next.pending = None;
-            if outcome == Outcome::Crit && !state.bonus_action_used {
-                next.offered = shape.rows[usize::from(row)].crit_offers;
+            next.resolved = Some((row, outcome));
+            next.applied = 0;
+            // The roll used any advantage there was; a hit with a row that grants it
+            // grants it afresh.
+            next.advantage =
+                if outcome != Outcome::Miss && shape.rows[usize::from(row)].hit_grants_advantage {
+                    Advantage::GrantedThisTurn
+                } else {
+                    Advantage::None
+                };
+        }
+        Step::Rider { rider, slot } => {
+            if state.pending.is_some() {
+                return Err(Illegal::RollPending);
             }
+            next = apply_rider(shape, state, rider, slot)?;
         }
         Step::EndTurn => {
             if state.pending.is_some() {
                 return Err(Illegal::RollPending);
             }
+            leave_roll(shape, state)?;
+            next.resolved = None;
+            next.applied = 0;
             next.ended = true;
+        }
+    }
+    Ok(next)
+}
+
+/// Checks that moving on from the resolved roll leaves no rider it must take: a mandatory
+/// rider it triggers that can still apply.
+fn leave_roll(shape: &KitShape, state: TurnState) -> Result<(), Illegal> {
+    for (index, rider) in (0..).zip(&shape.riders) {
+        if !rider.optional && apply_rider(shape, state, index, None).is_ok() {
+            return Err(Illegal::RiderPending(index));
+        }
+    }
+    Ok(())
+}
+
+/// The state after applying rider `index` to the resolved roll, spending a slot of level
+/// `slot` if the rider costs one.
+fn apply_rider(
+    shape: &KitShape,
+    state: TurnState,
+    index: u8,
+    slot: Option<u8>,
+) -> Result<TurnState, Illegal> {
+    let rider = shape
+        .riders
+        .get(usize::from(index))
+        .ok_or(Illegal::NoSuchRider(index))?;
+    let bit = 1u32 << index;
+    let triggered = state.resolved.is_some_and(|(row, outcome)| {
+        let stage_holds = match rider.on {
+            Stage::AttackHit => outcome != Outcome::Miss,
+            Stage::AttackCrit => outcome == Outcome::Crit,
+            Stage::AttackMiss => outcome == Outcome::Miss,
+        };
+        stage_holds && shape.rows[usize::from(row)].riders.contains(&index)
+    });
+    if !triggered {
+        return Err(Illegal::RiderNotTriggered(index));
+    }
+    if state.applied & bit != 0 {
+        return Err(Illegal::RiderApplied(index));
+    }
+    if rider.limit == Some(Limit::OncePerTurn) && state.used & bit != 0 {
+        return Err(Illegal::OncePerTurn(index));
+    }
+    let mut next = state;
+    next.applied |= bit;
+    next.used |= bit;
+    if rider.costs.contains(&Cost::BonusAction) {
+        if state.bonus_action_used {
+            return Err(Illegal::BonusActionUsed);
+        }
+        next.bonus_action_used = true;
+    }
+    match (rider.costs.contains(&Cost::SpellSlot), slot) {
+        (true, None) => return Err(Illegal::SlotNeeded(index)),
+        (false, Some(_)) => return Err(Illegal::NoSlotCost(index)),
+        (false, None) => {}
+        (true, Some(level)) => {
+            let left = usize::from(level)
+                .checked_sub(1)
+                .and_then(|i| next.slots.get_mut(i))
+                .filter(|left| **left > 0)
+                .ok_or(Illegal::NoSlotLeft(level))?;
+            if state.slots_spent >= shape.slots.spend_cap_per_turn {
+                return Err(Illegal::SpendCapReached);
+            }
+            *left -= 1;
+            next.slots_spent += 1;
         }
     }
     Ok(next)

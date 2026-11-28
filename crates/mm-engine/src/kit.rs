@@ -5,15 +5,17 @@
 //! covers those alone: a Ruling read to decide a rider that changes which attacks exist
 //! enters the `ShapeKey`, one read to decide a rider's numbers enters the `ParamsFp`.
 
-use mm_core::effect::{Fact, Grant, Op, Pred, Rider, Stage};
+use mm_core::effect::{Cost, Fact, Grant, Limit, Op, Pred, Rider, Spellcasting, Stage};
 use mm_core::kind::{self, Kind};
-use mm_core::records::WeaponRecord;
+use mm_core::records::{DiceTerm, WeaponRecord};
 use mm_core::{
-    AbilityScores, Build, BuildError, ContentId, Fp, FpHasher, Ruleset, RulingError, RulingId,
-    RulingOptionId, RulingSet,
+    AbilityScores, Build, BuildError, ContentId, Fp, FpHasher, ResourceDecl, Ruleset, RulingError,
+    RulingId, RulingOptionId, RulingSet,
 };
 use mm_dice::Pmf;
 use mm_load::{FeaturesKind, Pack};
+
+use crate::turn::MAX_SLOT_LEVEL;
 
 /// A Build compiled for evaluation: its structure and its numbers.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +31,10 @@ pub struct KitShape {
     pub attacks_per_action: u8,
     /// The ways the character can attack, one row each.
     pub rows: Vec<RowShape>,
+    /// The riders applied as steps of their own after a roll resolves, because applying
+    /// them is a choice, is limited or has a cost. Rows name the ones their rolls trigger.
+    pub riders: Vec<RiderShape>,
+    pub slots: SlotShape,
     /// The Rulings read while deciding the shape, each with the option it had.
     pub rulings: RulingSet,
 }
@@ -39,6 +45,34 @@ pub struct RowShape {
     pub source: AttackSource,
     /// The row a crit with this row offers immediately after it, if any.
     pub crit_offers: Option<u8>,
+    /// The riders of the [`KitShape`], by index, that this row's rolls can trigger.
+    pub riders: Vec<u8>,
+    /// Whether a hit with this row grants advantage on the next attack roll, this turn or
+    /// the next (a Vex-like mastery property).
+    pub hit_grants_advantage: bool,
+}
+
+/// A rider applied as a step of its own: when it is triggered, and what limits and costs
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RiderShape {
+    /// The outcome that triggers it: a hit (crits included), a crit or a miss.
+    pub on: Stage,
+    /// Whether applying it is the Policy's choice. One that is not must be applied to
+    /// every roll it is triggered by, while its limit allows.
+    pub optional: bool,
+    pub limit: Option<Limit>,
+    pub costs: Vec<Cost>,
+}
+
+/// The spell slots the kit can spend.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SlotShape {
+    /// Slots at each level when the fight starts: entry `level − 1`, up to level 9.
+    pub per_level: Vec<u8>,
+    /// The most slots one turn may spend: the Ruleset's spend cap (1 under the 2024
+    /// one-slot rule).
+    pub spend_cap_per_turn: u8,
 }
 
 /// What lets an attack be made (ADR-0012).
@@ -54,6 +88,8 @@ pub enum AttackSource {
 #[derive(Debug, Clone, PartialEq)]
 pub struct KitParams {
     pub rows: Vec<RowParams>,
+    /// One entry per rider of the shape.
+    pub riders: Vec<RiderParams>,
     /// The Rulings read while working out the numbers, each with the option it had.
     pub rulings: RulingSet,
 }
@@ -70,6 +106,22 @@ pub struct RowParams {
     /// The damage of a hit that is not a crit.
     pub hit: Pmf,
     /// The damage of a crit.
+    pub crit: Pmf,
+}
+
+/// The damage one rider of the shape adds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RiderParams {
+    /// Entry 0 for a rider that spends no spell slot; otherwise entry `level − 1` for a
+    /// slot of that level, one per level the kit's slots have.
+    pub by_level: Vec<OutcomeDamage>,
+}
+
+/// Damage by the outcome of the roll it is applied to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutcomeDamage {
+    pub miss: Pmf,
+    pub hit: Pmf,
     pub crit: Pmf,
 }
 
@@ -91,6 +143,18 @@ pub enum CompileError {
     },
     #[error(transparent)]
     Ruling(#[from] RulingError),
+    #[error("{class}'s spell slot table {reason}")]
+    SlotTable { class: ContentId, reason: String },
+    #[error(
+        "the Build has spell slots from both {0} and {1}; multiclass slots are not encoded yet"
+    )]
+    MulticlassSlots(ContentId, ContentId),
+    #[error("the Build has spell slots, but Ruleset `{0}` declares no `spell-slot` resource")]
+    NoSlotResource(&'static str),
+    #[error(
+        "the Build has {0} riders that apply as steps of their own; the engine runs at most 32"
+    )]
+    TooManyRiders(usize),
 }
 
 /// Compiles `build` against `pack`, under the options `rulings` chooses and the pack's
@@ -119,28 +183,13 @@ pub fn compile<R: Ruleset>(
     }
 
     let mut gained = Gained::default();
-    for (index, class_id) in build.levels.iter().enumerate() {
-        let class = pack
-            .class(class_id)
-            .ok_or_else(|| not_in_pack::<kind::Class>(class_id))?;
-        let encoding = pack[class]
-            .encoding
-            .as_ref()
-            .ok_or_else(|| CompileError::Unencoded(class_id.clone()))?;
-        let class_level = build.class_level(index);
-        for feature in &encoding.features {
-            if usize::from(feature.level) == class_level {
-                gained.add(&feature.name, &feature.riders, &feature.grants)?;
-            }
-        }
-    }
+    let slots = gain_class_levels(pack, build, &mut gained)?;
     gained.add_features_of::<R, kind::Species>(pack, &build.species)?;
     gained.add_features_of::<R, kind::Background>(pack, &build.background)?;
     gained.add_features_of::<R, kind::Feat>(pack, &build.origin_feat)?;
     for feat in &build.feats {
         gained.add_features_of::<R, kind::Feat>(pack, feat)?;
     }
-
     let weapon_id = &build.loadout.main_hand;
     let weapon = &pack[pack
         .weapon(weapon_id)
@@ -180,49 +229,146 @@ pub fn compile<R: Ruleset>(
         vec![attack(AttackSource::AttackAction)]
     };
 
-    let mut shape_rows = Vec::new();
-    let mut param_rows = Vec::new();
-    for attack in &attacks {
-        let applying: Vec<&Rider> = gained
-            .riders
-            .iter()
-            .filter(|rider| recorder.applies(attack, rider))
-            .collect();
-        let crit_offers = applying
-            .iter()
-            .any(|rider| rider.effect == Op::BonusActionAttack)
-            .then_some(BONUS_ROW);
-        shape_rows.push(RowShape {
-            source: attack.source,
-            crit_offers,
-        });
-        param_rows.push(attack.params(&applying));
+    // The riders applied as steps of their own, in the order they were gained.
+    let stepped: Vec<&Rider> = gained.riders.iter().filter(|r| is_stepped(r)).collect();
+    if stepped.len() > 32 {
+        return Err(CompileError::TooManyRiders(stepped.len()));
     }
+
+    let (shape_rows, param_rows) = recorder.rows(&attacks, &gained.riders, &stepped);
+    // A stepped rider's numbers are the same for every row: the rows share the weapon and
+    // its ability.
+    let rider_params = stepped
+        .iter()
+        .map(|rider| attacks[0].rider_params(rider, slots.per_level.len()))
+        .collect();
 
     Ok(CombatKit {
         shape: KitShape {
             attacks_per_action: gained.attacks_per_action,
             rows: shape_rows,
+            riders: stepped
+                .iter()
+                .map(|rider| RiderShape {
+                    on: rider.on,
+                    optional: rider.optional,
+                    limit: rider.limit,
+                    costs: rider.costs.clone(),
+                })
+                .collect(),
+            slots,
             rulings: recorder.shape,
         },
         params: KitParams {
             rows: param_rows,
+            riders: rider_params,
             rulings: recorder.params,
         },
     })
 }
 
-/// Whether a rider with this effect changes which attacks exist, so the Rulings its
-/// predicate reads decide the shape; otherwise they decide numbers. An effect is
-/// structural when applying it changes a [`RowShape`] (today, `crit_offers`) rather than
-/// a [`RowParams`]; one that changes both must count as structural.
-fn decides_shape(effect: &Op) -> bool {
-    match effect {
-        Op::BonusActionAttack => true,
+/// Adds the features each class level of `build` grants to `gained`, and returns the
+/// spell slots its spellcasting class gives.
+fn gain_class_levels<R: Ruleset>(
+    pack: &Pack<R>,
+    build: &Build,
+    gained: &mut Gained,
+) -> Result<SlotShape, CompileError> {
+    let mut casting: Option<(&ContentId, &Spellcasting)> = None;
+    for (index, class_id) in build.levels.iter().enumerate() {
+        let class = pack
+            .class(class_id)
+            .ok_or_else(|| not_in_pack::<kind::Class>(class_id))?;
+        let encoding = pack[class]
+            .encoding
+            .as_ref()
+            .ok_or_else(|| CompileError::Unencoded(class_id.clone()))?;
+        let class_level = build.class_level(index);
+        for feature in &encoding.features {
+            if usize::from(feature.level) == class_level {
+                gained.add(&feature.name, &feature.riders, &feature.grants)?;
+            }
+        }
+        if let Some(spellcasting) = &encoding.spellcasting {
+            match casting {
+                Some((other, _)) if other != class_id => {
+                    return Err(CompileError::MulticlassSlots(
+                        other.clone(),
+                        class_id.clone(),
+                    ));
+                }
+                _ => casting = Some((class_id, spellcasting)),
+            }
+        }
+    }
+    Ok(match casting {
+        Some((class, spellcasting)) => {
+            let levels = build.levels.iter().filter(|id| *id == class).count();
+            slot_shape::<R>(class, spellcasting, levels)?
+        }
+        None => SlotShape::default(),
+    })
+}
+
+/// The slots `spellcasting` gives at class level `levels`, spent under `R`'s spend cap.
+fn slot_shape<R: Ruleset>(
+    class: &ContentId,
+    spellcasting: &Spellcasting,
+    levels: usize,
+) -> Result<SlotShape, CompileError> {
+    let table_error = |reason: String| CompileError::SlotTable {
+        class: class.clone(),
+        reason,
+    };
+    let per_level = spellcasting
+        .slots
+        .get(levels - 1)
+        .ok_or_else(|| table_error(format!("has no row for class level {levels}")))?;
+    if per_level.len() > MAX_SLOT_LEVEL {
+        return Err(table_error(format!(
+            "lists {} slot levels, past level {MAX_SLOT_LEVEL}",
+            per_level.len()
+        )));
+    }
+    let decl = R::resources()
+        .into_iter()
+        .find(|decl| decl.name == ResourceDecl::SPELL_SLOT)
+        .ok_or(CompileError::NoSlotResource(R::PREFIX))?;
+    Ok(SlotShape {
+        per_level: per_level.clone(),
+        spend_cap_per_turn: decl.spend_cap_per_turn,
+    })
+}
+
+/// Whether `rider` is applied as a step of its own after a roll, rather than folded into
+/// the row's damage: a damage rider that is the player's choice, limited or costly.
+fn is_stepped(rider: &Rider) -> bool {
+    let damage = match rider.effect {
         Op::FlatDamage(_)
         | Op::ProficiencyBonusDamage
         | Op::AbilityModifierDamage
-        | Op::MinimumDieRoll(_) => false,
+        | Op::SlotDice { .. } => true,
+        Op::MinimumDieRoll(_) | Op::BonusActionAttack | Op::AdvantageOnNextAttack => false,
+    };
+    damage && (rider.optional || rider.limit.is_some() || !rider.costs.is_empty())
+}
+
+/// Whether a rider changes which attacks exist or which steps are legal, so the Rulings
+/// its predicate reads decide the shape; otherwise they decide numbers. A rider is
+/// structural when applying it changes the [`KitShape`] (a [`RowShape`]'s `crit_offers`,
+/// `riders` or `hit_grants_advantage`) rather than a [`RowParams`]; one that changes both
+/// must count as structural.
+fn decides_shape(rider: &Rider) -> bool {
+    if is_stepped(rider) {
+        return true;
+    }
+    match rider.effect {
+        Op::BonusActionAttack | Op::AdvantageOnNextAttack => true,
+        Op::FlatDamage(_)
+        | Op::ProficiencyBonusDamage
+        | Op::AbilityModifierDamage
+        | Op::MinimumDieRoll(_)
+        | Op::SlotDice { .. } => false,
     }
 }
 
@@ -264,13 +410,54 @@ struct Recorder<'a, R> {
 }
 
 impl<R: Ruleset> Recorder<'_, R> {
+    /// The shape and params of each of `attacks`: which of `riders` apply to it, with the
+    /// `stepped` ones named by index and the rest folded into its numbers.
+    fn rows(
+        &mut self,
+        attacks: &[Attack<'_>],
+        riders: &[Rider],
+        stepped: &[&Rider],
+    ) -> (Vec<RowShape>, Vec<RowParams>) {
+        let mut shape_rows = Vec::new();
+        let mut param_rows = Vec::new();
+        for attack in attacks {
+            let applying: Vec<&Rider> = riders
+                .iter()
+                .filter(|rider| self.applies(attack, rider))
+                .collect();
+            let crit_offers = applying
+                .iter()
+                .any(|rider| rider.effect == Op::BonusActionAttack)
+                .then_some(BONUS_ROW);
+            let riders = (0..)
+                .zip(stepped)
+                .filter(|(_, rider)| applying.iter().any(|a| std::ptr::eq(*a, **rider)))
+                .map(|(index, _)| index)
+                .collect();
+            shape_rows.push(RowShape {
+                source: attack.source,
+                crit_offers,
+                riders,
+                hit_grants_advantage: applying
+                    .iter()
+                    .any(|rider| rider.effect == Op::AdvantageOnNextAttack),
+            });
+            let folded: Vec<&Rider> = applying
+                .into_iter()
+                .filter(|rider| !is_stepped(rider))
+                .collect();
+            param_rows.push(attack.params(&folded));
+        }
+        (shape_rows, param_rows)
+    }
+
     /// Whether `rider` applies to `attack`. The Rulings its predicate reads are recorded
     /// against the half of the kit the rider decides.
     fn applies(&mut self, attack: &Attack<'_>, rider: &Rider) -> bool {
         let Some(pred) = &rider.when else {
             return true;
         };
-        let read = if decides_shape(&rider.effect) {
+        let read = if decides_shape(rider) {
             &mut self.shape
         } else {
             &mut self.params
@@ -377,30 +564,54 @@ impl Gained {
 
 /// Whether the engine can run `rider`, and if not, why.
 fn supported(rider: &Rider) -> Result<(), &'static str> {
-    if rider.limit.is_some() {
-        return Err("limits need resource tracking in the turn state (#22)");
-    }
+    let plain = !rider.optional && rider.limit.is_none() && rider.costs.is_empty();
     match rider.effect {
         Op::FlatDamage(_) | Op::ProficiencyBonusDamage | Op::AbilityModifierDamage => {
-            if rider.optional {
-                Err("optional damage needs Decide points (#22)")
+            if !rider.costs.is_empty() && !rider.optional {
+                Err("a rider with a cost is the player's choice, so it is optional")
             } else {
                 Ok(())
             }
         }
-        Op::MinimumDieRoll(_) => match rider.on {
-            Stage::AttackHit => Ok(()),
-            Stage::AttackCrit | Stage::AttackMiss => {
+        Op::SlotDice { .. } => {
+            if !rider.costs.contains(&Cost::SpellSlot) {
+                Err("slot dice grow with the slot spent, so the rider costs a spell slot")
+            } else if !rider.optional {
+                Err("a rider with a cost is the player's choice, so it is optional")
+            } else {
+                Ok(())
+            }
+        }
+        Op::MinimumDieRoll(_) => match (rider.on, plain) {
+            (_, false) => Err(
+                "a minimum die roll changes the weapon's own dice, so it cannot \
+                 be optional, limited or costly",
+            ),
+            (Stage::AttackHit, true) => Ok(()),
+            (Stage::AttackCrit | Stage::AttackMiss, true) => {
                 Err("a minimum die roll runs on AttackHit only, which covers crits")
             }
         },
         Op::BonusActionAttack => match (rider.on, rider.optional) {
+            _ if rider.limit.is_some() || !rider.costs.is_empty() => Err(
+                "an offered attack takes no limit or cost of its own; its Bonus Action is implied",
+            ),
             (Stage::AttackCrit, true) => Ok(()),
             (Stage::AttackCrit, false) => {
                 Err("an offered attack is the player's choice, so it is optional")
             }
             (Stage::AttackHit | Stage::AttackMiss, _) => {
                 Err("only a crit can offer a Bonus Action attack yet")
+            }
+        },
+        Op::AdvantageOnNextAttack => match (rider.on, plain) {
+            (Stage::AttackHit, true) => Ok(()),
+            (_, false) => Err(
+                "advantage on the next attack cannot be optional, limited or \
+                 costly yet",
+            ),
+            (Stage::AttackCrit | Stage::AttackMiss, true) => {
+                Err("advantage on the next attack is granted on AttackHit only, which covers crits")
             }
         },
     }
@@ -448,7 +659,8 @@ impl Attack<'_> {
                     minimum_roll = minimum_roll.max(roll);
                     continue;
                 }
-                Op::BonusActionAttack => continue,
+                Op::BonusActionAttack | Op::AdvantageOnNextAttack => continue,
+                Op::SlotDice { .. } => unreachable!("slot dice cost a slot, so they are stepped"),
             };
             match rider.on {
                 Stage::AttackMiss => flat.miss += amount,
@@ -468,6 +680,50 @@ impl Attack<'_> {
             miss: Pmf::point(flat.miss),
             hit: die.sum_of(count).shift(flat.hit),
             crit: die.sum_of(count * 2).shift(flat.crit),
+        }
+    }
+}
+
+impl Attack<'_> {
+    /// The damage a stepped rider adds, at each slot level of the kit's `slot_levels` if
+    /// it costs a slot, or once if not.
+    fn rider_params(&self, rider: &Rider, slot_levels: usize) -> RiderParams {
+        let flat = |amount| OutcomeDamage {
+            miss: Pmf::point(amount),
+            hit: Pmf::point(amount),
+            crit: Pmf::point(amount),
+        };
+        let at_level = |level: u32| match rider.effect {
+            Op::FlatDamage(amount) => flat(amount),
+            Op::ProficiencyBonusDamage => flat(self.proficiency),
+            Op::AbilityModifierDamage => flat(self.ability),
+            Op::SlotDice {
+                dice,
+                per_level_above_1,
+            } => {
+                let roll = |doubling: u32| {
+                    let dice_of = |term: DiceTerm, count: u32| {
+                        Pmf::die(term.sides).sum_of(term.count * count * doubling)
+                    };
+                    dice_of(dice, 1).convolve(&dice_of(per_level_above_1, level - 1))
+                };
+                OutcomeDamage {
+                    miss: roll(1),
+                    hit: roll(1),
+                    crit: roll(2),
+                }
+            }
+            Op::MinimumDieRoll(_) | Op::BonusActionAttack | Op::AdvantageOnNextAttack => {
+                unreachable!("only damage riders are stepped")
+            }
+        };
+        let levels = if rider.costs.contains(&Cost::SpellSlot) {
+            1..=u32::try_from(slot_levels).unwrap_or(0)
+        } else {
+            1..=1
+        };
+        RiderParams {
+            by_level: levels.map(at_level).collect(),
         }
     }
 }
@@ -501,7 +757,7 @@ impl KitShape {
     /// The `ShapeKey`: a fingerprint of everything in the shape, the Rulings it read
     /// included. Equal shapes give equal keys.
     pub fn key(&self) -> Fp {
-        let mut h = FpHasher::new("mm-engine/ShapeKey/3");
+        let mut h = FpHasher::new("mm-engine/ShapeKey/4");
         hash_rulings(&mut h, &self.rulings);
         h.u64(u64::from(self.attacks_per_action))
             .u64(self.rows.len() as u64);
@@ -512,7 +768,37 @@ impl KitShape {
             });
             // 0 for no offer, else the offered row plus one.
             h.u64(row.crit_offers.map_or(0, |offered| u64::from(offered) + 1));
+            h.u64(row.riders.len() as u64);
+            for &rider in &row.riders {
+                h.u64(rider.into());
+            }
+            h.u64(row.hit_grants_advantage.into());
         }
+        h.u64(self.riders.len() as u64);
+        for rider in &self.riders {
+            h.str(match rider.on {
+                Stage::AttackHit => "hit",
+                Stage::AttackCrit => "crit",
+                Stage::AttackMiss => "miss",
+            })
+            .u64(rider.optional.into())
+            .str(match rider.limit {
+                None => "no-limit",
+                Some(Limit::OncePerTurn) => "once-per-turn",
+            })
+            .u64(rider.costs.len() as u64);
+            for cost in &rider.costs {
+                h.str(match cost {
+                    Cost::BonusAction => "bonus-action",
+                    Cost::SpellSlot => "spell-slot",
+                });
+            }
+        }
+        h.u64(self.slots.per_level.len() as u64);
+        for &slots in &self.slots.per_level {
+            h.u64(slots.into());
+        }
+        h.u64(self.slots.spend_cap_per_turn.into());
         h.finish()
     }
 }
@@ -522,20 +808,34 @@ impl KitParams {
     /// and of the Rulings they read. Equal params give equal fingerprints: each damage term
     /// enters as its support and the mass at every total in it.
     pub fn fp(&self) -> Fp {
-        let mut h = FpHasher::new("mm-engine/ParamsFp/4");
+        let mut h = FpHasher::new("mm-engine/ParamsFp/5");
         hash_rulings(&mut h, &self.rulings);
         h.u64(self.rows.len() as u64);
         for row in &self.rows {
             h.i64(row.to_hit.into()).i64(row.crit_on.into());
             for damage in [&row.miss, &row.hit, &row.crit] {
-                let (lo, hi) = damage.support();
-                h.i64(lo.into()).i64(hi.into());
-                for total in lo..=hi {
-                    h.u64(damage.prob(total).to_bits());
+                hash_pmf(&mut h, damage);
+            }
+        }
+        h.u64(self.riders.len() as u64);
+        for rider in &self.riders {
+            h.u64(rider.by_level.len() as u64);
+            for damage in &rider.by_level {
+                for pmf in [&damage.miss, &damage.hit, &damage.crit] {
+                    hash_pmf(&mut h, pmf);
                 }
             }
         }
         h.finish()
+    }
+}
+
+/// Hashes a damage term: its support and the mass at every total in it.
+fn hash_pmf(h: &mut FpHasher, damage: &Pmf) {
+    let (lo, hi) = damage.support();
+    h.i64(lo.into()).i64(hi.into());
+    for total in lo..=hi {
+        h.u64(damage.prob(total).to_bits());
     }
 }
 

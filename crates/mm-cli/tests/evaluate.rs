@@ -571,15 +571,15 @@ fn equal_inputs_give_equal_fingerprints_and_new_numbers_change_only_the_params()
 
 #[test]
 fn a_rider_the_engine_cannot_run_yet_is_a_compile_error_naming_its_feature() {
-    // A once-per-turn limit needs resource tracking, which arrives with #22.
-    let feat = fixture_text("pack/encodings/test-heavy-striker.ron").replace(
-        "effect: ProficiencyBonusDamage,",
-        "limit: Some(OncePerTurn),\n                    effect: ProficiencyBonusDamage,",
+    // A minimum die roll changes the weapon's own dice, so it cannot be limited.
+    let feat = fixture_text("pack/encodings/test-great-style.ron").replace(
+        "effect: MinimumDieRoll(3),",
+        "limit: Some(OncePerTurn),\n                    effect: MinimumDieRoll(3),",
     );
     let pack = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("unsupported/pack");
     let _ = std::fs::remove_dir_all(&pack);
     copy_dir(&fixture("pack"), &pack);
-    std::fs::write(pack.join("encodings/test-heavy-striker.ron"), feat).expect("write");
+    std::fs::write(pack.join("encodings/test-great-style.ron"), feat).expect("write");
 
     let stderr = stderr_of_failure(&evaluate_with(
         &fixture("builds/warrior-5-no-hew.ron"),
@@ -587,7 +587,7 @@ fn a_rider_the_engine_cannot_run_yet_is_a_compile_error_naming_its_feature() {
         &[],
     ));
     assert!(
-        stderr.contains("Test Heavy Striker has a rider the engine cannot run yet"),
+        stderr.contains("Test Great Style has a rider the engine cannot run yet"),
         "{stderr}"
     );
 }
@@ -761,4 +761,54 @@ fn an_unknown_ruling_or_option_in_the_rulings_file_is_a_clear_error() {
         assert!(stderr.contains(file), "{name} names the file: {stderr}");
         assert!(stderr.contains(expected), "{name}: {stderr}");
     }
+}
+
+// By hand, for the level-1 crusader (one 2d6 + 3 attack at +5, one level-1 slot, the
+// smite adding 2d8, or 4d8 on a crit) against AC 16 over round 1: miss 10/20, hit 9/20,
+// crit 1/20. With one round and one attack, nothing is worth keeping the slot for, so a
+// hit and a crit both smite.
+// A smiting hit deals 2d6 + 3 + 2d8: mean 19, Var 35/6 + 21/2 = 49/3, E[X²] = 1132/3.
+// A smiting crit deals 4d6 + 3 + 4d8: mean 35, Var 35/3 + 21 = 98/3, E[X²] = 3773/3.
+// Mean = 9/20 · 19 + 1/20 · 35 = 10.3.
+// E[X²] = 9/20 · 1132/3 + 1/20 · 3773/3 = 13961/60, so Var = 13961/60 − 10.3².
+#[test]
+fn the_level_1_crusader_with_one_slot_matches_a_hand_count_for_round_1() {
+    let lane = round_1_at_ac_16("builds/crusader-1.ron");
+    assert_close(lane.dpr, 10.3);
+    assert_close(lane.sd, (13961.0_f64 / 60.0 - 10.3 * 10.3).sqrt());
+}
+
+// By hand, for the level-1 warrior with the sideblade (one 1d6 + 3 attack at +5, and the
+// Vex-like mastery property) against AC 16. Without advantage: miss 10/20, hit 9/20, crit
+// 1/20. With it, both dice must miss: miss (10/20)² = 1/4, crit 1 − (19/20)² = 39/400,
+// hit 261/400. A hit deals 1d6 + 3 (mean 6.5), a crit 2d6 + 3 (mean 10).
+// One attack without advantage: 9/20 · 6.5 + 1/20 · 10 = 3.425; with it:
+// 261/400 · 6.5 + 39/400 · 10 = 5.21625.
+// Round 1 has no advantage. Round 2's attack has it when round 1's hit or crit (1/2), so
+// rounds 1–2 total 3.425 + 1/2 · 5.21625 + 1/2 · 3.425 = 7.745625: a gain of
+// 1/2 · (5.21625 − 3.425) = 0.895625 over two rounds without it.
+#[test]
+fn the_vex_like_sideblade_gives_the_next_turn_s_attack_advantage_after_a_hit() {
+    let round_1 = round_1_at_ac_16("builds/warrior-1-sideblade.ron");
+    assert_close(round_1.dpr, 3.425);
+    let rounds_1_2 = ac_16_lane("builds/warrior-1-sideblade.ron", &[]);
+    assert_close(rounds_1_2.dpr * 2.0, 7.745_625);
+}
+
+#[test]
+fn a_build_past_its_class_slot_table_is_a_compile_error() {
+    // The synthetic crusader's slot table covers class levels 1 to 5.
+    let class = "\"2024:class/test-crusader|tst\"";
+    let build = fixture_text("builds/crusader-1.ron").replace(
+        &format!("levels: [{class}]"),
+        &format!("levels: [{}]", [class; 6].join(", ")),
+    );
+    let build = scratch_file("past-slot-table", "crusader-6.ron", &build);
+    let stderr = stderr_of_failure(&evaluate_with(&build, &fixture("pack"), &[]));
+    assert!(
+        stderr.contains(
+            "2024:class/test-crusader|tst's spell slot table has no row for class level 6"
+        ),
+        "{stderr}"
+    );
 }

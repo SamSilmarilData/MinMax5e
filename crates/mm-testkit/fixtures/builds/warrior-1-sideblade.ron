@@ -1,0 +1,12 @@
+// fixture: synthetic
+// The level-1 synthetic warrior with the Light sideblade instead: one 1d6 + 3 attack at +5,
+// with the Vex-like mastery property through Weapon Mastery.
+Build(
+    species: "2024:species/test-folk|tst",
+    background: "2024:background/test-drillhand|tst",
+    origin_feat: "2024:feat/test-steady|tst",
+    abilities: (str: 16, dex: 10, con: 14, int: 8, wis: 12, cha: 10),
+    levels: ["2024:class/test-warrior|tst"],
+    feats: [],
+    loadout: (main_hand: "2024:item/test-sideblade|tst"),
+)

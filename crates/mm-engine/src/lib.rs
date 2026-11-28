@@ -21,5 +21,6 @@ pub mod turn;
 
 pub use evaluate::{Evaluation, KillOdds, LaneResult, ModeResult, ReliabilityBand, evaluate};
 pub use kit::{
-    AttackSource, CombatKit, CompileError, KitParams, KitShape, RowParams, RowShape, compile,
+    AttackSource, CombatKit, CompileError, KitParams, KitShape, OutcomeDamage, RiderParams,
+    RiderShape, RowParams, RowShape, SlotShape, compile,
 };

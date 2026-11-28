@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 
 use mm_core::{AssumptionSet, EncounterProfile, RulingSet};
 use mm_dice::Pmf;
-use mm_engine::{AttackSource, CombatKit, KitParams, KitShape, RowParams, RowShape};
+use mm_engine::{AttackSource, CombatKit, KitParams, KitShape, RowParams, RowShape, SlotShape};
 use mm_testkit::tolerance::assert_close;
 
 /// A row that always hits at AC 16 except on a natural 1, dealing `hit` on a hit or crit.
@@ -29,12 +29,17 @@ fn kit(rows: &[&Pmf]) -> CombatKit {
                 .map(|_| RowShape {
                     source: AttackSource::AttackAction,
                     crit_offers: None,
+                    riders: Vec::new(),
+                    hit_grants_advantage: false,
                 })
                 .collect(),
+            riders: Vec::new(),
+            slots: SlotShape::default(),
             rulings: RulingSet::default(),
         },
         params: KitParams {
             rows: rows.iter().map(|&hit| row(hit)).collect(),
+            riders: Vec::new(),
             rulings: RulingSet::default(),
         },
     }

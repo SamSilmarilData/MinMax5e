@@ -19,7 +19,7 @@ impl Ruleset for Rules2024 {
 
     fn resources() -> Vec<ResourceDecl> {
         vec![ResourceDecl {
-            name: "spell-slot",
+            name: ResourceDecl::SPELL_SLOT,
             // In our words: a creature spends at most one spell slot on its own turn.
             spend_cap_per_turn: 1,
             ordered: true,

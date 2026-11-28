@@ -73,5 +73,7 @@ pub struct DiceTerm {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WeaponProperty {
     Heavy,
+    /// Light. The extra attack it allows is not modelled yet.
+    Light,
     TwoHanded,
 }

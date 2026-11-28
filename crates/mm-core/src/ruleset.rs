@@ -34,6 +34,12 @@ pub struct ResourceDecl {
     pub refresh: Refresh,
 }
 
+impl ResourceDecl {
+    /// The name of the spell-slot resource, which [`Cost::SpellSlot`](crate::effect::Cost)
+    /// spends.
+    pub const SPELL_SLOT: &'static str = "spell-slot";
+}
+
 /// The actions a creature has besides its Action, each usable once per round.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActionEconomy {

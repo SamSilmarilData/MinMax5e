@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::records::WeaponProperty;
+use crate::records::{DiceTerm, WeaponProperty};
 use crate::{Citation, ContentId, RulingId, RulingOptionId};
 
 /// One encoding file: our mechanics for one record.
@@ -31,6 +31,20 @@ pub struct ClassEncoding {
     /// The class record this encodes.
     pub class: ContentId,
     pub features: Vec<LevelFeature>,
+    /// The class's spell slots, if it casts with them.
+    #[serde(default)]
+    pub spellcasting: Option<Spellcasting>,
+}
+
+/// A class's spell slot table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spellcasting {
+    /// Where the table comes from (ADR-0007).
+    pub citation: Citation,
+    /// The slots at each class level: entry `class level − 1` lists the slots of each
+    /// spell level, from level 1. A Build past the table's last level does not compile.
+    pub slots: Vec<Vec<u8>>,
 }
 
 /// A feature gained at a class level.
@@ -86,6 +100,9 @@ pub struct Rider {
     pub when: Option<Pred>,
     #[serde(default)]
     pub limit: Option<Limit>,
+    /// What applying it spends.
+    #[serde(default)]
+    pub costs: Vec<Cost>,
     /// Whether applying it is the player's choice: a Policy decision (ADR-0014).
     #[serde(default)]
     pub optional: bool,
@@ -132,6 +149,16 @@ pub enum Limit {
     OncePerTurn,
 }
 
+/// What applying a rider spends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Cost {
+    /// The turn's Bonus Action.
+    BonusAction,
+    /// One spell slot of any level the character has, counted against the Ruleset's
+    /// spend cap for spell slots (the one-slot rule in 2024).
+    SpellSlot,
+}
+
 /// What a rider does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Op {
@@ -146,4 +173,13 @@ pub enum Op {
     /// One attack with the same weapon as a Bonus Action, taken immediately after this
     /// stage or not at all.
     BonusActionAttack,
+    /// Damage dice that grow with the spell slot spent: `dice` with a level-1 slot, and
+    /// `per_level_above_1` more for each level above 1. A crit doubles them, as it does
+    /// every damage die of the attack. The rider must cost a [`Cost::SpellSlot`].
+    SlotDice {
+        dice: DiceTerm,
+        per_level_above_1: DiceTerm,
+    },
+    /// The next attack roll, this turn or the next, has advantage.
+    AdvantageOnNextAttack,
 }
