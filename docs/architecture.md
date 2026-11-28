@@ -591,7 +591,7 @@ The level-5 warrior reproduces research 03 §7.2 end to end; the crusader mirror
 
 **Assumptions:** Nova (rounds 1–2) and Sustained (default Adventuring Day Model: 4 encounters × 3 rounds, short rest after encounter 2, solved as one MDP). Target from ADR-0024 (AC and HP only), overridable.
 
-**CLI:** `mm-cli evaluate <build.ron> [--assumptions] [--ac] [--hp] [--nova-rounds] [--mode nova|sustained|both] [--rulings] [--pack-dir]… [--format text|ron]` and `mm-cli validate-packs`. `compile` already emits `(KitShape, KitParams)` with `ShapeKey`/`ParamsFp` over the Rulings read, so the tape drops in behind the same call at step 4.
+**CLI:** `mm-cli evaluate <build.ron> [--assumptions] [--ac] [--hp] [--nova-rounds] [--mode nova|sustained|both] [--rulings] [--pack-dir]… [--format text|ron]` and `mm-cli validate-packs`. `compile` already emits `(KitShape, KitParams, KitLabels)` with `ShapeKey`/`ParamsFp` over the Rulings read, so the tape drops in behind the same call at step 4.
 
 **Done** when CI is green (fmt, clippy, tests, the wasm32 check, `xtask deps`, `xtask leak-scan`, `xtask adr-check`, `xtask glossary`, `xtask comment-width`, `mm-cli validate-packs`, `cargo deny`, `xtask xhash`) and these pass:
 

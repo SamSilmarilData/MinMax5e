@@ -1,4 +1,5 @@
-//! Compiling a Build into a Combat Kit, split into Kit Shape and Kit Params (ADR-0047).
+//! Compiling a Build into a Combat Kit, split into Kit Shape and Kit Params, with Kit Labels
+//! beside them (ADR-0047).
 //!
 //! Compile reads the active Rulings through a recorder (ADR-0052). Each half of the kit
 //! keeps the Rulings read while deciding it, with the option each had, and its fingerprint
