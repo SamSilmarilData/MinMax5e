@@ -3,7 +3,10 @@
 //! Compile reads the active Rulings through a recorder (ADR-0052). Each half of the kit
 //! keeps the Rulings read while deciding it, with the option each had, and its fingerprint
 //! covers those alone: a Ruling read to decide a rider that changes which attacks exist
-//! enters the `ShapeKey`, one read to decide a rider's numbers enters the `ParamsFp`.
+//! or which steps are legal (one that offers an attack, grants advantage, or is applied as
+//! a step of its own because it is optional, limited or costly) enters the `ShapeKey`;
+//! one read to decide a rider whose numbers fold into a row's damage enters the
+//! `ParamsFp`.
 
 use mm_core::effect::{Cost, Fact, Grant, Limit, Op, Pred, Rider, Spellcasting, Stage};
 use mm_core::kind::{self, Kind};
@@ -15,7 +18,7 @@ use mm_core::{
 use mm_dice::Pmf;
 use mm_load::{FeaturesKind, Pack};
 
-use crate::turn::MAX_SLOT_LEVEL;
+use crate::turn::{MAX_RIDERS, MAX_SLOT_LEVEL};
 
 /// A Build compiled for evaluation: its structure and its numbers.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,7 +71,8 @@ pub struct RiderShape {
 /// The spell slots the kit can spend.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SlotShape {
-    /// Slots at each level when the fight starts: entry `level − 1`, up to level 9.
+    /// Slots at each level when the fight starts: entry `level − 1`, up to level
+    /// [`MAX_SLOT_LEVEL`].
     pub per_level: Vec<u8>,
     /// The most slots one turn may spend: the Ruleset's spend cap (1 under the 2024
     /// one-slot rule).
@@ -152,7 +156,7 @@ pub enum CompileError {
     #[error("the Build has spell slots, but Ruleset `{0}` declares no `spell-slot` resource")]
     NoSlotResource(&'static str),
     #[error(
-        "the Build has {0} riders that apply as steps of their own; the engine runs at most 32"
+        "the Build has {0} riders that apply as steps of their own; the engine runs at most {MAX_RIDERS}"
     )]
     TooManyRiders(usize),
 }
@@ -231,7 +235,7 @@ pub fn compile<R: Ruleset>(
 
     // The riders applied as steps of their own, in the order they were gained.
     let stepped: Vec<&Rider> = gained.riders.iter().filter(|r| is_stepped(r)).collect();
-    if stepped.len() > 32 {
+    if stepped.len() > MAX_RIDERS {
         return Err(CompileError::TooManyRiders(stepped.len()));
     }
 
@@ -682,9 +686,6 @@ impl Attack<'_> {
             crit: die.sum_of(count * 2).shift(flat.crit),
         }
     }
-}
-
-impl Attack<'_> {
     /// The damage a stepped rider adds, at each slot level of the kit's `slot_levels` if
     /// it costs a slot, or once if not.
     fn rider_params(&self, rider: &Rider, slot_levels: usize) -> RiderParams {

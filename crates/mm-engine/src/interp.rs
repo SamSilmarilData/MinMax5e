@@ -108,13 +108,28 @@ fn outcome_index(outcome: Outcome) -> usize {
     }
 }
 
-/// The rider and the index into its `by_level` that `step` applies, if it applies one.
-fn rider_of(step: Step) -> Option<(usize, usize)> {
+/// Where to find the damage a rider step deals.
+struct RiderDamage {
+    rider: usize,
+    /// The index into the rider's `by_level`.
+    level: usize,
+    /// The index of the resolved roll's outcome in `Outcome::ALL`.
+    outcome: usize,
+}
+
+/// Where to find the damage `step` deals from `state`, if it applies a rider.
+fn rider_damage(state: TurnState, step: Step) -> Option<RiderDamage> {
     match step {
-        Step::Rider { rider, slot } => Some((
-            usize::from(rider),
-            slot.map_or(0, |level| usize::from(level) - 1),
-        )),
+        Step::Rider { rider, slot } => {
+            let (_, outcome) = state
+                .resolved()
+                .expect("a rider applies to a resolved roll");
+            Some(RiderDamage {
+                rider: usize::from(rider),
+                level: slot.map_or(0, |level| usize::from(level) - 1),
+                outcome: outcome_index(outcome),
+            })
+        }
         Step::Attack { .. } | Step::Roll(_) | Step::EndTurn => None,
     }
 }
@@ -210,20 +225,14 @@ impl Dp<'_> {
 
     /// The moments of the damage `step` deals from `state`, if it deals any.
     fn step_moments(&self, state: TurnState, step: Step) -> Option<Moments> {
-        let (rider, level) = rider_of(step)?;
-        let (_, outcome) = state
-            .resolved()
-            .expect("a rider applies to a resolved roll");
-        Some(self.rider_moments[rider][level][outcome_index(outcome)])
+        let at = rider_damage(state, step)?;
+        Some(self.rider_moments[at.rider][at.level][at.outcome])
     }
 
     /// The Damage Distribution of the damage `step` deals from `state`, if it deals any.
     fn step_damage(&self, state: TurnState, step: Step) -> Option<&Pmf> {
-        let (rider, level) = rider_of(step)?;
-        let (_, outcome) = state
-            .resolved()
-            .expect("a rider applies to a resolved roll");
-        Some(by_outcome(&self.params.riders[rider].by_level[level])[outcome_index(outcome)])
+        let at = rider_damage(state, step)?;
+        Some(by_outcome(&self.params.riders[at.rider].by_level[at.level])[at.outcome])
     }
 
     /// The forward pass at lane `ac`: the distribution of the total after each round, and

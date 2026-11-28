@@ -21,6 +21,9 @@ use crate::kit::{AttackSource, KitShape};
 /// The highest spell slot level.
 pub const MAX_SLOT_LEVEL: usize = 9;
 
+/// The most riders a Kit Shape may apply as steps: the width of the state's rider bits.
+pub const MAX_RIDERS: usize = 32;
+
 /// Where a turn stands, with what carries over from earlier turns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TurnState {
@@ -125,7 +128,7 @@ impl TurnState {
     /// The start of the first turn: nothing used yet, every spell slot of `shape` left.
     ///
     /// # Panics
-    /// If `shape` has slots above level 9.
+    /// If `shape` has slots above level [`MAX_SLOT_LEVEL`].
     pub fn start(shape: &KitShape) -> TurnState {
         let per_level = &shape.slots.per_level;
         assert!(
@@ -196,14 +199,18 @@ impl TurnState {
 /// from 1, then ending the turn.
 ///
 /// # Panics
-/// If the shape has 256 or more attack rows, or 33 or more riders.
+/// If the shape has 256 or more attack rows, more than [`MAX_RIDERS`] riders, or slots
+/// above level [`MAX_SLOT_LEVEL`].
 pub fn legal_steps(shape: &KitShape, state: TurnState) -> Vec<Step> {
     let rows = u8::try_from(shape.rows.len()).expect("a Kit Shape has under 256 attack rows");
     let riders = u8::try_from(shape.riders.len())
         .ok()
-        .filter(|&n| n <= 32)
-        .expect("a Kit Shape has at most 32 riders");
-    let levels = u8::try_from(shape.slots.per_level.len()).expect("at most 9 slot levels");
+        .filter(|&n| usize::from(n) <= MAX_RIDERS)
+        .expect("a Kit Shape has at most MAX_RIDERS riders");
+    let levels = u8::try_from(shape.slots.per_level.len())
+        .ok()
+        .filter(|&n| usize::from(n) <= MAX_SLOT_LEVEL)
+        .expect("spell slots go up to MAX_SLOT_LEVEL");
     let rider_steps = (0..riders).flat_map(|rider| {
         std::iter::once(None)
             .chain((1..=levels).map(Some))

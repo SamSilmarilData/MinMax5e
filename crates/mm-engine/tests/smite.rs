@@ -39,7 +39,7 @@ fn bonus_action_smite() -> RiderShape {
     )
 }
 
-/// A row that deals `damage` on a hit or crit, with the given riders.
+/// A row's numbers: it deals `damage` on a hit or crit.
 fn row_params(damage: i32) -> RowParams {
     RowParams {
         to_hit: 100,
@@ -50,8 +50,8 @@ fn row_params(damage: i32) -> RowParams {
     }
 }
 
-/// The smite's damage, the same at every slot level the kit has.
-fn smite_params(levels: usize) -> RiderParams {
+/// The smite's damage with a level-1 slot.
+fn smite_params() -> RiderParams {
     RiderParams {
         by_level: vec![
             OutcomeDamage {
@@ -59,7 +59,7 @@ fn smite_params(levels: usize) -> RiderParams {
                 hit: Pmf::point(SMITE_HIT),
                 crit: Pmf::point(SMITE_CRIT),
             };
-            levels.max(1)
+            1
         ],
     }
 }
@@ -85,7 +85,7 @@ fn kit(attacks: u8, rider: RiderShape, slots: u8, cap: u8) -> CombatKit {
         },
         params: KitParams {
             rows: vec![row_params(0)],
-            riders: vec![smite_params(1)],
+            riders: vec![smite_params()],
             rulings: RulingSet::default(),
         },
     }

@@ -13,10 +13,11 @@ Invented content for tests and the CLI (ADR-0028). Every RON file starts with th
   feats, a Graze-like mastery property, and two 2d6 Heavy weapons, one with that mastery
   property and one without. The rest mirrors the tape spike's smite model (research 13):
   the crusader class, a half-caster with a spell slot table for class levels 1–5, Weapon
-  Mastery, Extra Attack and the optional `test-smite` feature (a Bonus Action and one slot,
+  Mastery, Extra Attack and its optional Test Smite feature (a Bonus Action and one slot,
   once per turn, for 2d8 plus 1d8 per slot level above 1); and the 1d6 Light sideblade
-  with a Vex-like mastery property (a hit grants advantage on the next attack roll). `test-heavy-striker` is the heavy-weapon feat without its
-  crit-gated attack, so a variant can drop that attack alone. The one Ruling is
+  with a Vex-like mastery property (a hit grants advantage on the next attack roll).
+  `test-heavy-striker` is the heavy-weapon feat without its crit-gated attack, so a
+  variant can drop that attack alone. The one Ruling is
   `R-TST-HEW-BONUS`, whether the heavy-weapon feat's +PB reaches its crit-gated attack,
   which `test-heavy-hitter` reads for that attack alone.
 - `malformed/`: one pack directory per mistake, each loaded alongside `pack/` by
