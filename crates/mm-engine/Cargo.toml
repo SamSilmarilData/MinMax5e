@@ -16,7 +16,7 @@ serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-mm-testkit = { path = "../mm-testkit" }
+mm-testkit = { path = "../mm-testkit", features = ["proptest"] }
 proptest.workspace = true
 
 [lints]

@@ -12,8 +12,9 @@
 //! - [`day`]: the Adventuring Day Model's boundaries, as both oracles cross them.
 //! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028), and each
 //!   fixture Build compiled on the fixture pack under the 2024 Ruleset.
-//! - [`strategy`]: proptest strategies for Kit Shapes, resource declarations and Kit
-//!   Params, put together as raw kits.
+//! - `strategy`: proptest strategies for Kit Shapes, resource declarations and Kit Params,
+//!   put together as raw kits. Behind the `proptest` feature, since proptest does not build
+//!   for wasm32 and the crate must (ADR-0042).
 //! - [`relations`]: the metamorphic relation catalogue: which relations hold between two
 //!   evaluations, and which content kinds declare each (ADR-0056).
 //! - [`tolerance`]: the float bounds tests compare within, and their sources.
@@ -28,5 +29,6 @@ pub mod monte_carlo;
 pub mod rational;
 pub mod relations;
 pub mod replay;
+#[cfg(feature = "proptest")]
 pub mod strategy;
 pub mod tolerance;
