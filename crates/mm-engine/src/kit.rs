@@ -12,8 +12,8 @@ use mm_core::effect::{Cost, Fact, Grant, Limit, Op, Pred, Rider, Spellcasting, S
 use mm_core::kind::{self, Kind};
 use mm_core::records::{DiceTerm, WeaponRecord};
 use mm_core::{
-    AbilityScores, Build, BuildError, ContentId, Fp, FpHasher, ResourceDecl, Ruleset, RulingError,
-    RulingId, RulingOptionId, RulingSet,
+    AbilityScores, Build, BuildError, ContentId, Fp, FpHasher, Refresh, ResourceDecl, Ruleset,
+    RulingError, RulingId, RulingOptionId, RulingSet,
 };
 use mm_dice::Pmf;
 use mm_load::{FeaturesKind, Pack};
@@ -69,7 +69,7 @@ pub struct RiderShape {
 }
 
 /// The spell slots the kit can spend.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SlotShape {
     /// Slots at each level when the fight starts: entry `level − 1`, up to level
     /// [`MAX_SLOT_LEVEL`].
@@ -77,6 +77,21 @@ pub struct SlotShape {
     /// The most slots one turn may spend: the Ruleset's spend cap (1 under the 2024
     /// one-slot rule).
     pub spend_cap_per_turn: u8,
+    /// The rest that restores spent slots: the Ruleset's refresh point (a long rest for
+    /// 2024 spell slots). Sustained mode restores them at the Adventuring Day Model's
+    /// short rests only if it is [`Refresh::ShortRest`].
+    pub refresh: Refresh,
+}
+
+/// No slots. Their refresh point is then moot, so it is a long rest.
+impl Default for SlotShape {
+    fn default() -> SlotShape {
+        SlotShape {
+            per_level: Vec::new(),
+            spend_cap_per_turn: 0,
+            refresh: Refresh::LongRest,
+        }
+    }
 }
 
 /// What lets an attack be made (ADR-0012).
@@ -341,6 +356,7 @@ fn slot_shape<R: Ruleset>(
     Ok(SlotShape {
         per_level: per_level.clone(),
         spend_cap_per_turn: decl.spend_cap_per_turn,
+        refresh: decl.refresh,
     })
 }
 
@@ -758,7 +774,7 @@ impl KitShape {
     /// The `ShapeKey`: a fingerprint of everything in the shape, the Rulings it read
     /// included. Equal shapes give equal keys.
     pub fn key(&self) -> Fp {
-        let mut h = FpHasher::new("mm-engine/ShapeKey/4");
+        let mut h = FpHasher::new("mm-engine/ShapeKey/5");
         hash_rulings(&mut h, &self.rulings);
         h.u64(u64::from(self.attacks_per_action))
             .u64(self.rows.len() as u64);
@@ -800,6 +816,10 @@ impl KitShape {
             h.u64(slots.into());
         }
         h.u64(self.slots.spend_cap_per_turn.into());
+        h.str(match self.slots.refresh {
+            Refresh::ShortRest => "short-rest",
+            Refresh::LongRest => "long-rest",
+        });
         h.finish()
     }
 }

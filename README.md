@@ -53,7 +53,7 @@ cargo run -p mm-cli -- evaluate crates/mm-testkit/fixtures/builds/warrior-5.ron 
 # or a Build that spends slots: crates/mm-testkit/fixtures/builds/crusader-5.ron
 ```
 
-Next come the rest of the skeleton's tickets (#23–#27): Sustained mode, Turn Plans and the independent oracles. Then the Tape (step 4) and the solver (step 5).
+Every evaluation prints Nova DPR and Sustained DPR over the default Adventuring Day Model (`--mode nova|sustained|both`, default `both`). Next come the rest of the skeleton's tickets (#24–#27): Turn Plans and the independent oracles. Then the Tape (step 4) and the solver (step 5).
 
 The design is written up:
 

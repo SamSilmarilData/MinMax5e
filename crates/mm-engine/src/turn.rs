@@ -12,8 +12,10 @@
 //!
 //! The state also carries what outlasts a turn: the spell slots left, and advantage a
 //! hit has granted on the next attack roll. [`TurnState::next_turn`] starts the next turn
-//! from it.
+//! from it, and [`TurnState::next_encounter`] the first turn of the next encounter, against
+//! a fresh target. [`TurnState::short_rest`] restores what a short rest refreshes.
 
+use mm_core::Refresh;
 use mm_core::effect::{Cost, Limit, Stage};
 
 use crate::kit::{AttackSource, KitShape};
@@ -171,6 +173,33 @@ impl TurnState {
             },
             ended: false,
             ..self
+        }
+    }
+
+    /// The start of the first turn of the next encounter: as [`next_turn`](Self::next_turn),
+    /// but advantage lapses, since it was on attacks against the last target. The slots
+    /// left carry over.
+    #[must_use]
+    pub fn next_encounter(self) -> TurnState {
+        TurnState {
+            advantage: Advantage::None,
+            ..self.next_turn()
+        }
+    }
+
+    /// This state after a short rest: every spell slot of `shape` is back if they refresh
+    /// on a short rest, and the slots left stay as they are if they wait for a long rest.
+    ///
+    /// # Panics
+    /// If `shape` has slots above level [`MAX_SLOT_LEVEL`].
+    #[must_use]
+    pub fn short_rest(self, shape: &KitShape) -> TurnState {
+        match shape.slots.refresh {
+            Refresh::ShortRest => TurnState {
+                slots: TurnState::start(shape).slots,
+                ..self
+            },
+            Refresh::LongRest => self,
         }
     }
 

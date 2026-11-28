@@ -5,7 +5,9 @@ use std::num::NonZeroU32;
 
 use mm_core::{AssumptionSet, EncounterProfile, RulingSet};
 use mm_dice::Pmf;
-use mm_engine::{AttackSource, CombatKit, KitParams, KitShape, RowParams, RowShape, SlotShape};
+use mm_engine::{
+    AttackSource, CombatKit, KitParams, KitShape, Mode, RowParams, RowShape, SlotShape,
+};
 use mm_testkit::tolerance::assert_close;
 
 /// A row that always hits at AC 16 except on a natural 1, dealing `hit` on a hit or crit.
@@ -54,9 +56,10 @@ fn p90(kit: &CombatKit) -> f64 {
             target_hp: NonZeroU32::MIN,
         })
     };
-    let evaluation = mm_engine::evaluate(kit, &assumptions);
-    let lane = evaluation
+    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova)
         .nova
+        .expect("Nova mode");
+    let lane = nova
         .lanes
         .iter()
         .find(|lane| lane.ac == 16)

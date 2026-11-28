@@ -1,6 +1,14 @@
-//! Evaluating a Combat Kit under an Assumption Set.
+//! Evaluating a Combat Kit under an Assumption Set, in Nova mode, Sustained mode or both.
+//!
+//! Each mode is one MDP over a day of encounters (architecture §3.3). Nova is one
+//! encounter of `nova_rounds` rounds with full resources. Sustained is the Assumption
+//! Set's Adventuring Day Model: its encounters end to end, each against a fresh target,
+//! with resources spent across the whole day and restored at its short rests only where
+//! they refresh on a short rest.
 
-use mm_core::{AssumptionSet, Fp, RulingSet};
+use std::num::NonZeroU32;
+
+use mm_core::{AdventuringDayModel, AssumptionSet, Fp, RulingSet};
 use mm_dice::Pmf;
 use serde::Serialize;
 
@@ -18,14 +26,27 @@ pub struct Evaluation {
     pub target_hp: u32,
     /// The Rulings the kit read, each with the option it had (ADR-0006, ADR-0052).
     pub rulings: RulingSet,
-    pub nova: ModeResult,
+    /// Nova DPR, if the mode asked for it.
+    pub nova: Option<ModeResult>,
+    /// Sustained DPR, if the mode asked for it.
+    pub sustained: Option<ModeResult>,
+}
+
+/// Which modes to evaluate (GLOSSARY.md, **Nova DPR** and **Sustained DPR**).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Nova,
+    Sustained,
+    Both,
 }
 
 /// One mode's results at every AC lane.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ModeResult {
-    /// The horizon: rounds 1 to `rounds`.
+    /// The horizon: rounds 1 to `rounds`, every encounter's end to end.
     pub rounds: u32,
+    /// The encounters the horizon is split into, each of `rounds / encounters` rounds.
+    pub encounters: u32,
     /// One per AC from 10 to 25, in increasing AC.
     pub lanes: Vec<LaneResult>,
 }
@@ -42,8 +63,9 @@ pub struct LaneResult {
     pub minimum: f64,
     /// The spread of damage per round over the horizon.
     pub band: ReliabilityBand,
-    /// Time-to-kill and Kill probability against the target's hit points.
-    pub kill: KillOdds,
+    /// Time-to-kill and Kill probability against the target's hit points, one entry per
+    /// encounter, each against a fresh target.
+    pub kill: Vec<KillOdds>,
 }
 
 /// The Reliability Band (GLOSSARY.md) of damage per round. Each figure is that of one
@@ -61,13 +83,13 @@ pub struct ReliabilityBand {
     pub floor: f64,
 }
 
-/// How soon the target falls, from the distribution of cumulative damage after each round
-/// of the horizon. Entry `k − 1` is for round `k`.
+/// How soon one encounter's target falls, from the distribution of cumulative damage from
+/// the encounter's start after each of its rounds. Entry `k − 1` is for its round `k`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct KillOdds {
     /// The Time-to-kill distribution: the probability that cumulative damage first
     /// reaches the target's hit points in round `k`. What is left of 1 is the chance it
-    /// survives the horizon.
+    /// survives the encounter.
     pub time_to_kill: Vec<f64>,
     /// The Kill probability within `k` rounds: the probability that cumulative damage has
     /// reached the target's hit points by the end of round `k`.
@@ -80,48 +102,73 @@ const P10: f64 = 0.1;
 const P50: f64 = 0.5;
 const P90: f64 = 0.9;
 
-/// Evaluates `kit` in Nova mode: rounds 1 to `assumptions.nova_rounds`, full resources.
-pub fn evaluate(kit: &CombatKit, assumptions: &AssumptionSet) -> Evaluation {
-    let rounds = assumptions.nova_rounds.get();
+/// Evaluates `kit` in `mode` under `assumptions`.
+pub fn evaluate(kit: &CombatKit, assumptions: &AssumptionSet, mode: Mode) -> Evaluation {
     let target_hp = assumptions.encounter_profile.target_hp.get();
-    let lanes = interp::totals(&kit.shape, &kit.params, rounds);
-    let per_round = f64::from(rounds);
+    let (nova, sustained) = match mode {
+        Mode::Nova => (true, false),
+        Mode::Sustained => (false, true),
+        Mode::Both => (true, true),
+    };
     Evaluation {
         shape_key: kit.shape.key(),
         params_fp: kit.params.fp(),
         target_ac: assumptions.encounter_profile.target_ac,
         target_hp,
         rulings: kit.rulings_read(),
-        nova: ModeResult {
-            rounds,
-            lanes: lanes
-                .iter()
-                .map(|(ac, lane)| {
-                    let total = lane.moments;
-                    let one_round = &lane.one_round;
-                    // E[X²] − E[X]² can round a little below zero when the spread is nil.
-                    let variance = total.variance();
-                    let variance = if variance > 0.0 { variance } else { 0.0 };
-                    LaneResult {
-                        ac,
-                        dpr: total.mean() / per_round,
-                        sd: variance.sqrt() / per_round,
-                        minimum: f64::from(one_round.support().0),
-                        band: ReliabilityBand {
-                            p10: f64::from(one_round.quantile(P10)),
-                            p50: f64::from(one_round.quantile(P50)),
-                            p90: f64::from(one_round.quantile(P90)),
-                            floor: one_round.mean_of_lowest(FLOOR_SHARE),
-                        },
-                        kill: kill_odds(&lane.by_round, target_hp),
-                    }
-                })
-                .collect(),
-        },
+        nova: nova.then(|| over_day(kit, &nova_day(assumptions.nova_rounds), target_hp)),
+        sustained: sustained.then(|| over_day(kit, &assumptions.adventuring_day, target_hp)),
     }
 }
 
-/// Time-to-kill and Kill probability against `hp`, from the cumulative distributions.
+/// The Nova horizon as a day: one encounter of `rounds` rounds, with no rest.
+fn nova_day(rounds: NonZeroU32) -> AdventuringDayModel {
+    AdventuringDayModel::new(NonZeroU32::MIN, rounds, Vec::new())
+        .expect("one encounter has no rests to misplace, and its rounds fit")
+}
+
+/// One mode's results: `kit` over every round of `day`, against targets of `hp` HP.
+fn over_day(kit: &CombatKit, day: &AdventuringDayModel, hp: u32) -> ModeResult {
+    let rounds = day.rounds().get();
+    let per_encounter = usize::try_from(day.rounds_per_encounter().get())
+        .expect("an encounter's rounds fit a usize");
+    let lanes = interp::totals(&kit.shape, &kit.params, day);
+    let per_round = f64::from(rounds);
+    ModeResult {
+        rounds,
+        encounters: day.encounters().get(),
+        lanes: lanes
+            .iter()
+            .map(|(ac, lane)| {
+                let total = lane.moments;
+                let one_round = &lane.one_round;
+                // E[X²] − E[X]² can round a little below zero when the spread is nil.
+                let variance = total.variance();
+                let variance = if variance > 0.0 { variance } else { 0.0 };
+                LaneResult {
+                    ac,
+                    dpr: total.mean() / per_round,
+                    sd: variance.sqrt() / per_round,
+                    minimum: f64::from(one_round.support().0),
+                    band: ReliabilityBand {
+                        p10: f64::from(one_round.quantile(P10)),
+                        p50: f64::from(one_round.quantile(P50)),
+                        p90: f64::from(one_round.quantile(P90)),
+                        floor: one_round.mean_of_lowest(FLOOR_SHARE),
+                    },
+                    kill: lane
+                        .by_round
+                        .chunks(per_encounter)
+                        .map(|encounter| kill_odds(encounter, hp))
+                        .collect(),
+                }
+            })
+            .collect(),
+    }
+}
+
+/// Time-to-kill and Kill probability against `hp`, from one encounter's cumulative
+/// distributions.
 fn kill_odds(by_round: &[Pmf], hp: u32) -> KillOdds {
     // A target with more hit points than an i32 holds is never reached.
     let hp = i32::try_from(hp).unwrap_or(i32::MAX);
