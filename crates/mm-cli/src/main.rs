@@ -74,8 +74,9 @@ struct EvaluateArgs {
     /// Baseline's for the Build's level.
     #[arg(long)]
     ac: Option<i32>,
-    /// The target's hit points, for Time-to-kill and Kill probability over the horizon.
-    /// Defaults to the Encounter Baseline's for the Build's level.
+    /// The target's hit points, for Time-to-kill and Kill probability in each encounter,
+    /// each against a fresh target. Defaults to the Encounter Baseline's for the Build's
+    /// level.
     #[arg(long)]
     hp: Option<NonZeroU32>,
     /// The Nova horizon: rounds 1 to this. 1 gives a single round's DPR, SD and Band.
