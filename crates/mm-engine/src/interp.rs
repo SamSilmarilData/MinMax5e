@@ -11,11 +11,16 @@
 //! each reachable state's share of the Damage Distribution of the damage dealt so far
 //! (research 03 §3.1). It gives the exact distribution of the total after every round,
 //! and of each round's own damage.
+//!
+//! Damage comes on two kinds of edge: a roll's outcome deals its row's damage, and a
+//! decision to apply a rider deals the rider's, by the outcome of the roll it is applied
+//! to and the slot it spends. An ended turn leads to the next turn's start, carrying the
+//! slots left and any advantage.
 
 use mm_dice::{AcLanes, AttackRoll, Moments, OutcomeOdds, Pmf, RollMode};
 use rustc_hash::FxHashMap;
 
-use crate::kit::{KitParams, KitShape, RowParams};
+use crate::kit::{KitParams, KitShape, OutcomeDamage, RowParams};
 use crate::turn::{self, Outcome, Step, TurnState};
 
 /// What one evaluation of a kit over a horizon gives at one AC lane: totals, and one round.
@@ -36,14 +41,16 @@ pub(crate) fn totals(shape: &KitShape, params: &KitParams, rounds: u32) -> AcLan
         .rows
         .iter()
         .map(|row| {
-            AcLanes::from_fn(|ac| {
-                AttackRoll {
-                    bonus: row.to_hit,
-                    ac,
-                    crit_on: row.crit_on,
-                    mode: RollMode::Normal,
-                }
-                .odds()
+            [RollMode::Normal, RollMode::Advantage].map(|mode| {
+                AcLanes::from_fn(|ac| {
+                    AttackRoll {
+                        bonus: row.to_hit,
+                        ac,
+                        crit_on: row.crit_on,
+                        mode,
+                    }
+                    .odds()
+                })
             })
         })
         .collect();
@@ -55,12 +62,23 @@ pub(crate) fn totals(shape: &KitShape, params: &KitParams, rounds: u32) -> AcLan
             .iter()
             .map(|row| dealt(row).map(Pmf::moments))
             .collect(),
+        rider_moments: params
+            .riders
+            .iter()
+            .map(|rider| {
+                rider
+                    .by_level
+                    .iter()
+                    .map(|damage| by_outcome(damage).map(Pmf::moments))
+                    .collect()
+            })
+            .collect(),
         odds,
         rounds,
         memo: FxHashMap::default(),
         policy: FxHashMap::default(),
     };
-    let moments = dp.value(0, TurnState::start());
+    let moments = dp.value(0, TurnState::start(shape));
     AcLanes::from_fn(|ac| {
         let (by_round, one_round) = dp.forward(ac);
         LaneTotals {
@@ -76,6 +94,46 @@ fn dealt(row: &RowParams) -> [&Pmf; 3] {
     [&row.miss, &row.hit, &row.crit]
 }
 
+/// A rider's damage by outcome, in `Outcome::ALL` order.
+fn by_outcome(damage: &OutcomeDamage) -> [&Pmf; 3] {
+    [&damage.miss, &damage.hit, &damage.crit]
+}
+
+/// The index of `outcome` in `Outcome::ALL`.
+fn outcome_index(outcome: Outcome) -> usize {
+    match outcome {
+        Outcome::Miss => 0,
+        Outcome::Hit => 1,
+        Outcome::Crit => 2,
+    }
+}
+
+/// Where to find the damage a rider step deals.
+struct RiderDamage {
+    rider: usize,
+    /// The index into the rider's `by_level`.
+    level: usize,
+    /// The index of the resolved roll's outcome in `Outcome::ALL`.
+    outcome: usize,
+}
+
+/// Where to find the damage `step` deals from `state`, if it applies a rider.
+fn rider_damage(state: TurnState, step: Step) -> Option<RiderDamage> {
+    match step {
+        Step::Rider { rider, slot } => {
+            let (_, outcome) = state
+                .resolved()
+                .expect("a rider applies to a resolved roll");
+            Some(RiderDamage {
+                rider: usize::from(rider),
+                level: slot.map_or(0, |level| usize::from(level) - 1),
+                outcome: outcome_index(outcome),
+            })
+        }
+        Step::Attack { .. } | Step::Roll(_) | Step::EndTurn => None,
+    }
+}
+
 /// An outcome's odds, in `Outcome::ALL` order.
 fn weights(odds: OutcomeOdds) -> [f64; 3] {
     [odds.miss, odds.hit, odds.crit]
@@ -86,8 +144,11 @@ struct Dp<'a> {
     params: &'a KitParams,
     /// Per row, the moments of each outcome's damage, in `Outcome::ALL` order.
     moments: Vec<[Moments; 3]>,
-    /// Per row, the odds of each outcome at each lane.
-    odds: Vec<AcLanes<OutcomeOdds>>,
+    /// Per rider and slot level (as in `RiderParams::by_level`), the moments of its
+    /// damage by outcome, in `Outcome::ALL` order.
+    rider_moments: Vec<Vec<[Moments; 3]>>,
+    /// Per row, the odds of each outcome at each lane, without and with advantage.
+    odds: Vec<[AcLanes<OutcomeOdds>; 2]>,
     rounds: u32,
     memo: FxHashMap<(u32, TurnState), AcLanes<Moments>>,
     /// At each decision, per lane, the index into `legal_steps` the backward pass chose.
@@ -103,7 +164,7 @@ impl Dp<'_> {
         }
         let value = if state.ended() {
             if round + 1 < self.rounds {
-                self.value(round + 1, TurnState::start())
+                self.value(round + 1, state.next_turn())
             } else {
                 AcLanes::from_fn(|_| Moments::point(0))
             }
@@ -124,22 +185,28 @@ impl Dp<'_> {
             self.value(round, next)
         });
         let dealt = self.moments[row];
+        let odds = &self.odds[row][usize::from(state.has_advantage())];
         AcLanes::from_fn(|ac| {
-            let weights = weights(self.odds[row][ac]);
+            let weights = weights(odds[ac]);
             let branches: [(f64, Moments); 3] =
                 std::array::from_fn(|i| (weights[i], dealt[i].add_independent(after[i][ac])));
             Moments::mix(&branches)
         })
     }
 
-    /// A decision: per lane, the legal step with the highest mean; ties go to the first.
-    /// The choice is recorded for the forward pass.
+    /// A decision: per lane, the legal step with the highest mean, counting the damage the
+    /// step itself deals; ties go to the first. The choice is recorded for the forward
+    /// pass.
     fn decide(&mut self, round: u32, state: TurnState) -> AcLanes<Moments> {
         let options: Vec<AcLanes<Moments>> = turn::legal_steps(self.shape, state)
             .into_iter()
             .map(|step| {
                 let next = turn::apply(self.shape, state, step).expect("legal_steps are legal");
-                self.value(round, next)
+                let after = self.value(round, next);
+                match self.step_moments(state, step) {
+                    Some(dealt) => after.map(|rest| dealt.add_independent(rest)),
+                    None => after,
+                }
             })
             .collect();
         assert!(!options.is_empty(), "ending the turn is always legal");
@@ -156,6 +223,18 @@ impl Dp<'_> {
         AcLanes::from_fn(|ac| options[choice[ac]][ac])
     }
 
+    /// The moments of the damage `step` deals from `state`, if it deals any.
+    fn step_moments(&self, state: TurnState, step: Step) -> Option<Moments> {
+        let at = rider_damage(state, step)?;
+        Some(self.rider_moments[at.rider][at.level][at.outcome])
+    }
+
+    /// The Damage Distribution of the damage `step` deals from `state`, if it deals any.
+    fn step_damage(&self, state: TurnState, step: Step) -> Option<&Pmf> {
+        let at = rider_damage(state, step)?;
+        Some(by_outcome(&self.params.riders[at.rider].by_level[at.level])[at.outcome])
+    }
+
     /// The forward pass at lane `ac`: the distribution of the total after each round, and
     /// that of one round picked evenly from the horizon. Each round is played twice, from
     /// the damage so far and from nothing, which is cheap at these sizes.
@@ -163,7 +242,7 @@ impl Dp<'_> {
         let mut by_round = Vec::new();
         let mut each_round = Vec::new();
         let mut starts = Frontier::default();
-        starts.add(TurnState::start(), Pmf::point(0));
+        starts.add(TurnState::start(self.shape), Pmf::point(0));
         for round in 0..self.rounds {
             // The round's own damage: the same start states, each holding only its mass.
             let mut fresh = Frontier::default();
@@ -173,10 +252,10 @@ impl Dp<'_> {
             each_round.push(self.play_round(round, ac, fresh).total());
             let ended = self.play_round(round, ac, starts);
             by_round.push(ended.total());
-            // As in `value`: every ended turn leads to the start of the next round.
+            // As in `value`: every ended turn leads to the start of the next turn.
             starts = Frontier::default();
-            for (_, so_far) in ended.entries {
-                starts.add(TurnState::start(), so_far);
+            for (state, so_far) in ended.entries {
+                starts.add(state.next_turn(), so_far);
             }
         }
         let share = 1.0 / f64::from(self.rounds);
@@ -196,7 +275,8 @@ impl Dp<'_> {
                     ended.add(state, so_far);
                 } else if let Some(row) = state.pending_roll() {
                     let row = usize::from(row);
-                    let weights = weights(self.odds[row][ac]);
+                    let odds = &self.odds[row][usize::from(state.has_advantage())];
+                    let weights = weights(odds[ac]);
                     let dealt = dealt(&self.params.rows[row]);
                     for (i, outcome) in Outcome::ALL.into_iter().enumerate() {
                         if weights[i] == 0.0 {
@@ -211,7 +291,10 @@ impl Dp<'_> {
                     let step = turn::legal_steps(self.shape, state)[choice];
                     let after =
                         turn::apply(self.shape, state, step).expect("legal_steps are legal");
-                    next.add(after, so_far);
+                    match self.step_damage(state, step) {
+                        Some(dealt) => next.add(after, so_far.convolve(dealt)),
+                        None => next.add(after, so_far),
+                    }
                 }
             }
             frontier = next;

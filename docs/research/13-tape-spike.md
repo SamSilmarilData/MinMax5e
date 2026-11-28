@@ -92,6 +92,12 @@ These figures come from wasmtime 51, which compiles with Cranelift. Browsers com
 
 The oracle is a Monte Carlo over the **state machine**, not the tape: 10⁶ trajectories per case. It follows the argmax-E policy, and each damage term is sampled from a two-point law with the same E and E², which is enough to test E and E² of a sum of independent terms. Across 3 kits × ACs 13/17/21 on 4/3/3/3/2 with 4 rounds, **every |z(E)| ≤ 1.67** and **SD agrees within 0.17%**. The update `E[(D+R)²] = E[D²] + 2E[D]E[R] + E[R²]` under the recorded policy is confirmed.
 
+### 6. Spike parity of the engine (one-off, 2026-11-29, #22)
+
+Spec #12 asks for one check that the engine's interpreter agrees with the spike's on the spike's own smite model, within 1e-9; it is not a permanent gate. The spike's `interp` was run, unchanged apart from a `parity` entry point in a scratch copy, on its model with 2 attacks, slots 4/2, 2 rounds, vex on, hew off and no canonicalisation: to-hit +7, crits on 20, a 1d6 + 4 weapon (2d6 + 4 on a crit), and the smite at 2d8 + 1d8 per slot level above 1, doubled on a crit. On our side, `mm-cli evaluate builds/crusader-5-sideblade.ron` (the same numbers, from the synthetic crusader and sideblade) gave E and SD of the two-round total. The spike's hew is offered after the Attack action once any crit was seen, unlike the crusader's crit-gated attack, so hew stayed off; the spike's vex never lapses, while ours lapses at the end of the next turn, which no attack-every-turn Policy can tell apart.
+
+**Across AC 10–25, E agreed within 5.9e-16 relative and SD within 2.3e-15** (largest at AC 16: E 48.7642696 both, SD 17.46356526276489 against …4927). The differences are the rounding of different summation orders; the smite's Decide points, the one-slot rule, slot levels and the vex flag carried across turns match.
+
 ## Caveats
 
 - **Synthetic mechanics.** Real kits will have more riders and possibly more shapes. The figures measure the evaluation technique; they don't predict full-solve times.

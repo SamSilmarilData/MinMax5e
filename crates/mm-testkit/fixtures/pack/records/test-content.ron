@@ -6,6 +6,10 @@
         id: "2024:class/test-warrior|tst",
         name: "Test Warrior",
     )),
+    Class((
+        id: "2024:class/test-crusader|tst",
+        name: "Test Crusader",
+    )),
     Species((
         id: "2024:species/test-folk|tst",
         name: "Test Folk",
@@ -34,6 +38,10 @@
         id: "2024:mastery-property/test-graze|tst",
         name: "Test Graze",
     )),
+    MasteryProperty((
+        id: "2024:mastery-property/test-vex|tst",
+        name: "Test Vex",
+    )),
     Weapon((
         id: "2024:item/test-greatblade|tst",
         name: "Test Greatblade",
@@ -46,5 +54,12 @@
         name: "Test Plainblade",
         damage: (count: 2, sides: 6),
         properties: [Heavy, TwoHanded],
+    )),
+    Weapon((
+        id: "2024:item/test-sideblade|tst",
+        name: "Test Sideblade",
+        damage: (count: 1, sides: 6),
+        properties: [Light],
+        mastery_property: Some("2024:mastery-property/test-vex|tst"),
     )),
 ]
