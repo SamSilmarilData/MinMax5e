@@ -119,12 +119,7 @@ fn ls_files(root: &Path, args: &[&str]) -> Result<Vec<String>> {
             String::from_utf8_lossy(&output.stderr).trim()
         );
     }
-    Ok(output
-        .stdout
-        .split(|&b| b == 0)
-        .filter(|entry| !entry.is_empty())
-        .map(|entry| String::from_utf8_lossy(entry).into_owned())
-        .collect())
+    Ok(nul_separated(&output.stdout))
 }
 
 /// The paths a commit at `root` would change: those whose staged contents differ from HEAD.
@@ -141,12 +136,16 @@ pub fn staged_paths(root: &Path) -> Result<Vec<String>> {
             String::from_utf8_lossy(&output.stderr).trim()
         );
     }
-    Ok(output
-        .stdout
+    Ok(nul_separated(&output.stdout))
+}
+
+/// The entries of git's `-z` output.
+fn nul_separated(stdout: &[u8]) -> Vec<String> {
+    stdout
         .split(|&b| b == 0)
         .filter(|entry| !entry.is_empty())
         .map(|entry| String::from_utf8_lossy(entry).into_owned())
-        .collect())
+        .collect()
 }
 
 /// The repository's `core.hooksPath` setting, if any.
