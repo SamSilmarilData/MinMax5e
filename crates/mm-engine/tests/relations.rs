@@ -2,9 +2,17 @@
 //! the `mm-engine` facade on a raw Kit Shape and Kit Params). No expected value exists for a
 //! generated kit, so each test changes the kit one way and asserts how E must move. A
 //! relation runs only on kits whose content kinds declare it ([`relations`]).
+//!
+//! Below them, worked kits the catalogue excludes, each showing a relation it would break,
+//! and a table of what each kind declares. A catalogue that declares less only skips kits,
+//! so only the table catches it.
 
 use std::num::NonZeroU32;
 
+use Relation::{
+    AcPlusOne, EnableOfferedAttack, EnableRider, ExtraRound, ExtraSlot, MoreRiderDamage,
+    ShortRestRefresh, SustainedIsOneRound, ToHitPlusOne,
+};
 use mm_core::RulingSet;
 use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh};
@@ -260,18 +268,28 @@ fn kit(
     rows: Vec<(RowShape, RowParams)>,
     rider: (RiderShape, RiderParams),
 ) -> CombatKit {
+    kit_with(attacks_per_action, rows, vec![rider], SlotShape::default())
+}
+
+fn kit_with(
+    attacks_per_action: u8,
+    rows: Vec<(RowShape, RowParams)>,
+    riders: Vec<(RiderShape, RiderParams)>,
+    slots: SlotShape,
+) -> CombatKit {
     let (row_shapes, row_params) = rows.into_iter().unzip();
+    let (rider_shapes, rider_params) = riders.into_iter().unzip();
     CombatKit {
         shape: KitShape {
             attacks_per_action,
             rows: row_shapes,
-            riders: vec![rider.0],
-            slots: SlotShape::default(),
+            riders: rider_shapes,
+            slots,
             rulings: RulingSet::default(),
         },
         params: KitParams {
             rows: row_params,
-            riders: vec![rider.1],
+            riders: rider_params,
             rulings: RulingSet::default(),
         },
         labels: KitLabels::default(),
@@ -351,4 +369,320 @@ fn a_failing_relation_shrinks_to_a_minimal_kit() {
     assert_eq!(kit.shape.rows.len(), 1);
     assert_eq!(kit.shape.riders.len(), 1);
     assert_eq!(kit.shape.slots.per_level, Vec::<u8>::new());
+}
+
+// What outlasts a turn makes the rounds of a day unlike one another, which is why the
+// catalogue excludes slots and advantage-on-hit from `SustainedIsOneRound`. Two worked
+// kits where Sustained DPR and one-round Nova DPR differ. Each row has a to-hit no AC
+// resists, so at every lane it misses only on a natural 1 (1/20, or 1/400 with
+// advantage), and deals the same on a crit as on a hit.
+
+/// An optional rider on a hit that spends a level-1 spell slot to deal `damage`.
+fn slot_rider(damage: i32) -> (RiderShape, RiderParams) {
+    (
+        RiderShape {
+            on: Stage::AttackHit,
+            optional: true,
+            limit: None,
+            costs: vec![Cost::SpellSlot],
+        },
+        RiderParams {
+            by_level: vec![OutcomeDamage {
+                miss: Pmf::point(0),
+                hit: Pmf::point(damage),
+                crit: Pmf::point(damage),
+            }],
+        },
+    )
+}
+
+#[test]
+fn a_slot_that_outlasts_a_turn_makes_sustained_dpr_differ_from_one_round() {
+    // One attack a round dealing nothing, and one level-1 slot for the day that a hit may
+    // spend for 20. One round of Nova spends it on a hit: E = 20 · 19/20 = 19. The day of
+    // [`assumptions`] has 4 rounds and the slot waits for a long rest, so the first hit
+    // spends it, lost only if all 4 rounds miss: E = 20 · (1 − 20⁻⁴) / 4 = 4.99996875.
+    let kit = kit_with(
+        1,
+        vec![(
+            row_shape(AttackSource::AttackAction, None, vec![0]),
+            row_params(100, 0),
+        )],
+        vec![slot_rider(20)],
+        SlotShape {
+            per_level: vec![1],
+            spend_cap_per_turn: 1,
+            refresh: Refresh::LongRest,
+        },
+    );
+    assert!(!relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
+    for (day, round) in sustained(&kit).iter().zip(&nova(&kit, 1)) {
+        assert_close(round.dpr, 19.0);
+        assert_close(day.dpr, 20.0 * (1.0 - 1.0 / 160_000.0) / 4.0);
+    }
+}
+
+#[test]
+fn advantage_that_outlasts_a_turn_makes_sustained_dpr_differ_from_one_round() {
+    // One attack a round dealing 20, whose hit grants advantage on the next attack roll.
+    // One round of Nova has no advantage: E = 20 · 19/20 = 19. Each encounter of the day
+    // has 2 rounds, and round 2 has advantage if round 1 hit: it hits
+    // 19/20 · 399/400 + 1/20 · 19/20 = 7961/8000, so E = 19.9025. Advantage lapses at the
+    // end of an encounter, so each encounter averages (19 + 19.9025) / 2 = 19.45125.
+    let mut row = row_shape(AttackSource::AttackAction, None, Vec::new());
+    row.hit_grants_advantage = true;
+    let kit = kit_with(
+        1,
+        vec![(row, row_params(100, 20))],
+        Vec::new(),
+        SlotShape::default(),
+    );
+    assert!(!relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
+    for (day, round) in sustained(&kit).iter().zip(&nova(&kit, 1)) {
+        assert_close(round.dpr, 19.0);
+        assert_close(day.dpr, 19.45125);
+    }
+}
+
+// The catalogue's declarations, kind by kind (the table the relations above are gated
+// on). A catalogue that declares less only skips kits, so no relation test notices; these
+// pin each declaration directly. Every expected list is written out from the reasoning
+// in `mm_testkit::relations`' module doc, not computed from the catalogue, and compared
+// as a set: the catalogue promises no order.
+
+/// Asserts that `declared` holds exactly the relations of `expected`, in any order.
+fn assert_declares(what: &str, declared: &[Relation], expected: &[Relation]) {
+    for relation in expected {
+        assert!(
+            declared.contains(relation),
+            "{what}: missing {relation:?} in {declared:?}"
+        );
+    }
+    for relation in declared {
+        assert!(
+            expected.contains(relation),
+            "{what}: extra {relation:?} in {declared:?}"
+        );
+    }
+    assert_eq!(
+        declared.len(),
+        expected.len(),
+        "{what}: duplicates in {declared:?}"
+    );
+}
+
+/// The kit-wide relations, written out.
+const ALL_KIT_WIDE: [Relation; 6] = [
+    AcPlusOne,
+    ToHitPlusOne,
+    ExtraSlot,
+    ExtraRound,
+    ShortRestRefresh,
+    SustainedIsOneRound,
+];
+
+/// The kit-wide relations but [`SustainedIsOneRound`], for a kind that outlasts a turn.
+const OUTLASTS_A_TURN: [Relation; 5] = [
+    AcPlusOne,
+    ToHitPlusOne,
+    ExtraSlot,
+    ExtraRound,
+    ShortRestRefresh,
+];
+
+/// The rider kinds the rider table crosses with each [`Stage`], by what limits and costs
+/// them.
+fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 6] {
+    let rider = |optional, limit, costs| RiderShape {
+        on,
+        optional,
+        limit,
+        costs,
+    };
+    let once = Some(Limit::OncePerTurn);
+    [
+        ("optional", rider(true, None, vec![])),
+        (
+            "optional, limited, costly",
+            rider(true, once, vec![Cost::SpellSlot]),
+        ),
+        ("mandatory, free", rider(false, None, vec![])),
+        ("mandatory, limited", rider(false, once, vec![])),
+        (
+            "mandatory, costs a Bonus Action",
+            rider(false, None, vec![Cost::BonusAction]),
+        ),
+        (
+            "mandatory, costs a slot",
+            rider(false, None, vec![Cost::SpellSlot]),
+        ),
+    ]
+}
+
+#[test]
+fn each_rider_declares_what_its_rules_guarantee() {
+    // Module doc, "Riders": every rider declares the relations no roll or AC enters, and
+    // more of its own damage. It declares a better roll never worse (AC + 1, to-hit + 1)
+    // unless a miss triggers it (it pays for missing), it is mandatory and costs something,
+    // or it is mandatory, limited and triggered by a hit (it must take the first hit); a
+    // mandatory limited crit rider pays the same on any crit, so still declares it.
+    // Enabling it is never worse unless it is mandatory and limited or costly. So an
+    // optional rider declares all a rider of its stage can, whatever its limit or cost.
+    const ANY: [Relation; 5] = [
+        ExtraSlot,
+        ExtraRound,
+        ShortRestRefresh,
+        SustainedIsOneRound,
+        MoreRiderDamage,
+    ];
+    let with = |extra: &[Relation]| [&ANY[..], extra].concat();
+    let all = with(&[AcPlusOne, ToHitPlusOne, EnableRider]);
+    let enable = with(&[EnableRider]);
+    let none = with(&[]);
+    // In the order of `rider_kinds`.
+    let table = [
+        (
+            Stage::AttackMiss,
+            [&enable, &enable, &enable, &none, &none, &none],
+        ),
+        (Stage::AttackHit, [&all, &all, &all, &none, &none, &none]),
+        (
+            Stage::AttackCrit,
+            [
+                &all,
+                &all,
+                &all,
+                &with(&[AcPlusOne, ToHitPlusOne]),
+                &none,
+                &none,
+            ],
+        ),
+    ];
+    for (on, expected) in table {
+        for ((kind, rider), expected) in rider_kinds(on).iter().zip(expected) {
+            let what = format!("{on:?}, {kind}");
+            assert_declares(&what, &relations::of_rider(rider), expected);
+        }
+    }
+}
+
+#[test]
+fn each_row_declares_what_its_rules_guarantee() {
+    // Module doc, "Rows": a row declares every kit-wide relation, except that one whose
+    // hit grants advantage does not declare `SustainedIsOneRound`; a crit-gated Bonus
+    // Action row also declares that enabling it is never worse.
+    let row = |source, hit_grants_advantage| RowShape {
+        source,
+        crit_offers: None,
+        riders: Vec::new(),
+        hit_grants_advantage,
+    };
+    let offered = [&ALL_KIT_WIDE[..], &[EnableOfferedAttack]].concat();
+    let offered_with_advantage = [&OUTLASTS_A_TURN[..], &[EnableOfferedAttack]].concat();
+    let cases = [
+        (
+            "Attack action",
+            row(AttackSource::AttackAction, false),
+            ALL_KIT_WIDE.to_vec(),
+        ),
+        (
+            "advantage on a hit",
+            row(AttackSource::AttackAction, true),
+            OUTLASTS_A_TURN.to_vec(),
+        ),
+        (
+            "Bonus Action after a crit",
+            row(AttackSource::BonusActionAfterCrit, false),
+            offered,
+        ),
+        (
+            "Bonus Action after a crit, advantage on a hit",
+            row(AttackSource::BonusActionAfterCrit, true),
+            offered_with_advantage,
+        ),
+    ];
+    for (what, row, expected) in &cases {
+        assert_declares(what, &relations::of_row(row), expected);
+    }
+}
+
+#[test]
+fn spell_slots_declare_what_their_rules_guarantee() {
+    // Module doc, "The spell-slot resource": the slots declare every kit-wide relation,
+    // but outlast a turn, and so do not declare `SustainedIsOneRound`, if there are any.
+    let slots = |per_level: Vec<u8>| SlotShape {
+        per_level,
+        spend_cap_per_turn: 1,
+        refresh: Refresh::LongRest,
+    };
+    let cases = [
+        ("no levels", slots(vec![]), ALL_KIT_WIDE.to_vec()),
+        (
+            "every level empty",
+            slots(vec![0, 0]),
+            ALL_KIT_WIDE.to_vec(),
+        ),
+        ("one slot", slots(vec![1]), OUTLASTS_A_TURN.to_vec()),
+        (
+            "an empty level and a slot",
+            slots(vec![0, 1]),
+            OUTLASTS_A_TURN.to_vec(),
+        ),
+    ];
+    for (what, slots, expected) in &cases {
+        assert_declares(what, &relations::of_slots(slots), expected);
+    }
+}
+
+#[test]
+fn a_kit_declares_what_every_kind_in_it_declares() {
+    // Module doc, last paragraph: a kit-wide relation runs only if every row, every rider
+    // some row triggers and the slots declare it. A rider no row triggers is never applied.
+    let row = |riders, hit_grants_advantage| RowShape {
+        source: AttackSource::AttackAction,
+        crit_offers: None,
+        riders,
+        hit_grants_advantage,
+    };
+    let shape = |rows, slots| KitShape {
+        attacks_per_action: 1,
+        rows,
+        // A mandatory once-per-turn rider on a hit: it excludes AC + 1 and to-hit + 1.
+        riders: vec![mandatory(Some(Limit::OncePerTurn), Vec::new(), 0, 0).0],
+        slots,
+        rulings: RulingSet::default(),
+    };
+    let one_slot = SlotShape {
+        per_level: vec![1],
+        spend_cap_per_turn: 1,
+        refresh: Refresh::LongRest,
+    };
+    let cases = [
+        (
+            "rider untriggered",
+            shape(vec![row(vec![], false)], SlotShape::default()),
+            ALL_KIT_WIDE.to_vec(),
+        ),
+        (
+            "rider triggered",
+            shape(vec![row(vec![0], false)], SlotShape::default()),
+            vec![ExtraSlot, ExtraRound, ShortRestRefresh, SustainedIsOneRound],
+        ),
+        (
+            "one row of two with advantage",
+            shape(
+                vec![row(vec![], false), row(vec![], true)],
+                SlotShape::default(),
+            ),
+            OUTLASTS_A_TURN.to_vec(),
+        ),
+        (
+            "slots",
+            shape(vec![row(vec![], false)], one_slot),
+            OUTLASTS_A_TURN.to_vec(),
+        ),
+    ];
+    for (what, shape, expected) in &cases {
+        assert_declares(what, &relations::of_kit(shape), expected);
+    }
 }
