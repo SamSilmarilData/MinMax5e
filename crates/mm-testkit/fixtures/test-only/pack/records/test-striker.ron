@@ -1,0 +1,15 @@
+// fixture: synthetic
+// Resolved records only the TestRules mirror has (../../../README.md): a class whose
+// rider costs only a spell slot, and a weapon whose attacks deal no damage of their own.
+[
+    Class((
+        id: "test:class/test-striker|tst",
+        name: "Test Striker",
+    )),
+    Weapon((
+        id: "test:item/test-blank|tst",
+        name: "Test Blank",
+        damage: (count: 0, sides: 1),
+        properties: [],
+    )),
+]

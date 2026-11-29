@@ -1,0 +1,13 @@
+// fixture: synthetic
+// The level-1 striker with the blank weapon: two attacks at +2 (Str 10 gives +0,
+// proficiency bonus +2) that deal nothing of their own, two level-1 slots, and the slot
+// strike. Only the TestRules mirror has it.
+Build(
+    species: "test:species/test-folk|tst",
+    background: "test:background/test-drillhand|tst",
+    origin_feat: "test:feat/test-steady|tst",
+    abilities: (str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10),
+    levels: ["test:class/test-striker|tst"],
+    feats: [],
+    loadout: (main_hand: "test:item/test-blank|tst"),
+)

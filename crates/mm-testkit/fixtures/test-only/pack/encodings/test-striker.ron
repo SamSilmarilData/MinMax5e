@@ -1,0 +1,37 @@
+// fixture: synthetic
+// The striker's mechanics: two attacks at level 1, two level-1 slots, and an optional
+// rider that costs only a slot, with no Bonus Action and no limit, so the spend cap alone
+// decides how many attacks it reaches in a turn. It deals 10 on a hit and, its dice
+// doubled, 20 on a crit, at any slot level: ten one-sided dice.
+Class((
+    class: "test:class/test-striker|tst",
+    features: [
+        (
+            level: 1,
+            name: "Extra Attack",
+            citation: (tier: Synthetic, reference: "#27, the spend cap under TestRules"),
+            riders: [],
+            grants: [ExtraAttack(2)],
+        ),
+        (
+            level: 1,
+            name: "Test Slot Strike",
+            citation: (tier: Synthetic, reference: "#27, the spend cap under TestRules"),
+            riders: [
+                (
+                    on: AttackHit,
+                    costs: [SpellSlot],
+                    optional: true,
+                    effect: SlotDice(
+                        dice: (count: 10, sides: 1),
+                        per_level_above_1: (count: 0, sides: 1),
+                    ),
+                ),
+            ],
+        ),
+    ],
+    spellcasting: Some((
+        citation: (tier: Synthetic, reference: "#27, the spend cap under TestRules"),
+        slots: [[2]],
+    )),
+))
