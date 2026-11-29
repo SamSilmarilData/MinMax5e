@@ -120,7 +120,7 @@ fn gh_pr<'a>(simple: &'a Simple, sub: &str, value_flags: &[&str]) -> Option<Targ
 /// A redirection among a command's words, which the shell takes off the command.
 #[derive(Debug, PartialEq, Eq)]
 enum Redirection {
-    /// Its target is the next word: `> /dev/null`, `&> log`.
+    /// Its target is the next word: `> /dev/null`, `&> log`, `>& log`.
     TargetFollows,
     /// Its target is in the same word: `>/dev/null`, `2>&1`.
     TargetAttached,
@@ -133,7 +133,7 @@ fn redirection(word: &str) -> Option<Redirection> {
     if !operator.starts_with(['>', '<']) {
         return None;
     }
-    Some(if matches!(operator, ">" | ">>" | "<") {
+    Some(if matches!(operator, ">" | ">>" | ">&" | "<" | "<&") {
         Redirection::TargetFollows
     } else {
         Redirection::TargetAttached
@@ -260,6 +260,7 @@ mod tests {
         assert!(gated("gh pr checks 44 --watch > /dev/null 2>&1 &&"));
         assert!(gated("gh pr checks --watch &> /dev/null 44 &&"));
         assert!(gated("gh pr checks --watch &>/dev/null 44 &&"));
+        assert!(gated("gh pr checks --watch >& /dev/null 44 &&"));
     }
 
     #[test]
