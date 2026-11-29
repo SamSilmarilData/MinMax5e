@@ -89,7 +89,8 @@ enum Command {
     ///
     /// Builds mm-cli for the host and for wasm32-wasip1, evaluates every Build in the
     /// hashed set with each, and prints both hashes. Needs wasmtime on PATH. To add a
-    /// fixture Build to the hashed set, append a `[[build]]` entry to xtask/xhash.toml.
+    /// fixture Build to the hashed set, append a `[[build]]` entry to xtask/xhash.toml;
+    /// one it cannot evaluate goes in an `[[exempt]]` entry there, with its reason.
     Xhash {
         /// Change the last digit of the first WebAssembly result before hashing, to show
         /// that a difference fails.

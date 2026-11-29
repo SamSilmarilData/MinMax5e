@@ -47,6 +47,22 @@ impl crate::report::Check for TargetMismatch {
 #[serde(deny_unknown_fields)]
 struct HashedSet {
     build: Vec<Entry>,
+    /// Builds left out of the hash, each with its reason. `xhash` skips them; the xtask
+    /// test `every_fixture_build_is_hashed_or_exempt` reads them.
+    #[serde(default)]
+    #[expect(dead_code, reason = "read by the hashed-set test, not by xhash")]
+    exempt: Vec<Exempt>,
+}
+
+/// A fixture Build left out of the hashed set.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "read by the hashed-set test, not by xhash")]
+struct Exempt {
+    /// The Build file, relative to the repository root.
+    path: String,
+    /// Why the Build is not hashed.
+    reason: String,
 }
 
 /// One Build in the hashed set.
