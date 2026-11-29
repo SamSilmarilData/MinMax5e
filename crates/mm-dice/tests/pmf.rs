@@ -107,3 +107,27 @@ fn the_tail_beyond_the_support_is_positive_zero() {
     // Not −0.0, the empty sum of `Iterator::sum`, which would print as "-0.0".
     assert_eq!(two_d6().tail(13).to_bits(), 0.0_f64.to_bits());
 }
+
+#[test]
+fn a_negative_modifier_can_take_totals_below_zero() {
+    // A d4 hit with a -3 modifier: -2, -1, 0 and 1, each a quarter.
+    let hit = Pmf::die(4).shift(-3);
+    assert_eq!(hit.support(), (-2, 1));
+
+    // Mixed with a miss before any floor applies, the mix starts below zero.
+    let attack = Pmf::mix(&[(0.5, &Pmf::point(0)), (0.5, &hit)]);
+    assert_eq!(attack.support(), (-2, 1));
+    assert_close(attack.prob(0), 0.5 + 0.125);
+    assert_close(attack.mean(), 0.5 * -0.5);
+
+    // Capped at 0, the lowest total stays below zero.
+    let capped = hit.at_most(0);
+    assert_eq!(capped.support(), (-2, 0));
+    assert_close(capped.prob(0), 0.5);
+
+    // Floored at 0: -2, -1 and 0 all count as 0.
+    let floored = attack.at_least(0);
+    assert_eq!(floored.support(), (0, 1));
+    assert_close(floored.prob(0), 0.875);
+    assert_close(floored.mean(), 0.125);
+}

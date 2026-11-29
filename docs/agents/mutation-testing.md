@@ -39,3 +39,5 @@ Each target's job uploads an artifact named `mutants-<target>`: open the run, th
 ## Reading the result
 
 The last line counts the mutants `caught`, `missed` and `unviable` (they do not compile). Each `MISSED` line names the file, line and change; the diffs are under `<output>/mutants.out/diff/`. A miss in scoring code is a missing test (ADR-0056). In a catalogue declaration (`mm_testkit::relations`), a miss usually means the table of declarations in `crates/mm-engine/tests/relations.rs` has no row that tells the mutant apart: add one, with its expected relations written out from the module doc. If the kind is excluded from a relation, add a worked kit beside the others in that file that shows the relation failing.
+
+A mutant no test can catch, because it changes nothing observable (an equivalent mutant), goes in `.cargo/mutants.toml`'s `exclude_re`, matched by its change and function rather than its line number, with the argument for its equivalence in a comment beside it.
