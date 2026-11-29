@@ -12,7 +12,7 @@ A personal build solver for 5th-edition TTRPG characters (Rust, egui). It runs a
 ## Working on a ticket
 
 - **Each ticket gets its own branch** (`<issue>-<slug>`), pushed early so CI runs on it. Reviews compare against `main`.
-- **Repo guards:** `cargo xtask deps`, `cargo xtask leak-scan` (exemptions in `xtask/leak-allow.toml`), `cargo xtask adr-check`, `cargo xtask glossary`, `cargo xtask comment-width`, `cargo xtask wasm` and `cargo xtask xhash` (needs wasmtime; the hashed Builds are in `xtask/xhash.toml`). CI runs them with fmt, clippy, tests and `cargo deny`; `xhash` runs on macOS only.
+- **Repo guards:** the README's guard table lists them and where each runs. `cargo xtask check` runs the fast ones, as the pre-commit hook does; don't loop over the guards by hand.
 - **Keep the issues current.** As work lands, comment on every issue it affects: the ticket's own issue (what was built, and any deviation, as `CODING_STANDARDS.md` requires), the parent spec (progress on its gates), and any open ticket that now has to do something differently.
 - **Reviews** use the `standards-reviewer` and `spec-reviewer` agents against `CODING_STANDARDS.md` and the ticket. Before each round, read `docs/agents/review.md`: it sizes the round to the fix commit and holds the review rules.
 

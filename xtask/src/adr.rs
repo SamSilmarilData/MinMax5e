@@ -19,6 +19,9 @@ use regex::Regex;
 use crate::Outcome;
 use crate::report::{Check as _, Report, at_line};
 
+/// The guard's name, as its subcommand and its report give it.
+pub const NAME: &str = "adr-check";
+
 const ADR_DIR: &str = "docs/adr";
 
 #[derive(Debug, Clone, Copy)]
@@ -39,7 +42,7 @@ impl crate::report::Check for Check {
 pub fn run(root: &Path, base: &str) -> Result<Outcome> {
     let base = git(root, &["merge-base", base, "HEAD"])?.trim().to_owned();
     let amendment_start = Regex::new(r"^> \*Amended (\d{4}-\d{2}-\d{2})").expect("valid regex");
-    let mut report = Report::new("adr-check");
+    let mut report = Report::new(NAME);
     let mut checked = 0;
 
     for path in git(

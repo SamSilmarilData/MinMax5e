@@ -68,26 +68,30 @@ The design is written up:
 
 The toolchain is pinned in `rust-toolchain.toml` (Rust 1.100.0, with the `wasm32-unknown-unknown` and `wasm32-wasip1` targets); rustup installs it on first use.
 
-Enable the pre-commit hook once per clone. Before every commit it runs the fast guards that `.githooks/pre-commit` lists, on what the commit records:
+Enable the pre-commit hook once per clone. Before every commit it runs `cargo xtask check`, the fast guards below, on what the commit records:
 
 ```sh
 git config core.hooksPath .githooks
 ```
 
-The repo guards, which CI also runs on every push:
+The repo guards. This table is the one list of them; a test in `xtask/tests/guard_list.rs` fails when an `xtask` subcommand has no row, or is missing from CI without being marked local only. Each guard's module doc in `xtask/src/` holds its full scope.
 
-| Command | Checks |
-|---|---|
-| `cargo xtask deps` | The crate dependency rules of [ADR-0034](docs/adr/0034-cargo-workspace.md), against `cargo metadata` |
-| `cargo xtask leak-scan` | No upstream rules data in tracked files ([ADR-0028](docs/adr/0028-no-upstream-bytes-in-public-repo.md)). Exemptions, each with a reason, live in `xtask/leak-allow.toml` |
-| `cargo xtask adr-check` | Accepted ADRs change only by dated amendment, compared with `main` |
-| `cargo xtask glossary` | No content kind name (Content ID kind, `Kind::NAME`, `Record` or `Encoding` variant) is a term [`GLOSSARY.md`](GLOSSARY.md) says to avoid |
-| `cargo xtask comment-width` | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments |
-| `cargo xtask wasm` | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets. The pre-commit hook runs it when a staged change touches the build configuration; `.githooks/pre-commit` lists the files |
-| `cargo xtask xhash` | Evaluation gives the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH; CI runs it on macOS. The hashed fixture Builds are listed in `xtask/xhash.toml`, which says how to add one |
-| `cargo deny check` | Advisories, licences and banned crates (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)) |
+| Command | Runs in | Checks |
+|---|---|---|
+| `cargo xtask check` | hook; local only | Runs the guards marked _check_, in the table's order, stopping at the first failure and naming it. `wasm` runs only when a staged change touches the build configuration (`touches_build_configuration` in `xtask/src/wasm.rs`) |
+| `cargo fmt --all --check` | check, CI | Formatting |
+| `cargo xtask leak-scan` | check, CI | No upstream rules data in tracked files ([ADR-0028](docs/adr/0028-no-upstream-bytes-in-public-repo.md)). Exemptions, each with a reason, live in `xtask/leak-allow.toml`. Reads staged contents |
+| `cargo xtask comment-width` | check, CI | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments. Reads staged contents |
+| `cargo xtask glossary` | check, CI | No content kind name (Content ID kind, `Kind::NAME`, `Record` or `Encoding` variant) is a term [`GLOSSARY.md`](GLOSSARY.md) says to avoid. Reads staged contents |
+| `cargo xtask adr-check` | check, CI | Accepted ADRs change only by dated amendment, compared with `main` |
+| `cargo xtask deps` | check, CI | The crate dependency rules of [ADR-0034](docs/adr/0034-cargo-workspace.md), against `cargo metadata` |
+| `cargo xtask wasm` | check (on a build change), CI | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets |
+| `cargo clippy --workspace --all-targets` | CI | Lints, as `-D warnings` |
+| `cargo xtask xhash` | CI (macOS) | Evaluation gives the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH. The hashed fixture Builds are listed in `xtask/xhash.toml`, which says how to add one |
+| `cargo run -p mm-cli -- validate-packs` | CI | The 2024 Ruleset's embedded encodings load cleanly |
+| `cargo deny check` | CI | Advisories, licences and banned crates (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)) |
 
-The `leak-scan`, `glossary` and `comment-width` guards read tracked files' staged contents, as a commit records them: stage a change (`git add`) before running them. (The leak scan's check for the banned WASM target feature also reads untracked files.) The other guards read the working tree.
+Guards that read staged contents see a change once it is staged (`git add`); the others read the working tree. (The leak scan's check for the banned WASM target feature also reads untracked files.)
 
 `cargo test --workspace` runs the tests. The `xhash` process tests build two targets and need wasmtime, so they are ignored by default; run them with `cargo test -p xtask --test xhash -- --ignored`.
 

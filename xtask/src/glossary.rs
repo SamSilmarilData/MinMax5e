@@ -39,6 +39,9 @@ use crate::content_id;
 use crate::git::tracked_files;
 use crate::report::{Check as _, Report, at_line};
 
+/// The guard's name, as its subcommand and its report give it.
+pub const NAME: &str = "glossary";
+
 const GLOSSARY: &str = "GLOSSARY.md";
 
 /// Files under this directory are not scanned.
@@ -151,7 +154,7 @@ pub fn run(root: &Path) -> Result<Outcome> {
     let avoided = avoided_terms(&String::from_utf8_lossy(&glossary.contents));
 
     let content_id = Regex::new(content_id::PATTERN).expect("valid regex");
-    let mut report = Report::new("glossary");
+    let mut report = Report::new(NAME);
     let mut counts = Counts::default();
     let mut scanned = 0;
     for file in files.iter().filter(|f| !f.path.starts_with(RESEARCH_DIR)) {

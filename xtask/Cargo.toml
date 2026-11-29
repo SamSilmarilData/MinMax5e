@@ -1,7 +1,7 @@
 [package]
 name = "xtask"
 version = "0.0.0"
-description = "Repository guards: the crate dependency rules, the leak scan, the glossary check, comment width, ADR immutability, the wasm32 build and the cross-target result hash (ADR-0028, ADR-0034, ADR-0042, ADR-0050)."
+description = "Repository guards; the README's guard table lists them."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

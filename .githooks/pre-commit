@@ -1,18 +1,7 @@
 #!/bin/sh
-# Runs the fast repository guards on what the commit records: formatting, upstream rules
-# data (ADR-0028), comment width, avoided glossary terms, ADR immutability and the crate
-# dependency rules (ADR-0034), plus the wasm32 build when a staged change could break it.
-# Clippy, the tests and xhash stay in CI.
+# Runs the fast repository guards on what the commit records: `cargo xtask check`. The
+# README's guard table lists them.
 # Enable once per clone with:  git config core.hooksPath .githooks
 set -eu
 PATH="$HOME/.cargo/bin:$PATH"
-cargo fmt --all --check
-cargo xtask leak-scan
-cargo xtask comment-width
-cargo xtask glossary
-cargo xtask adr-check
-cargo xtask deps
-# A library crate most often stops building for wasm32 through a new dependency.
-if git diff --cached --name-only | grep -qE '(^|/)Cargo\.(toml|lock)$|^\.cargo/|^rust-toolchain\.toml$'; then
-  cargo xtask wasm
-fi
+exec cargo xtask check

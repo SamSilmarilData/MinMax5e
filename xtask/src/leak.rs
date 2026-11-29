@@ -28,6 +28,9 @@ use crate::content_id;
 use crate::git::{RepoFile, hooks_path, tracked_files, untracked_files};
 use crate::report::{Check as _, Problem, Report, at_line, lines};
 
+/// The guard's name, as its subcommand and its report give it.
+pub const NAME: &str = "leak-scan";
+
 /// The check's name, assembled so this file does not match it.
 const RELAXED_SIMD: &str = concat!("relaxed", "-", "simd");
 
@@ -131,7 +134,7 @@ pub fn run(root: &Path) -> Result<Outcome> {
     warn_if_hook_disabled(root)?;
     let files = tracked_files(root)?;
     let untracked = untracked_files(root)?;
-    let mut report = Report::new("leak-scan");
+    let mut report = Report::new(NAME);
     let exemptions = load_allowlist(&files, &mut report)?;
     let patterns = Patterns::new();
 
