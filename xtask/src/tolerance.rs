@@ -6,9 +6,9 @@
 //! `x.abs()` or `f64::abs(x)`, perhaps in parentheses, and the other side holds a float literal
 //! anywhere in it, such as #15's `(got - expected).abs() < 0.0005` or `x.abs() <= 2.0 * eps`.
 //!
-//! Test code is every tracked Rust file under a crate's `tests/` directory, and, in the
-//! crates' other Rust files, every item, in a module, impl or trait, marked `#[test]` or
-//! `#[cfg(…)]` with `test` in its predicate other than inside `not(…)`.
+//! Test code is every tracked Rust file under the `tests/` directory of a crate in `crates/`,
+//! and, in those crates' other Rust files, every item, in a module, impl or trait, marked
+//! `#[test]` or `#[cfg(…)]` with `test` in its predicate other than inside `not(…)`.
 //! `crates/mm-testkit/src/tolerance.rs`, where the stated bounds live, is not scanned.
 //!
 //! Files are parsed with `syn`. The arguments of `assert!`, `debug_assert!` and
@@ -42,7 +42,7 @@ pub const NAME: &str = "tolerance";
 
 #[derive(Debug, Clone, Copy)]
 enum Check {
-    /// A comparison of an `.abs()` against a float literal.
+    /// A comparison of an `abs` call against a float literal.
     InlineBound,
     /// A Rust file the guard cannot parse, so cannot check.
     Parse,
@@ -288,7 +288,7 @@ fn cfg_names_test(cfg: &syn::Meta) -> bool {
     }
 }
 
-/// Whether `expr` orders an `.abs()` against an expression holding a float literal.
+/// Whether `expr` orders an `abs` call against an expression holding a float literal.
 fn is_inline_bound(expr: &syn::ExprBinary) -> bool {
     use syn::BinOp::{Ge, Gt, Le, Lt};
     if !matches!(expr.op, Lt(_) | Le(_) | Gt(_) | Ge(_)) {
