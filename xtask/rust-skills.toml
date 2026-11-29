@@ -21,14 +21,12 @@
 [[suggest]]
 skill = "rust-skills:m05-type-driven"
 why = "domain types: Primitive Obsession was the most re-raised smell (#13; #21's String option ids)"
-# tape.rs and tape/ hold step 4's Tape types (docs/architecture.md §2.2).
+# mm-engine is mapped whole: a planned module's name can change before it exists (#91).
 paths = [
   "crates/mm-core/src",
   "crates/mm-rules-2024/src",
   "crates/mm-load/src",
-  "crates/mm-engine/src/kit.rs",
-  "crates/mm-engine/src/tape.rs",
-  "crates/mm-engine/src/tape",
+  "crates/mm-engine/src",
 ]
 
 [[suggest]]
