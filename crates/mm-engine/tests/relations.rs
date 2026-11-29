@@ -186,6 +186,35 @@ proptest! {
     }
 
     #[test]
+    fn generated_kits_have_the_properties_the_catalogue_rests_on(
+        kit in strategy::kits(),
+    ) {
+        // `relations`' module doc: every row and rider deals at least as much on a crit as
+        // on a hit, or a better roll can turn a hit into a crit worth less; and one
+        // Attack-action row, so a crit's own row triggers whatever a hit or miss would keep
+        // the Bonus Action for.
+        for (row, params) in kit.params.rows.iter().enumerate() {
+            assert_at_least(&format!("row {row}: E on a crit"), params.crit.mean(), params.hit.mean());
+        }
+        for (rider, params) in kit.params.riders.iter().enumerate() {
+            for (entry, damage) in params.by_level.iter().enumerate() {
+                assert_at_least(
+                    &format!("rider {rider}, entry {entry}: E on a crit"),
+                    damage.crit.mean(),
+                    damage.hit.mean(),
+                );
+            }
+        }
+        let attack_action_rows = kit
+            .shape
+            .rows
+            .iter()
+            .filter(|row| row.source == AttackSource::AttackAction)
+            .count();
+        prop_assert_eq!(attack_action_rows, 1);
+    }
+
+    #[test]
     fn slots_back_on_a_short_rest_never_lower_sustained_dpr(kit in strategy::kits()) {
         prop_assume!(relations::of_kit(&kit.shape).contains(&Relation::ShortRestRefresh));
         let mut short = kit.clone();
@@ -216,7 +245,7 @@ proptest! {
 }
 
 // A relation applies only where the content kind declares it: the kinds the catalogue
-// excludes can break it without a bug. Two worked cases, with numbers no generated kit is
+// excludes can break it without a bug. Three worked cases, with numbers no generated kit is
 // likely to reach. The builders below also serve the worked kits and the table further on.
 
 /// A row with to-hit `to_hit` that crits on a 20 and deals `damage` on a hit or crit.
@@ -324,6 +353,27 @@ fn a_mandatory_once_per_turn_rider_can_make_one_more_ac_raise_e() {
             row_params(0, 0),
         )],
         mandatory(Some(Limit::OncePerTurn), Vec::new(), 0, 100),
+    );
+    assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
+    let lanes = nova(&kit, 1);
+    assert_close(lanes[0].dpr, 7.25);
+    assert_close(lanes[1].dpr, 7.5);
+}
+
+#[test]
+fn a_mandatory_hit_rider_that_costs_a_bonus_action_can_make_one_more_ac_raise_e() {
+    // The once-per-turn kit above with a Bonus Action in place of the limit: there is one
+    // Bonus Action a turn, so the rider still applies at most once. A crit is a hit, so
+    // the rider takes the first hit or crit; a first-attack hit spends the Bonus Action
+    // for 0, and a miss keeps it for a second-attack crit. The same numbers: 7.25, then
+    // 7.5.
+    let kit = kit(
+        2,
+        vec![(
+            row_shape(AttackSource::AttackAction, None, vec![0], false),
+            row_params(0, 0),
+        )],
+        mandatory(None, vec![Cost::BonusAction], 0, 100),
     );
     assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
     let lanes = nova(&kit, 1);
@@ -502,7 +552,7 @@ const OUTLASTS_A_TURN: [Relation; 5] = [
 
 /// The rider kinds the rider table crosses with each [`Stage`], by what limits and costs
 /// them.
-fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 6] {
+fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 8] {
     let rider = |optional, limit, costs| RiderShape {
         on,
         optional,
@@ -523,8 +573,16 @@ fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 6] {
             rider(false, None, vec![Cost::BonusAction]),
         ),
         (
+            "mandatory, limited, costs a Bonus Action",
+            rider(false, once, vec![Cost::BonusAction]),
+        ),
+        (
             "mandatory, costs a slot",
             rider(false, None, vec![Cost::SpellSlot]),
+        ),
+        (
+            "mandatory, limited, costs a slot",
+            rider(false, once, vec![Cost::SpellSlot]),
         ),
     ]
 }
@@ -532,12 +590,14 @@ fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 6] {
 #[test]
 fn each_rider_declares_what_its_rules_guarantee() {
     // Module doc, "Riders": every rider declares the relations no roll or AC enters, and
-    // more of its own damage. It declares a better roll never worse (AC + 1, to-hit + 1)
-    // unless a miss triggers it (it pays for missing), it is mandatory and costs something,
-    // or it is mandatory, limited and triggered by a hit (it must take the first hit); a
-    // mandatory limited crit rider pays the same on any crit, so still declares it.
-    // Enabling it is never worse unless it is mandatory and limited or costly. So an
-    // optional rider declares all a rider of its stage can, whatever its limit or cost.
+    // more of its own damage. It declares a better roll never worse (`AcPlusOne`, `ToHitPlusOne`)
+    // unless a miss triggers it (it pays for missing), or it is mandatory, triggered by a
+    // hit, and costly or limited (it must take the first hit). A mandatory crit rider
+    // declares it: if limited, it pays the same on any crit; if costly, the crit can pay
+    // now for whatever a hit or miss would keep the Bonus Action for, for as much. Enabling it is
+    // never worse unless it is mandatory and limited or costly. A rider that costs a slot
+    // is never forced, so declares as an optional one does, and an optional rider declares
+    // all a rider of its stage can.
     const ALWAYS: [Relation; 5] = [
         ExtraSlot,
         ExtraRound,
@@ -549,6 +609,7 @@ fn each_rider_declares_what_its_rules_guarantee() {
     let all = with(&[AcPlusOne, ToHitPlusOne, EnableRider]);
     let enable = with(&[EnableRider]);
     let only_always = with(&[]);
+    let better_roll = with(&[AcPlusOne, ToHitPlusOne]);
     // In the order of `rider_kinds`.
     let table = [
         (
@@ -560,11 +621,22 @@ fn each_rider_declares_what_its_rules_guarantee() {
                 &only_always,
                 &only_always,
                 &only_always,
+                &enable,
+                &enable,
             ],
         ),
         (
             Stage::AttackHit,
-            [&all, &all, &all, &only_always, &only_always, &only_always],
+            [
+                &all,
+                &all,
+                &all,
+                &only_always,
+                &only_always,
+                &only_always,
+                &all,
+                &all,
+            ],
         ),
         (
             Stage::AttackCrit,
@@ -572,9 +644,11 @@ fn each_rider_declares_what_its_rules_guarantee() {
                 &all,
                 &all,
                 &all,
-                &with(&[AcPlusOne, ToHitPlusOne]),
-                &only_always,
-                &only_always,
+                &better_roll,
+                &better_roll,
+                &better_roll,
+                &all,
+                &all,
             ],
         ),
     ];

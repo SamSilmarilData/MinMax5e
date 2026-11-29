@@ -14,7 +14,9 @@
 //! do: a miss deals a flat amount no greater than a hit's flat part, and a crit rolls a
 //! hit's dice twice. A rider's numbers are freer, so the kinds the catalogue excludes from
 //! a relation can break it: applied to a miss it deals what it deals on a hit, and a crit
-//! may add up to 10 more than doubling its dice does.
+//! may add up to 10 more than doubling its dice does. It never deals less on a crit than
+//! on a hit. That a row's and a rider's crit each deal at least their hit, in E, and that a
+//! kit has one Attack-action row, are what the catalogue's declarations need.
 
 use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{Refresh, ResourceDecl, RulingSet};
