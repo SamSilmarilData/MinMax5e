@@ -14,7 +14,7 @@ mod common;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use common::{repo_root, xtask};
+use common::{repo_root, walk, xtask};
 
 /// The `native` and `wasm32-wasip1` hashes `xhash` printed, from its two summary lines.
 fn hashes(stdout: &str) -> (String, String) {
@@ -77,30 +77,27 @@ struct Exempt {
 
 const FIXTURES: &str = "crates/mm-testkit/fixtures";
 
-/// Every `.ron` file in a `builds/` directory under `dir`, relative to `root`.
-fn builds_under(root: &Path, dir: &Path) -> Vec<String> {
-    let mut found = Vec::new();
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            found.extend(builds_under(root, &path));
-        } else if path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("ron"))
-            && dir.file_name().is_some_and(|name| name == "builds")
-        {
-            let rel = path.strip_prefix(root).unwrap();
-            found.push(rel.to_str().unwrap().replace('\\', "/"));
-        }
-    }
-    found
-}
-
 #[test]
-fn every_fixture_build_is_in_the_hashed_set() {
+fn every_fixture_build_is_hashed_or_exempt() {
     let root = repo_root();
-    let on_disk: BTreeSet<String> = builds_under(&root, &root.join(FIXTURES))
+    // A Build is a `.ron` file in a `builds/` directory, `test-only/builds/` included.
+    let on_disk: BTreeSet<String> = walk(&root.join(FIXTURES))
         .into_iter()
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("ron"))
+                && path
+                    .parent()
+                    .and_then(Path::file_name)
+                    .is_some_and(|d| d == "builds")
+        })
+        .map(|path| {
+            path.strip_prefix(&root)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .replace('\\', "/")
+        })
         .collect();
     let set: HashedSet =
         toml::from_str(&std::fs::read_to_string(root.join("xtask/xhash.toml")).unwrap()).unwrap();

@@ -7,12 +7,13 @@
 //! `test-only/` and the top-level one are the same name.
 //!
 //! The other way round, every backticked fixture name or feature id must name something
-//! that exists. A fixture name is a kebab-case token (`warrior-1`) or a directory
-//! (`pack/`); a feature id is a Content ID slug (`test-heavy-hitter`) or a Ruling id
-//! (`R-TST-HEW-BONUS`). Each must be a file stem or directory name under `fixtures/`, or
-//! a slug in a fixture file's Content IDs. A workspace crate (`mm-import`) and other
-//! backticked text, such as commands, prefixes, markers and single words (`unencoded`),
-//! are not checked this way.
+//! that exists. A fixture name is a lowercase kebab-case token, one word or more
+//! (`unencoded`, `warrior-1`, `pack/`); a feature id is a Ruling id (`R-TST-HEW-BONUS`).
+//! Each must be a file stem or directory name under `fixtures/`, or a part of a Content
+//! ID in a fixture file: its prefix, kind, slug or source (`2024`, `feat`,
+//! `test-heavy-hitter`, `tst`). A workspace member's name (`mm-import`, built yet or not,
+//! and `xtask`) is not a fixture name. Other backticked text, such as commands, paths
+//! and markers, is prose.
 
 #![allow(
     clippy::unwrap_used,
@@ -24,23 +25,10 @@ mod common;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use common::{TempTree, repo_root};
+use common::{TempTree, repo_root, walk};
 
 /// The directories whose entries the README must name, besides `fixtures/` itself.
 const INDEXED: [&str; 3] = ["malformed", "builds", "test-only"];
-
-/// Every file and directory under `dir`, recursively.
-fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
-    let mut found = Vec::new();
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            found.extend(walk(&path));
-        }
-        found.push(path);
-    }
-    found
-}
 
 /// `path`'s name as the README writes it: a file's stem, a directory's name.
 fn indexed_name(path: &Path) -> String {
@@ -72,25 +60,27 @@ fn backticked(readme: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// What a backticked token must name, if it is a fixture name or feature id. A
-/// workspace crate (`mm-cli`, `mm-import`) is not one, built yet or not.
+/// What a backticked token must name, if it is a fixture name or feature id.
 fn fixture_reference(token: &str) -> Option<&str> {
-    let kebab = regex::Regex::new("^[a-z0-9]+(-[a-z0-9]+)+/?$|^[a-z0-9-]+/$").unwrap();
+    let kebab = regex::Regex::new("^[a-z0-9]+(-[a-z0-9]+)*/?$").unwrap();
     let ruling = regex::Regex::new("^R-[A-Z0-9]+(-[A-Z0-9]+)+$").unwrap();
-    let crate_name = token.starts_with("mm-");
-    ((kebab.is_match(token) && !crate_name) || ruling.is_match(token))
+    let workspace_member = token.starts_with("mm-") || token == "xtask";
+    ((kebab.is_match(token) && !workspace_member) || ruling.is_match(token))
         .then(|| token.trim_end_matches('/'))
 }
 
 /// Every name a backticked fixture name or feature id may refer to.
 fn known_names(fixtures: &Path) -> BTreeSet<String> {
-    let slug = regex::Regex::new(r#""[a-z0-9]+:[a-z-]+/([a-z0-9-]+)\|tst""#).unwrap();
+    let content_id =
+        regex::Regex::new(r#""([a-z0-9]+):([a-z-]+)/([a-z0-9-]+)\|([a-z0-9]+)""#).unwrap();
     let mut known = BTreeSet::new();
     for path in walk(fixtures) {
         known.insert(indexed_name(&path));
         if path.extension().is_some_and(|e| e == "ron") {
             let text = std::fs::read_to_string(&path).unwrap();
-            known.extend(slug.captures_iter(&text).map(|c| c[1].to_owned()));
+            for parts in content_id.captures_iter(&text) {
+                known.extend((1..=4).map(|part| parts[part].to_owned()));
+            }
         }
     }
     known
@@ -210,6 +200,15 @@ fn issue_22s_feature_that_does_not_exist_fails() {
 }
 
 #[test]
+fn a_one_word_name_left_after_its_directory_went_fails() {
+    let tree = tree(&format!("{ALL_NAMED}, `unhashed`"));
+    assert_eq!(
+        problems(&tree),
+        ["stale: `unhashed` names nothing under fixtures/"]
+    );
+}
+
+#[test]
 fn a_ruling_id_that_does_not_exist_fails() {
     let tree = tree(&format!("{ALL_NAMED}, `R-TST-HEW-BONUS` and `R-TST-GONE`"));
     assert_eq!(
@@ -219,9 +218,9 @@ fn a_ruling_id_that_does_not_exist_fails() {
 }
 
 #[test]
-fn content_id_slugs_crate_names_and_prose_pass() {
+fn content_id_parts_workspace_members_and_prose_pass() {
     let tree = tree(&format!(
-        "{ALL_NAMED}, `test-heavy-hitter`, `mm-cli`, `mm-import`, `mm-cli validate-packs`, `tst`, \
+        "{ALL_NAMED}, `test-heavy-hitter`, `feat`, `xtask`, `mm-cli`, `mm-import`, `mm-cli validate-packs`, `tst`, \
          `2024`, `TestRules`, `// fixture: synthetic`"
     ));
     assert_eq!(problems(&tree), Vec::<String>::new());

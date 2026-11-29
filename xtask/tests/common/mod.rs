@@ -90,6 +90,19 @@ pub fn package_manifest(name: &str, rest: &str) -> String {
 pub const MEMBER_FIELDS: &str = "publish = false\nlicense = \"MIT\"\n";
 
 /// The repository root: the parent of the xtask crate's directory.
+/// Every file and directory under `dir`, recursively.
+pub fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(walk(&path));
+        }
+        found.push(path);
+    }
+    found
+}
+
 pub fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }

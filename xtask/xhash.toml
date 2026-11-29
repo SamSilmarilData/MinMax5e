@@ -3,7 +3,7 @@
 #
 # Every Build under crates/mm-testkit/fixtures/ (every .ron file in a builds/ directory,
 # test-only/builds/ included) must be listed here, as a [[build]] or as an [[exempt]]
-# with its reason; the xtask test `every_fixture_build_is_in_the_hashed_set` fails
+# with its reason; the xtask test `every_fixture_build_is_hashed_or_exempt` fails
 # otherwise. To add one, append an entry:
 #
 #   [[build]]

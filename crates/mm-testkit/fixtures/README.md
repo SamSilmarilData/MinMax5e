@@ -56,6 +56,7 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   component for the note's variant table. `crusader-1` has one slot and one attack, a
   hand count for the smite; `crusader-5` adds the heavy-weapon feat, whose crit-gated
   attack competes with the smite for the Bonus Action, and `crusader-5-sideblade` is the
-  spike's smite model with its vex flag. Each Build is listed in `xtask/xhash.toml`, the set `cargo xtask xhash` checks for
-  native/WebAssembly bit identity (ADR-0050); a test fails until a new Build, here or
-  under `test-only/`, is added there, as a hashed Build or an exempt one.
+  spike's smite model with its vex flag. Each Build is listed in `xtask/xhash.toml`,
+  the set `cargo xtask xhash` checks for native/WebAssembly bit identity (ADR-0050); a
+  test fails until a new Build, here or under `test-only/`, is added there, as a hashed
+  Build or an exempt one.
