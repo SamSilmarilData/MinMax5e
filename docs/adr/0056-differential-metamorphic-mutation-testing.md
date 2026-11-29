@@ -36,6 +36,13 @@ The spike has already passed the first eight rows that it can run [measured, res
 
 Each Rider and resource kind declares which relations apply to it. Mandatory drawbacks and target-side effects can legitimately lower E. Proptest strategies run the whole relation catalogue on generated kits.
 
+> *Amended 2026-11-29 (what a declaration may rest on, #58):* A better roll (to-hit + 1, AC − 1, advantage) only turns misses into hits or crits, so a Rider kind declares it never worse when it cannot make a miss worth more than a hit or a crit. Two consequences refine "each kind declares":
+>
+> - **A declaration may rest on a property of the Kit Params, not only of the kind.** A mandatory crit Rider that costs a Bonus Action declares AC + 1 and to-hit + 1. The crit that must spend the Bonus Action could have spent it on any optional Rider a later hit would use, and that Rider pays at least as much on a crit. This holds only while every Rider's E on a crit is at least its E on a hit. Crits double dice, so compiled content has that property. The generated kits have it too, and a relation test checks it. The catalogue's module doc names the property. Searches over generated kits and over hand-shaped kits without the property found no counterexample, but without the property there is no proof, so the declaration does not claim it.
+> - **"Mandatory" means the engine can force it.** The turn state machine never makes a Rider spend a spell slot. So a Rider that costs one is the Policy's choice whatever its `optional` flag says, and it declares as an optional Rider does.
+>
+> A mandatory hit Rider that costs a Bonus Action stays excluded. One Bonus Action a turn acts as a once-per-turn limit, and a worked kit shows one more AC raising E.
+
 **3. Mutation testing** measures whether the first two actually check behaviour. `cargo-mutants` runs on `mm-dice` and `mm-engine` before each encoding milestone. A mutant that survives in scoring code is a missing test.
 
 **What still needs people:** reading the rules correctly. That is guarded by citations and source tiers (ADR-0007), the Rulings register (ADR-0006), one golden scenario per encoding, and cross-checks against independent DPR calculators on shared cases, keeping in mind that their assumptions differ (research 14).
