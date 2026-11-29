@@ -1,0 +1,84 @@
+name: Deep
+
+# The slow, deep checks: weekly, or by hand from the Actions tab. Nothing waits on them, and
+# no branch protection names them; a failure here is a ticket, not a red pull request. The
+# README's guard table lists them as scheduled.
+
+on:
+  schedule:
+    # Mondays, 04:00 UTC.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  proptest:
+    name: proptest at 2000 cases
+    runs-on: ubuntu-latest
+    env:
+      # CI runs proptest's default of 256. Two tests aborted with "Too many global rejects"
+      # only at this count (#26), so it runs here.
+      PROPTEST_CASES: 2000
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+
+  mutants:
+    name: cargo mutants (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The relation catalogue, tested from mm-engine (docs/agents/mutation-testing.md
+          # explains the flags).
+          - target: relations
+            args: >-
+              --file crates/mm-testkit/src/relations.rs --test-package mm-engine
+              --baseline skip --timeout 300 -- --test relations
+          # ADR-0056's kernel target. mm-engine stays a manual run until its run time is
+          # known.
+          - target: mm-dice
+            args: --package mm-dice
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      # A missed mutant fails this step, but the summary and artifact still follow, and the
+      # last step fails the job.
+      - name: cargo mutants
+        id: mutants
+        continue-on-error: true
+        run: cargo mutants -j 2 -o mutants ${{ matrix.args }}
+      - name: Summary
+        if: always()
+        run: |
+          jq -r --arg target "${{ matrix.target }}" \
+            '"### \($target)\n\n| Caught | Missed | Timeout | Unviable | Total |\n|---|---|---|---|---|\n| \(.caught) | \(.missed) | \(.timeout) | \(.unviable) | \(.total_mutants) |"' \
+            mutants/mutants.out/outcomes.json > mutants/summary.md
+          cat mutants/summary.md >> "$GITHUB_STEP_SUMMARY"
+      # summary.md has the counts; missed.txt has one MISSED line per surviving mutant, and
+      # diff/ its change.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutants-${{ matrix.target }}
+          path: |
+            mutants/summary.md
+            mutants/mutants.out/
+            !mutants/mutants.out/log/
+            !mutants/mutants.out/debug.log
+      - if: steps.mutants.outcome == 'failure'
+        run: |
+          echo "cargo mutants failed for ${{ matrix.target }}; see the summary and the artifact."
+          exit 1

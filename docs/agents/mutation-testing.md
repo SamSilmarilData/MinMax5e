@@ -18,6 +18,24 @@ cargo mutants --file crates/mm-testkit/src/relations.rs \
 
 Code tested in its own crate needs only `--file <path>` and `-- --test <target>`.
 
+## Several test filters
+
+A second `--` passes what follows to the test binary, and libtest runs every test whose name contains any of the words after it:
+
+```sh
+cargo mutants --file crates/mm-testkit/src/relations.rs \
+  --test-package mm-engine --baseline skip --timeout 300 -j 4 \
+  -o /tmp/mutants -- --test relations -- declare never_lower
+```
+
+This runs the `declare` table tests and the `never_lower` proptests, and nothing else in `relations`. Before trusting a filtered run, run the same `cargo test -p <crate> --test <target> -- <filters>` yourself and check that it runs every test you meant: a filter that matches nothing fails nothing, it just runs fewer tests, and every mutant only the dropped tests would catch is reported `MISSED`. #56's first filtered run tested the wrong tests, and its rerun dropped the `declare` tests.
+
+## The scheduled run
+
+`.github/workflows/deep.yml` runs `cargo mutants` weekly, and on demand from the Actions tab (**Deep**, **Run workflow**), on each target its matrix lists: the relation catalogue, with the command above minus the filters, and `mm-dice`. `mm-engine` stays a manual run until its run time is known. The same workflow runs the proptests at `PROPTEST_CASES=2000`.
+
+Each target's job uploads an artifact named `mutants-<target>`: open the run, then **Artifacts** at the foot of its summary page, or `gh run download <run-id> -n mutants-<target>`. Its `summary.md` holds the caught, missed, timeout and unviable counts, which the run's summary page shows too; `mutants.out/missed.txt` has the `MISSED` lines, and `mutants.out/diff/` each change. A missed mutant fails its job, so a red scheduled run is the sign to read them.
+
 ## Reading the result
 
 The last line counts the mutants `caught`, `missed` and `unviable` (they do not compile). Each `MISSED` line names the file, line and change; the diffs are under `<output>/mutants.out/diff/`. A miss in scoring code is a missing test (ADR-0056). In a catalogue declaration (`mm_testkit::relations`), a miss usually means the table of declarations in `crates/mm-engine/tests/relations.rs` has no row that tells the mutant apart: add one, with its expected relations written out from the module doc. If the kind is excluded from a relation, add a worked kit beside the others in that file that shows the relation failing.
