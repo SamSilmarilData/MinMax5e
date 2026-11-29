@@ -11,7 +11,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result};
 
-use crate::{Outcome, adr, comment_width, deps, git, glossary, leak, wasm};
+use crate::{Outcome, adr, comment_width, deps, git, glossary, leak, tolerance, wasm};
 
 /// What this subcommand reports itself as.
 const NAME: &str = "check";
@@ -24,10 +24,11 @@ type Guard = fn(&Path) -> Result<Outcome>;
 
 /// The guards that always run after formatting, in order: cheapest and likeliest to fail
 /// first.
-const FAST_GUARDS: [(&str, Guard); 5] = [
+const FAST_GUARDS: [(&str, Guard); 6] = [
     (leak::NAME, leak::run),
     (comment_width::NAME, comment_width::run),
     (glossary::NAME, glossary::run),
+    (tolerance::NAME, tolerance::run),
     (adr::NAME, |root| adr::run(root, "main")),
     (deps::NAME, |root| deps::run(&root.join("Cargo.toml"))),
 ];

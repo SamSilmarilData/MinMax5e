@@ -83,6 +83,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo xtask leak-scan` | check, CI | No upstream rules data in tracked files ([ADR-0028](docs/adr/0028-no-upstream-bytes-in-public-repo.md)). Exemptions, each with a reason, live in `xtask/leak-allow.toml`. Reads staged contents |
 | `cargo xtask comment-width` | check, CI | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments. Reads staged contents |
 | `cargo xtask glossary` | check, CI | No content kind name (Content ID kind, `Kind::NAME`, `Record` or `Encoding` variant) is a term [`GLOSSARY.md`](GLOSSARY.md) says to avoid. Reads staged contents |
+| `cargo xtask tolerance` | check, CI | No test code compares an `.abs()` with a float literal; bounds live in `mm_testkit::tolerance`. Its module doc names what it misses. Reads staged contents |
 | `cargo xtask adr-check` | check, CI | Accepted ADRs change only by dated amendment, compared with `main` |
 | `cargo xtask deps` | check, CI | The crate dependency rules of [ADR-0034](docs/adr/0034-cargo-workspace.md), against `cargo metadata` |
 | `cargo xtask wasm` | check (on a build change), CI | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets |

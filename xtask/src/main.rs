@@ -13,6 +13,7 @@ mod git;
 mod glossary;
 mod leak;
 mod report;
+mod tolerance;
 mod wasm;
 mod xhash;
 
@@ -64,6 +65,13 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Check that no test code in a tracked Rust file, as staged, compares an `.abs()` with a
+    /// float literal: bounds live in `mm_testkit::tolerance`.
+    Tolerance {
+        /// The git working tree to check; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Check that no comment in a tracked Rust file, as staged, is wider than 100 columns.
     CommentWidth {
         /// The git working tree to check; defaults to this repository.
@@ -99,6 +107,7 @@ fn main() -> ExitCode {
         Command::LeakScan { root } => leak::run(&root.unwrap_or_else(repo_root)),
         Command::AdrCheck { root, base } => adr::run(&root.unwrap_or_else(repo_root), &base),
         Command::Glossary { root } => glossary::run(&root.unwrap_or_else(repo_root)),
+        Command::Tolerance { root } => tolerance::run(&root.unwrap_or_else(repo_root)),
         Command::CommentWidth { root } => comment_width::run(&root.unwrap_or_else(repo_root)),
         Command::Wasm { manifest_path } => {
             wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
@@ -132,7 +141,7 @@ fn repo_root() -> PathBuf {
 mod tests {
     use clap::CommandFactory as _;
 
-    use super::{Cli, adr, comment_width, deps, glossary, leak, wasm};
+    use super::{Cli, adr, comment_width, deps, glossary, leak, tolerance, wasm};
 
     #[test]
     fn each_guard_name_is_its_subcommand() {
@@ -143,6 +152,7 @@ mod tests {
             deps::NAME,
             glossary::NAME,
             leak::NAME,
+            tolerance::NAME,
             wasm::NAME,
         ] {
             assert!(cli.find_subcommand(name).is_some(), "no subcommand {name}");
