@@ -72,6 +72,14 @@ struct Evaluation {
 }
 
 impl Evaluation {
+    /// The fingerprints: the `ShapeKey` and the `ParamsFp`.
+    fn keys(self) -> Keys {
+        Keys {
+            shape_key: self.shape_key,
+            params_fp: self.params_fp,
+        }
+    }
+
     /// The Nova result, which these tests expect.
     fn nova(&self) -> &Mode {
         self.nova.as_ref().expect("a Nova result")
@@ -227,8 +235,8 @@ fn ron_goldens() -> Vec<(String, String)> {
 /// A quoted fingerprint after its field name: an `Fp` serializes as 32 hex digits.
 const FINGERPRINT: &str = r#"(\w+): "[0-9a-f]{32}""#;
 
-/// The fingerprints of one golden, as the keys snapshot records them.
-#[derive(Serialize)]
+/// The fingerprints of one evaluation, as the keys snapshot records them.
+#[derive(Debug, PartialEq, Serialize)]
 struct Keys {
     shape_key: String,
     params_fp: String,
@@ -248,14 +256,7 @@ fn every_ron_golden_is_snapshotted_with_its_fingerprints_in_the_keys_snapshot() 
         insta::with_settings!({ filters => vec![(FINGERPRINT, r#"$1: "[$1]""#)] }, {
             insta::assert_snapshot!(name.as_str(), ron);
         });
-        let evaluation = evaluation_of(&ron);
-        keys.insert(
-            name,
-            Keys {
-                shape_key: evaluation.shape_key,
-                params_fp: evaluation.params_fp,
-            },
-        );
+        keys.insert(name, evaluation_of(&ron).keys());
     }
     insta::assert_ron_snapshot!("keys", keys);
 }
@@ -617,10 +618,7 @@ fn a_pack_id_from_another_ruleset_is_a_load_error() {
 
 #[test]
 fn equal_inputs_give_equal_fingerprints_and_new_numbers_change_only_the_params() {
-    let keys = |output: &Output| {
-        let evaluation = evaluation(output);
-        (evaluation.shape_key, evaluation.params_fp)
-    };
+    let keys = |output: &Output| evaluation(output).keys();
     let first = keys(&evaluate("builds/warrior-1.ron", &["--format", "ron"]));
     let again = keys(&evaluate("builds/warrior-1.ron", &["--format", "ron"]));
     assert_eq!(first, again);
@@ -633,8 +631,8 @@ fn equal_inputs_give_equal_fingerprints_and_new_numbers_change_only_the_params()
         &fixture("pack"),
         &["--format", "ron"],
     ));
-    assert_eq!(stronger.0, first.0, "same ShapeKey");
-    assert_ne!(stronger.1, first.1, "different ParamsFp");
+    assert_eq!(stronger.shape_key, first.shape_key, "same ShapeKey");
+    assert_ne!(stronger.params_fp, first.params_fp, "different ParamsFp");
 }
 
 #[test]
@@ -737,10 +735,9 @@ fn flipping_r_tst_hew_bonus_gives_research_03_alternative_reading() {
     assert_close(lane.dpr - default.dpr, 0.0975 * 1.8);
 }
 
-/// The `(ShapeKey, ParamsFp)` of `build` at AC 16, with the flags `extra`.
-fn fingerprints(build: &str, extra: &[&str]) -> (String, String) {
-    let evaluation = evaluation(&evaluate(build, &args(extra, &["--format", "ron"])));
-    (evaluation.shape_key, evaluation.params_fp)
+/// The fingerprints of `build` at AC 16, with the flags `extra`.
+fn fingerprints(build: &str, extra: &[&str]) -> Keys {
+    evaluation(&evaluate(build, &args(extra, &["--format", "ron"]))).keys()
 }
 
 #[test]
@@ -752,12 +749,17 @@ fn flipping_a_ruling_changes_the_fingerprints_of_only_the_builds_that_read_it() 
         "builds/warrior-5-no-graze.ron",
         "builds/warrior-5-no-style.ron",
     ] {
-        let (shape, params) = fingerprints(build, &[]);
-        let (flipped_shape, flipped_params) = fingerprints(build, &flip);
+        let (unflipped, flipped) = (fingerprints(build, &[]), fingerprints(build, &flip));
         // The Ruling decides a number, not which attacks exist (architecture §2.1), so it
         // is recorded by the params alone (ADR-0052 amendment).
-        assert_eq!(shape, flipped_shape, "{build}: same ShapeKey");
-        assert_ne!(params, flipped_params, "{build}: new ParamsFp");
+        assert_eq!(
+            unflipped.shape_key, flipped.shape_key,
+            "{build}: same ShapeKey"
+        );
+        assert_ne!(
+            unflipped.params_fp, flipped.params_fp,
+            "{build}: new ParamsFp"
+        );
     }
     for build in ["builds/warrior-5-no-hew.ron", "builds/warrior-1.ron"] {
         assert_eq!(
