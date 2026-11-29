@@ -217,7 +217,7 @@ proptest! {
 
 // A relation applies only where the content kind declares it: the kinds the catalogue
 // excludes can break it without a bug. Two worked cases, with numbers no generated kit is
-// likely to reach.
+// likely to reach. The builders below also serve the worked kits and the table further on.
 
 /// A row with to-hit `to_hit` that crits on a 20 and deals `damage` on a hit or crit.
 fn row_params(to_hit: i32, damage: i32) -> RowParams {
@@ -230,6 +230,7 @@ fn row_params(to_hit: i32, damage: i32) -> RowParams {
     }
 }
 
+/// A row made by `source`, offering row `crit_offers` on a crit, triggering `riders`.
 fn row_shape(
     source: AttackSource,
     crit_offers: Option<u8>,
