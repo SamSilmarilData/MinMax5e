@@ -528,6 +528,8 @@ Differential checks; the spike has already run each one marked with a result:
 
 ## 10. Decisions recorded
 
+> *Amended 2026-11-30 (solve spec, [#89](https://github.com/SamSilmarilData/MinMax5e/issues/89)):* **ADR-0054 and ADR-0055 stay Proposed past step 4, until the Occupancy spec.** Step 4 no longer builds Occupancy or the Combat Script (§11's amendment), so nothing exercises them yet. The table's "accept at step 4" row no longer holds: both are accepted by the later spec that builds them. The step 5 row stands, each ADR accepted by the #89 ticket that implements it.
+
 **Status after the walking-skeleton lock (2026-11-27):**
 
 | Status | ADRs |
@@ -577,6 +579,12 @@ Differential checks; the spike has already run each one marked with a result:
 Research 05 §3.3 is contradicted by measurement. That is recorded in the ADR-0020 amendment, and the research note is left unedited.
 
 ## 11. Build order (walking skeleton first)
+
+> *Amended 2026-11-30 (solve spec, [#89](https://github.com/SamSilmarilData/MinMax5e/issues/89)):* Spec #89 builds steps 4 and 5, and changes both.
+>
+> - **Step 4 drops Occupancy and the Combat Script** (ADR-0054, ADR-0055), and with them the Script Tape; a later spec builds them. Step 4 is the Screen Tape, read through the Moments, PolicyRecord and Pmf algebras.
+> - **Step 5 is single class at one level, on `Inline`.** Multiclass, level curves and beam-stack search stay at step 9.
+> - **Step 5 delivers S2′ as work counters:** kits screened, kits pruned, distinct kits and shapes per Partition, and bound slack, snapshotted per fixture Query. **Reading S2′ on the real corpus becomes a step 6 gate,** since only step 6 has real content. §12's two S2′ risk rows stay open until then.
 
 Each step ends with something runnable from `mm-cli`.
 
