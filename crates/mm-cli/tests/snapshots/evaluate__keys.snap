@@ -1,0 +1,50 @@
+---
+source: crates/mm-cli/tests/evaluate.rs
+expression: keys
+---
+{
+  "crusader-1": Keys(
+    shape_key: "4c82a646d06e3a8002523966c79f099e",
+    params_fp: "37691d97abd4e1056f6461d708b52090",
+  ),
+  "crusader-5": Keys(
+    shape_key: "de742f4686ec450050cb547a856c1d7e",
+    params_fp: "2d64fb105eed0ed590c985502bbefba8",
+  ),
+  "crusader-5-sideblade": Keys(
+    shape_key: "61e28b2f6d7fb1a8b0599cd984b8b750",
+    params_fp: "554e68eba895b2f0c62b50457d21c740",
+  ),
+  "warrior-1": Keys(
+    shape_key: "562f9edb521ce5ab38f9fc15838c683e",
+    params_fp: "6803eda108e25b57953d42937ed496d6",
+  ),
+  "warrior-1-hand-count": Keys(
+    shape_key: "562f9edb521ce5ab38f9fc15838c683e",
+    params_fp: "6803eda108e25b57953d42937ed496d6",
+  ),
+  "warrior-1-sideblade": Keys(
+    shape_key: "b9fd46cf2a3e699722862a93ff027262",
+    params_fp: "8f5b600668997ea2ce98f0336690dad9",
+  ),
+  "warrior-5": Keys(
+    shape_key: "34b58338a0d43b77ecb995a4ade8a02c",
+    params_fp: "ef415b00cba6e97fbd5a34146a6d7593",
+  ),
+  "warrior-5-hew-with-pb": Keys(
+    shape_key: "34b58338a0d43b77ecb995a4ade8a02c",
+    params_fp: "133ea7012242373aff88a058a4165635",
+  ),
+  "warrior-5-no-graze": Keys(
+    shape_key: "34b58338a0d43b77ecb995a4ade8a02c",
+    params_fp: "bb27420495ed5a6a6fee659adf7b552b",
+  ),
+  "warrior-5-no-hew": Keys(
+    shape_key: "147875074a073222ee901aaebc4016b4",
+    params_fp: "2995b5142f6ffd65ed7e749f5e573abc",
+  ),
+  "warrior-5-no-style": Keys(
+    shape_key: "34b58338a0d43b77ecb995a4ade8a02c",
+    params_fp: "4a3af75e030176f77ebc85608680d5da",
+  ),
+}

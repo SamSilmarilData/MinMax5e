@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 
 use common::{stderr_of_failure, stdout_of};
 use mm_testkit::tolerance::{assert_close, assert_rounds_to};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 fn fixture(path: &str) -> PathBuf {
     mm_testkit::fixtures::dir().join(path)
@@ -72,6 +72,14 @@ struct Evaluation {
 }
 
 impl Evaluation {
+    /// The fingerprints: the `ShapeKey` and the `ParamsFp`.
+    fn keys(self) -> Keys {
+        Keys {
+            shape_key: self.shape_key,
+            params_fp: self.params_fp,
+        }
+    }
+
     /// The Nova result, which these tests expect.
     fn nova(&self) -> &Mode {
         self.nova.as_ref().expect("a Nova result")
@@ -126,7 +134,12 @@ struct Band {
 }
 
 fn evaluation(output: &Output) -> Evaluation {
-    ron::from_str(&stdout_of(output)).expect("the RON output is an Evaluation")
+    evaluation_of(&stdout_of(output))
+}
+
+/// The `--format ron` output `ron`, read back.
+fn evaluation_of(ron: &str) -> Evaluation {
+    ron::from_str(ron).expect("the RON output is an Evaluation")
 }
 
 // Exact fractions, so `assert_close` (spec #12's 1e-12 relative bound) applies.
@@ -184,27 +197,68 @@ fn evaluate_prints_nova_dpr_and_sd_across_ac_with_the_target_highlighted() {
     }
 }
 
-#[test]
-fn evaluate_ron_output_against_the_default_target_is_snapshotted_for_every_fixture_build() {
+/// Every evaluate golden in `--format ron`, as `(name, output)`: each fixture Build against
+/// the default target, then the assumptions-file and flipped-Ruling cases.
+fn ron_goldens() -> Vec<(String, String)> {
     let mut builds: Vec<PathBuf> = std::fs::read_dir(fixture("builds"))
         .expect("the builds directory")
         .map(|entry| entry.expect("a directory entry").path())
         .collect();
     builds.sort();
-    for build in builds {
-        let name = build.file_stem().expect("a file name").to_string_lossy();
-        let ron = stdout_of(&evaluate_with(
-            &build,
-            &fixture("pack"),
-            &["--format", "ron"],
-        ));
+    let mut goldens: Vec<(String, String)> = builds
+        .iter()
+        .map(|build| {
+            let name = build.file_stem().expect("a file name").to_string_lossy();
+            let ron = stdout_of(&evaluate_with(
+                build,
+                &fixture("pack"),
+                &["--format", "ron"],
+            ));
+            (name.into_owned(), ron)
+        })
+        .collect();
+
+    let hand_count = hand_count_path();
+    let args = with_hand_count(&hand_count, &["--format", "ron"]);
+    let ron = stdout_of(&evaluate_untargeted("builds/warrior-1.ron", &args));
+    goldens.push(("warrior-1-hand-count".to_owned(), ron));
+
+    let flipped = hew_with_pb();
+    let ron = stdout_of(&evaluate_untargeted(
+        "builds/warrior-5.ron",
+        &["--rulings", &flipped, "--format", "ron"],
+    ));
+    goldens.push(("warrior-5-hew-with-pb".to_owned(), ron));
+    goldens
+}
+
+/// A quoted fingerprint after its field name: an `Fp` serializes as 32 hex digits.
+const FINGERPRINT: &str = r#"(\w+): "[0-9a-f]{32}""#;
+
+/// The fingerprints of one evaluation, as the keys snapshot records them.
+#[derive(Debug, PartialEq, Serialize)]
+struct Keys {
+    shape_key: String,
+    params_fp: String,
+}
+
+// The goldens redact the fingerprints and the keys snapshot holds them, so a fingerprint
+// bump changes only the keys snapshot and a changed number shows in a golden (#70).
+#[test]
+fn every_ron_golden_is_snapshotted_with_its_fingerprints_in_the_keys_snapshot() {
+    let mut keys = BTreeMap::new();
+    for (name, ron) in ron_goldens() {
         // No result is negative, so a −0.0 is a sign error, such as an empty `f64` `sum`.
         assert!(
             !ron.contains("-0.0"),
             "{name} prints a negative zero:\n{ron}"
         );
-        insta::assert_snapshot!(name.into_owned(), ron);
+        insta::with_settings!({ filters => vec![(FINGERPRINT, r#"$1: "[$1]""#)] }, {
+            insta::assert_snapshot!(name.as_str(), ron);
+        });
+        keys.insert(name, evaluation_of(&ron).keys());
     }
+    insta::assert_ron_snapshot!("keys", keys);
 }
 
 /// The AC 16 lane of `build` evaluated over Nova round 1 alone: a single round's DPR
@@ -433,14 +487,6 @@ fn flags_take_precedence_over_the_assumptions_file() {
 }
 
 #[test]
-fn an_assumptions_file_case_is_snapshotted() {
-    let path = hand_count_path();
-    let args = with_hand_count(&path, &["--format", "ron"]);
-    let ron = stdout_of(&evaluate_untargeted("builds/warrior-1.ron", &args));
-    insta::assert_snapshot!("warrior-1-hand-count", ron);
-}
-
-#[test]
 fn a_malformed_assumptions_file_is_a_clear_error_naming_it() {
     let set = fixture_text(HAND_COUNT);
     for (name, from, to, expected) in [
@@ -572,10 +618,7 @@ fn a_pack_id_from_another_ruleset_is_a_load_error() {
 
 #[test]
 fn equal_inputs_give_equal_fingerprints_and_new_numbers_change_only_the_params() {
-    let keys = |output: &Output| {
-        let evaluation = evaluation(output);
-        (evaluation.shape_key, evaluation.params_fp)
-    };
+    let keys = |output: &Output| evaluation(output).keys();
     let first = keys(&evaluate("builds/warrior-1.ron", &["--format", "ron"]));
     let again = keys(&evaluate("builds/warrior-1.ron", &["--format", "ron"]));
     assert_eq!(first, again);
@@ -588,8 +631,8 @@ fn equal_inputs_give_equal_fingerprints_and_new_numbers_change_only_the_params()
         &fixture("pack"),
         &["--format", "ron"],
     ));
-    assert_eq!(stronger.0, first.0, "same ShapeKey");
-    assert_ne!(stronger.1, first.1, "different ParamsFp");
+    assert_eq!(stronger.shape_key, first.shape_key, "same ShapeKey");
+    assert_ne!(stronger.params_fp, first.params_fp, "different ParamsFp");
 }
 
 #[test]
@@ -692,10 +735,9 @@ fn flipping_r_tst_hew_bonus_gives_research_03_alternative_reading() {
     assert_close(lane.dpr - default.dpr, 0.0975 * 1.8);
 }
 
-/// The `(ShapeKey, ParamsFp)` of `build` at AC 16, with the flags `extra`.
-fn fingerprints(build: &str, extra: &[&str]) -> (String, String) {
-    let evaluation = evaluation(&evaluate(build, &args(extra, &["--format", "ron"])));
-    (evaluation.shape_key, evaluation.params_fp)
+/// The fingerprints of `build` at AC 16, with the flags `extra`.
+fn fingerprints(build: &str, extra: &[&str]) -> Keys {
+    evaluation(&evaluate(build, &args(extra, &["--format", "ron"]))).keys()
 }
 
 #[test]
@@ -707,12 +749,17 @@ fn flipping_a_ruling_changes_the_fingerprints_of_only_the_builds_that_read_it() 
         "builds/warrior-5-no-graze.ron",
         "builds/warrior-5-no-style.ron",
     ] {
-        let (shape, params) = fingerprints(build, &[]);
-        let (flipped_shape, flipped_params) = fingerprints(build, &flip);
+        let (unflipped, flipped) = (fingerprints(build, &[]), fingerprints(build, &flip));
         // The Ruling decides a number, not which attacks exist (architecture §2.1), so it
         // is recorded by the params alone (ADR-0052 amendment).
-        assert_eq!(shape, flipped_shape, "{build}: same ShapeKey");
-        assert_ne!(params, flipped_params, "{build}: new ParamsFp");
+        assert_eq!(
+            unflipped.shape_key, flipped.shape_key,
+            "{build}: same ShapeKey"
+        );
+        assert_ne!(
+            unflipped.params_fp, flipped.params_fp,
+            "{build}: new ParamsFp"
+        );
     }
     for build in ["builds/warrior-5-no-hew.ron", "builds/warrior-1.ron"] {
         assert_eq!(
@@ -736,16 +783,6 @@ fn setting_a_ruling_to_its_default_gives_the_same_fingerprints_as_leaving_it_uns
         fingerprints("builds/warrior-5.ron", &[]),
         fingerprints("builds/warrior-5.ron", &["--rulings", set])
     );
-}
-
-#[test]
-fn the_flipped_ruling_case_is_snapshotted() {
-    let flipped = hew_with_pb();
-    let ron = stdout_of(&evaluate_untargeted(
-        "builds/warrior-5.ron",
-        &["--rulings", &flipped, "--format", "ron"],
-    ));
-    insta::assert_snapshot!("warrior-5-hew-with-pb", ron);
 }
 
 #[test]
