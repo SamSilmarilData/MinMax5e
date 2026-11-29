@@ -186,11 +186,14 @@ proptest! {
     }
 
     #[test]
-    fn every_generated_rider_deals_at_least_as_much_on_a_crit_as_on_a_hit(
+    fn every_generated_row_and_rider_deals_at_least_as_much_on_a_crit_as_on_a_hit(
         kit in strategy::kits(),
     ) {
-        // The Kit Params property the riders' declarations rest on (`relations`' module
-        // doc, "Riders"): without it a mandatory crit rider may break a better roll.
+        // What the catalogue rests on (`relations`' module doc): without it a better roll
+        // can turn a hit into a crit that is worth less.
+        for (row, params) in kit.params.rows.iter().enumerate() {
+            assert_at_least(&format!("row {row}: E on a crit"), params.crit.mean(), params.hit.mean());
+        }
         for (rider, params) in kit.params.riders.iter().enumerate() {
             for (entry, damage) in params.by_level.iter().enumerate() {
                 assert_at_least(
@@ -200,6 +203,13 @@ proptest! {
                 );
             }
         }
+        let attack_action_rows = kit
+            .shape
+            .rows
+            .iter()
+            .filter(|row| row.source == AttackSource::AttackAction)
+            .count();
+        prop_assert_eq!(attack_action_rows, 1);
     }
 
     #[test]
@@ -578,7 +588,7 @@ fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 8] {
 #[test]
 fn each_rider_declares_what_its_rules_guarantee() {
     // Module doc, "Riders": every rider declares the relations no roll or AC enters, and
-    // more of its own damage. It declares a better roll never worse (AC + 1, to-hit + 1)
+    // more of its own damage. It declares a better roll never worse (`AcPlusOne`, `ToHitPlusOne`)
     // unless a miss triggers it (it pays for missing), or it is mandatory, triggered by a
     // hit, and costly or limited (it must take the first hit). A mandatory crit rider
     // declares it: if limited, it pays the same on any crit; if costly, the crit can pay
