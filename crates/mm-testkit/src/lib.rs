@@ -25,6 +25,21 @@
 //! `cargo xtask deps` keeps rules crates out of `mm-engine`, dev-dependencies included, so
 //! its integration tests compile fixture Builds through [`fixtures::kit`] (2024) and
 //! [`fixtures::kit_under`] (`TestRules`).
+//!
+//! # Where its tests live
+//!
+//! Most of this crate is tested from the crate it checks, since its tests run it against
+//! that crate: the relation catalogue and `strategy` in `crates/mm-engine/tests/relations.rs`,
+//! the Monte Carlo and replay oracles in `crates/mm-engine/tests/oracles.rs`, and
+//! [`rational`] in `crates/mm-dice/tests/oracle.rs`. A test that needs only this crate goes in
+//! `crates/mm-testkit/tests/`, as `splitmix.rs` does.
+//!
+//! A test file there that uses `strategy` or proptest needs its own `[[test]]` entry in this
+//! crate's `Cargo.toml`, with `required-features = ["proptest"]`. Without it,
+//! `cargo test -p mm-testkit` fails to compile, since nothing turns the feature on there. With
+//! it, that command skips the file; `cargo test --workspace` runs it (`mm-engine`'s
+//! dev-dependency turns the feature on), as does `cargo test -p mm-testkit --features
+//! proptest`.
 
 pub mod day;
 pub mod fixtures;
