@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-29 (TestRules, #27):* **"Every fixture Build is in the cross-target hash" now means every shared one, under `fixtures/builds/`.** Builds only `TestRules` has live in `fixtures/test-only/builds/`. `mm-cli`, which `xtask xhash` runs, has no `TestRules`, so they stay outside the hash, and the xtask test that compares `builds/` with `xtask/xhash.toml` is unchanged (ADR-0050's amendment of the same date).
+
 > *Amended 2026-11-29 (retro after #26):*
 >
 > - **The wasm32 check is `cargo xtask wasm`,** run by CI's wasm32 job and by the pre-commit hook when a staged change touches a manifest, `Cargo.lock`, `.cargo/` or `rust-toolchain.toml`. It checks every crate but `mm-cli` and `xtask` for `wasm32-unknown-unknown`, then the simd128 canary for both wasm targets; the canary stays now that library crates exist. #26 made proptest a normal dependency of `mm-testkit`, which does not build for wasm32, and nothing short of CI could run the check: its command lived only in the workflow, and copied into zsh it did not split the package list. The crate list now lives in `xtask/src/wasm.rs`.

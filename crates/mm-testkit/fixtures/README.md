@@ -33,6 +33,14 @@ Invented content for tests and the CLI (ADR-0028). Every RON file starts with th
 - `ruling-sets/`: Ruling Set files (`mm-cli evaluate --rulings`). `hew-with-pb` flips
   `R-TST-HEW-BONUS` to its alternative reading, research 03 §7.2's "Hew counted with
   +PB".
+- `test-only/`: content only the `TestRules` mirror has, written with prefix `test`
+  (#27). Everything else above is written with prefix `2024`, and `mm_testkit::fixtures`
+  mirrors it under `TestRules` by swapping the prefix, so the two differ only in their
+  economy. `pack/` adds the striker, a class with two attacks and two slots at level 1
+  and a rider that costs only a slot (no Bonus Action, no limit) for 10 on a hit and 20
+  on a crit, and the blank weapon, whose attacks deal nothing of their own; `builds/`
+  holds `striker-1`, the hand count for the spend cap. `mm-cli` runs the 2024 Ruleset
+  only, so these Builds are not in `xtask/xhash.toml`.
 - `builds/`: Build files. `warrior-1` is #15's level-1 warrior, wielding the plainblade,
   and `warrior-1-sideblade` the same warrior with the sideblade, the hand count for its
   Vex-like advantage. `warrior-5` is research 03 §7.2's level-5 warrior, and each

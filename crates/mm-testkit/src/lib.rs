@@ -11,7 +11,10 @@
 //!   `turn::apply` (ADR-0012).
 //! - [`day`]: the Adventuring Day Model's boundaries, as both oracles cross them.
 //! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028), and each
-//!   fixture Build compiled on the fixture pack under the 2024 Ruleset.
+//!   fixture Build compiled on the fixture pack under the 2024 Ruleset, or mirrored under
+//!   another Ruleset's prefix ([`fixtures::kit_under`]).
+//! - [`test_rules`]: `TestRules`, a second Ruleset (prefix `test`) whose spend cap is 2,
+//!   so the engine is tested for hidden 2024 assumptions (ADR-0008).
 //! - `strategy`: proptest strategies for Kit Shapes, resource declarations and Kit Params,
 //!   put together as raw kits. Behind the `proptest` feature, since proptest does not build
 //!   for wasm32 and the crate must (ADR-0042).
@@ -20,8 +23,8 @@
 //! - [`tolerance`]: the float bounds tests compare within, and their sources.
 //!
 //! `cargo xtask deps` keeps rules crates out of `mm-engine`, dev-dependencies included, so
-//! its integration tests compile fixture Builds through [`fixtures::kit`]. `TestRules`
-//! arrives with #27.
+//! its integration tests compile fixture Builds through [`fixtures::kit`] (2024) and
+//! [`fixtures::kit_under`] (`TestRules`).
 
 pub mod day;
 pub mod fixtures;
@@ -31,4 +34,5 @@ pub mod relations;
 pub mod replay;
 #[cfg(feature = "proptest")]
 pub mod strategy;
+pub mod test_rules;
 pub mod tolerance;
