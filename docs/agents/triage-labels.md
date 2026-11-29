@@ -1,6 +1,6 @@
 # Triage Labels
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+Read when you apply a triage label. The skills speak in terms of five canonical triage roles; this table maps each role to the label string in this repo's tracker.
 
 | Label in mattpocock/skills | Label in our tracker | Meaning                                  |
 | -------------------------- | -------------------- | ---------------------------------------- |
@@ -10,10 +10,4 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 | `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
-
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
-
-## Before `ready-for-agent`
-
-Check each acceptance criterion against the synthetic fixture encodings it relies on (`crates/mm-testkit/fixtures/pack/encodings/`). An encoding's limits and costs decide which `Illegal` reason a plan meets first. For example, a once-per-turn smite never reaches the spend cap.
+When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table. Before applying `ready-for-agent`, run the checks in [`writing-tickets.md`](writing-tickets.md).

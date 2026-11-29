@@ -11,25 +11,27 @@ A personal build solver for 5th-edition TTRPG characters (Rust, egui). It runs a
 
 ## Working on a ticket
 
-- **Each ticket gets its own branch** (`<issue>-<slug>`), pushed early so CI runs on it. Reviews compare against `main`.
-- **Repo guards:** the README's guard table lists them and where each runs. `cargo xtask check` runs the fast ones, as the pre-commit hook does; don't loop over the guards by hand.
-- **Keep the issues current.** As work lands, comment on every issue it affects: the ticket's own issue (what was built, and any deviation, as `CODING_STANDARDS.md` requires), the parent spec (progress on its gates), and any open ticket that now has to do something differently.
-- **Reviews** use the `standards-reviewer` and `spec-reviewer` agents against `CODING_STANDARDS.md` and the ticket. Before each round, read `docs/agents/review.md`: it sizes the round to the fix commit and holds the review rules.
+- **One session per ticket and per working tree:** `/clear` between tickets, `git worktree` for a second session (#17's changed settings mid-review). `/retro` runs before `/clear`, as it reads the session; its changes are a new ticket. Near 150k tokens, `/compact` at the next phase boundary, before quality drops.
+- **Each ticket gets its own branch** (`<issue>-<slug>`), pushed early so CI runs on it.
+- **Before moving or renaming a `pub` item,** run LSP `findReferences` on it, to see the blast radius.
+- **Before review:** `git grep` the old wording and code forms of each concept the diff moved, fix every hit and list the searches in the PR body (stale text reached six reviews); `cargo xtask check` (the fast guards, not one by one); re-read each amendment against the final diff (#21's missed its fixes); run `rust-skills:m15-anti-pattern` once and fix or note its findings, as reviewers don't run it.
+- **Reviews:** read `docs/agents/review.md` before each round; it sizes the round.
+- **Close-out,** after a clean round: post the ticket summary first, as merging closes the issue (#14's was lost); `gh pr checks <n> --watch --fail-fast && gh pr merge <n> --merge --delete-branch`, never `;` (retro-19 merged on red); report done only on green branch CI (`gh run list --branch <b>`; #24 and #26 didn't); tick the spec's gate and post heads-ups.
 
 ## Agent skills
 
 ### Issue tracker
 
-Read issues with the `--json` forms in `docs/agents/issue-tracker.md`; parent specs are long. Issues are tracked in GitHub Issues (SamSilmarilData/MinMax5e).
+GitHub Issues (SamSilmarilData/MinMax5e). Read `docs/agents/issue-tracker.md` before reading or writing an issue: `--json` forms, templates.
 
 ### Triage labels
 
-Default five canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+The five canonical labels. Read `docs/agents/triage-labels.md` to apply one, `docs/agents/writing-tickets.md` to write a ticket.
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+Single-context. Read `docs/agents/domain.md` before naming a domain concept.
 
 ### Mutation testing
 
-To check that a test or a relation gate has teeth, run `cargo mutants` as `docs/agents/mutation-testing.md` shows.
+Read `docs/agents/mutation-testing.md` to check a test or relation gate has teeth.
