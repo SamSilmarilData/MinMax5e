@@ -12,16 +12,16 @@ use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::tolerance::assert_close;
 
-/// The default target: AC 16, one round of Nova.
-fn assumptions() -> AssumptionSet {
+/// The default assumptions against a target of AC `ac`.
+fn against(ac: i32) -> AssumptionSet {
     AssumptionSet::against(EncounterProfile {
-        target_ac: 16,
+        target_ac: ac,
         target_hp: NonZeroU32::MIN,
     })
 }
 
 fn evaluate(kit: &CombatKit) -> Evaluation {
-    mm_engine::evaluate(kit, &assumptions(), Mode::Both)
+    mm_engine::evaluate(kit, &against(16), Mode::Both)
 }
 
 /// Every lane's DPR, Nova then Sustained.
@@ -89,10 +89,7 @@ fn striker_under_both_caps() -> (CombatKit, CombatKit) {
 fn round_1_at_ac_10(kit: &CombatKit) -> (f64, usize) {
     let assumptions = AssumptionSet {
         nova_rounds: NonZeroU32::MIN,
-        ..AssumptionSet::against(EncounterProfile {
-            target_ac: 10,
-            target_hp: NonZeroU32::MIN,
-        })
+        ..against(10)
     };
     let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova)
         .nova
@@ -127,8 +124,8 @@ fn a_slot_only_rider_spends_two_slots_in_one_turn_under_test_rules_and_one_under
     // Cap 2: both attacks strike whatever connects: 2 · 7 = 14.
     // Cap 1: a first hit strikes (10 beats holding for 7), a crit strikes (20), a miss
     // holds for the second attack: 12/20 · 10 + 1/20 · 20 + 7/20 · 7 = 9.45.
-    // mm-engine's tests/smite.rs works the same case on a raw kit, where every attack
-    // hits on 2–20 and crits on 19–20: 21 and 11.45.
+    // mm-engine's tests/smite.rs works a like case on a raw kit, where every attack hits
+    // on 2–20 and crits on 19–20, so a held slot is worth 10.5: 21 and 11.45.
     let (under_test, one_slot) = striker_under_both_caps();
     let (dpr, slots) = round_1_at_ac_10(&under_test);
     assert_close(dpr, 14.0);

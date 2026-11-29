@@ -22,7 +22,7 @@ pub fn dir() -> PathBuf {
 }
 
 /// The directory of the content only Ruleset `R` has; it need not exist.
-fn only<R: Ruleset>() -> PathBuf {
+fn own_dir<R: Ruleset>() -> PathBuf {
     dir().join(format!("{}-only", R::PREFIX))
 }
 
@@ -77,7 +77,7 @@ pub fn pack<R: Ruleset>() -> Pack<R> {
     for source in &mut sources.files {
         source.text = mirror::<R>(&source.text);
     }
-    let own = only::<R>().join("pack");
+    let own = own_dir::<R>().join("pack");
     if own.is_dir() {
         sources = sources.chain(pack_sources(&own));
     }
@@ -95,7 +95,7 @@ pub fn build<R: Ruleset>(name: &str) -> Build {
     let text = if shared.is_file() {
         mirror::<R>(&read(&shared))
     } else {
-        read(&only::<R>().join("builds").join(&file))
+        read(&own_dir::<R>().join("builds").join(&file))
     };
     ron::Options::default()
         .from_str(&text)
