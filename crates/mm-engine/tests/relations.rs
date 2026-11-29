@@ -186,11 +186,13 @@ proptest! {
     }
 
     #[test]
-    fn every_generated_row_and_rider_deals_at_least_as_much_on_a_crit_as_on_a_hit(
+    fn generated_kits_have_the_properties_the_catalogue_rests_on(
         kit in strategy::kits(),
     ) {
-        // What the catalogue rests on (`relations`' module doc): without it a better roll
-        // can turn a hit into a crit that is worth less.
+        // `relations`' module doc: every row and rider deals at least as much on a crit as
+        // on a hit, or a better roll can turn a hit into a crit worth less; and one
+        // Attack-action row, so a crit's own row triggers whatever a hit or miss would keep
+        // the Bonus Action for.
         for (row, params) in kit.params.rows.iter().enumerate() {
             assert_at_least(&format!("row {row}: E on a crit"), params.crit.mean(), params.hit.mean());
         }
@@ -592,7 +594,7 @@ fn each_rider_declares_what_its_rules_guarantee() {
     // unless a miss triggers it (it pays for missing), or it is mandatory, triggered by a
     // hit, and costly or limited (it must take the first hit). A mandatory crit rider
     // declares it: if limited, it pays the same on any crit; if costly, the crit can pay
-    // now for whatever a miss would keep the Bonus Action for, for as much. Enabling it is
+    // now for whatever a hit or miss would keep the Bonus Action for, for as much. Enabling it is
     // never worse unless it is mandatory and limited or costly. A rider that costs a slot
     // is never forced, so declares as an optional one does, and an optional rider declares
     // all a rider of its stage can.

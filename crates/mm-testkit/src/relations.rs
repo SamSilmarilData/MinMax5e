@@ -19,14 +19,14 @@
 //!   declares neither: it pays for missing. Nor does a mandatory one triggered by a hit
 //!   that costs something or is limited: it must take the first hit, which may spend what
 //!   a later crit would pay more for. A mandatory crit rider declares both. A limited one
-//!   pays the same on any crit. One that costs the Bonus Action still leaves a crit worth
-//!   at least a hit or a miss. The Bonus Action either of those keeps can go only to a
-//!   rider on that roll or a later hit or crit, since a crit's offered attack waits behind
-//!   the mandatory rider. With one Attack-action row, the crit's own row triggers that
-//!   rider, so the crit can pay for it now, for at least as much. Searches over kits whose
-//!   riders deal less on a crit found no counterexample, but the declaration is not
-//!   claimed outside those two things. Enabling a rider on a row is never worse unless it
-//!   is mandatory and limited or costly.
+//!   pays the same on any crit, and once used it forces nothing. One that costs the Bonus
+//!   Action, limited or not, still leaves a crit worth at least a hit or a miss. The Bonus
+//!   Action either of those keeps can go only to a rider on that roll or a later hit or
+//!   crit, since a crit's offered attack waits behind the mandatory rider. With one
+//!   Attack-action row, the crit's own row triggers that rider, so the crit can pay for it
+//!   now, for at least as much. Searches over kits whose riders deal less on a crit found
+//!   no counterexample, but the declaration is not claimed outside those two things.
+//!   Enabling a rider on a row is never worse unless it is mandatory and limited or costly.
 //!
 //!   "Mandatory" means the engine can force it. The turn state machine never makes a rider
 //!   spend a spell slot, so a rider that costs one is the Policy's choice, whatever its
