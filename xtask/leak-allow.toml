@@ -7,7 +7,7 @@
 [[file]]
 path = ".claude/settings.json"
 allow = ["data-file"]
-reason = "Claude Code project settings (enabled plugins); our own config, not rules data"
+reason = "Claude Code project settings (plugins, hooks, denied skills); our own config, not rules data"
 
 [[file]]
 path = "docs/adr/0002-hand-authored-mechanics.md"

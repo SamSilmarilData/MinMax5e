@@ -11,6 +11,7 @@ mod content_id;
 mod deps;
 mod git;
 mod glossary;
+mod hook;
 mod leak;
 mod report;
 mod tolerance;
@@ -86,6 +87,11 @@ enum Command {
         #[arg(long)]
         manifest_path: Option<PathBuf>,
     },
+    /// Run a Claude Code hook: read its JSON on stdin and answer on stdout (local only).
+    Hook {
+        #[command(subcommand)]
+        hook: hook::Hook,
+    },
     /// Check that evaluation gives the same bits natively and under wasmtime (ADR-0050).
     ///
     /// Builds mm-cli for the host and for wasm32-wasip1, evaluates every Build in the
@@ -116,6 +122,16 @@ fn main() -> ExitCode {
         }
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
         Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
+        Command::Hook { hook } => {
+            // A hook's own failure must not block the tool call, as exit 2 would.
+            return match hook::run(hook, &repo_root()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => {
+                    eprintln!("error: {err:#}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
     };
     match result {
         Ok(Outcome::Clean) => ExitCode::SUCCESS,

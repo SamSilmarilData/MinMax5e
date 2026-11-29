@@ -157,3 +157,25 @@ impl XtaskRun {
 pub fn tag(name_and_rest: &str) -> String {
     format!("{{{}{name_and_rest}", '@')
 }
+
+/// Runs the xtask binary with `stdin` on its standard input and `env` added to its
+/// environment, as Claude Code runs a hook.
+pub fn xtask_with(args: &[&str], stdin: &str, env: &[(&str, &std::ffi::OsStr)]) -> XtaskRun {
+    use std::io::Write as _;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .args(args)
+        .env_remove("CI")
+        .envs(env.iter().copied())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(stdin.as_bytes())
+        .unwrap();
+    XtaskRun(child.wait_with_output().unwrap())
+}

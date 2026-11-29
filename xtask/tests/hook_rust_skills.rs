@@ -1,0 +1,291 @@
+//! `cargo xtask hook rust-skills` as a process: Claude Code's `PreToolUse` JSON for an Edit
+//! or Write on stdin, against a tree holding the repo's own `xtask/rust-skills.toml`, with
+//! the session state under a temporary `TMPDIR`. Also checks that `.claude/settings.json`
+//! registers both hooks and denies exactly the mapping's `[[skip]]` rules.
+
+#![allow(
+    clippy::unwrap_used,
+    reason = "test code: a panic is the failure report"
+)]
+
+mod common;
+
+use std::collections::BTreeSet;
+
+use common::{TempTree, XtaskRun, repo_root, xtask_with};
+use serde_json::{Value, json};
+
+const MAPPING: &str = "xtask/rust-skills.toml";
+const M05: &str = "rust-skills:m05-type-driven";
+const M06: &str = "rust-skills:m06-error-handling";
+const M10: &str = "rust-skills:m10-performance";
+const ALL: [&str; 3] = [M05, M06, M10];
+/// No suggestion.
+const NONE: [&str; 0] = [];
+
+/// A seeded repository and a temporary directory for the hook's session state.
+struct Repo {
+    tree: TempTree,
+    tmp: TempTree,
+}
+
+impl Repo {
+    fn new() -> Self {
+        let tree = TempTree::new();
+        let mapping = std::fs::read_to_string(repo_root().join(MAPPING)).unwrap();
+        tree.write(MAPPING, mapping);
+        Self {
+            tree,
+            tmp: TempTree::new(),
+        }
+    }
+
+    fn abs(&self, rel: &str) -> String {
+        self.tree.path().join(rel).to_str().unwrap().to_owned()
+    }
+
+    fn run(&self, session: &str, tool: &str, input: &Value) -> XtaskRun {
+        let payload = json!({
+            "session_id": session,
+            "transcript_path": "/Users/dev/.claude/projects/-repo/session.jsonl",
+            "cwd": self.tree.path(),
+            "permission_mode": "acceptEdits",
+            "hook_event_name": "PreToolUse",
+            "tool_name": tool,
+            "tool_input": input,
+            "tool_use_id": "toolu_01ABCDEF"
+        });
+        let root = self.tree.path().to_str().unwrap();
+        xtask_with(
+            &["hook", "rust-skills", "--root", root],
+            &payload.to_string(),
+            &[("TMPDIR", self.tmp.path().as_os_str())],
+        )
+    }
+
+    fn edit(&self, session: &str, rel: &str, old: &str, new: &str) -> Vec<&'static str> {
+        let input = json!({
+            "file_path": self.abs(rel),
+            "old_string": old,
+            "new_string": new,
+            "replace_all": false
+        });
+        suggested(&self.run(session, "Edit", &input))
+    }
+
+    fn write(&self, session: &str, rel: &str, content: &str) -> Vec<&'static str> {
+        let input = json!({ "file_path": self.abs(rel), "content": content });
+        suggested(&self.run(session, "Write", &input))
+    }
+}
+
+/// The mapped skills the hook's context names, in the order of [`ALL`].
+fn suggested(run: &XtaskRun) -> Vec<&'static str> {
+    run.assert_ok();
+    let out = run.stdout();
+    if out.trim().is_empty() {
+        return Vec::new();
+    }
+    let answer: Value = serde_json::from_str(&out).unwrap();
+    let specific = &answer["hookSpecificOutput"];
+    assert_eq!(specific["hookEventName"], "PreToolUse", "{out}");
+    assert!(specific.get("permissionDecision").is_none(), "{out}");
+    let context = specific["additionalContext"].as_str().unwrap();
+    assert!(context.contains("Skill tool"), "{context}");
+    ALL.into_iter()
+        .filter(|skill| context.contains(skill))
+        .collect()
+}
+
+#[test]
+fn a_domain_type_file_suggests_m05_once_per_session() {
+    let repo = Repo::new();
+    repo.tree
+        .write("crates/mm-core/src/id.rs", "pub struct Id(u32);\n");
+    assert_eq!(
+        repo.edit("s1", "crates/mm-core/src/id.rs", "u32", "u64"),
+        [M05]
+    );
+    assert_eq!(
+        repo.edit("s1", "crates/mm-core/src/id.rs", "u64", "u32"),
+        NONE
+    );
+    assert_eq!(
+        repo.write("s1", "crates/mm-load/src/lib.rs", "//! Load.\n"),
+        NONE
+    );
+    // Another session starts afresh.
+    assert_eq!(
+        repo.edit("s2", "crates/mm-core/src/id.rs", "u32", "u64"),
+        [M05]
+    );
+}
+
+#[test]
+fn each_domain_type_path_suggests_m05() {
+    let repo = Repo::new();
+    for (session, rel) in [
+        "crates/mm-core/src/kind.rs",
+        "crates/mm-rules-2024/src/lib.rs",
+        "crates/mm-load/src/lib.rs",
+        "crates/mm-engine/src/kit.rs",
+        "crates/mm-engine/src/trace.rs",
+        "crates/mm-engine/src/trace/node.rs",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let session = format!("path-{session}");
+        assert_eq!(repo.write(&session, rel, "//! Doc.\n"), [M05], "{rel}");
+    }
+}
+
+#[test]
+fn other_files_suggest_nothing() {
+    let repo = Repo::new();
+    for rel in [
+        "crates/mm-engine/src/turn.rs",
+        "crates/mm-engine/src/kit_test.rs",
+        "crates/mm-core/Cargo.toml",
+        "README.md",
+    ] {
+        assert_eq!(repo.write("other", rel, "x\n"), NONE, "{rel}");
+    }
+    // A file outside the repository.
+    let outside = TempTree::new();
+    let path = outside.path().join("crates/mm-core/src/lib.rs");
+    let input = json!({ "file_path": path, "content": "//! Doc.\n" });
+    assert_eq!(suggested(&repo.run("other", "Write", &input)), NONE);
+}
+
+#[test]
+fn a_file_defining_an_error_enum_suggests_m06() {
+    let repo = Repo::new();
+    let defines = "pub enum PmfError {\n    Empty,\n}\n";
+    repo.tree.write("crates/mm-dice/src/pmf.rs", defines);
+    assert_eq!(
+        repo.edit(
+            "e1",
+            "crates/mm-dice/src/pmf.rs",
+            "Empty",
+            "Empty, Negative"
+        ),
+        [M06]
+    );
+    // An enum nested in a module counts; one named otherwise does not.
+    let nested = "mod inner {\n    pub enum LoadError {}\n}\n";
+    assert_eq!(repo.write("e2", "crates/mm-dice/src/a.rs", nested), [M06]);
+    let plain = "pub enum Errors {}\npub struct LaneError;\n";
+    assert_eq!(repo.write("e3", "crates/mm-dice/src/b.rs", plain), NONE);
+}
+
+#[test]
+fn an_edit_that_adds_an_error_enum_suggests_m06() {
+    let repo = Repo::new();
+    repo.tree
+        .write("crates/mm-dice/src/lanes.rs", "pub struct Lanes;\n");
+    let new = "pub struct Lanes;\n\npub enum LanesError {}";
+    assert_eq!(
+        repo.edit(
+            "add",
+            "crates/mm-dice/src/lanes.rs",
+            "pub struct Lanes;",
+            new
+        ),
+        [M06]
+    );
+}
+
+#[test]
+fn a_bench_file_suggests_m10() {
+    let repo = Repo::new();
+    let bench = "fn main() {}\n";
+    assert_eq!(
+        repo.write("b1", "crates/mm-dice/benches/pmf.rs", bench),
+        [M10]
+    );
+    assert_eq!(
+        repo.write("b1", "crates/mm-engine/benches/trace.rs", bench),
+        NONE
+    );
+}
+
+#[test]
+fn a_file_in_two_areas_suggests_both_and_each_only_once() {
+    let repo = Repo::new();
+    let build = "pub enum BuildError {}\n";
+    assert_eq!(
+        repo.write("both", "crates/mm-core/src/build.rs", build),
+        [M05, M06]
+    );
+    assert_eq!(
+        repo.write("both", "crates/mm-dice/src/x.rs", "pub enum XError {}\n"),
+        NONE
+    );
+}
+
+#[test]
+fn the_hook_fails_without_blocking_when_the_mapping_is_missing() {
+    let repo = Repo::new();
+    std::fs::remove_file(repo.tree.path().join(MAPPING)).unwrap();
+    let input = json!({ "file_path": repo.abs("crates/mm-core/src/id.rs"), "content": "" });
+    let run = repo.run("missing", "Write", &input);
+    assert_eq!(run.0.status.code(), Some(1), "{}", run.stderr());
+    assert!(run.stderr().contains(MAPPING), "{}", run.stderr());
+}
+
+/// The project settings, parsed.
+fn settings() -> Value {
+    let text = std::fs::read_to_string(repo_root().join(".claude/settings.json")).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn the_settings_deny_exactly_the_skip_rules() {
+    let mapping: toml::Table =
+        toml::from_str(&std::fs::read_to_string(repo_root().join(MAPPING)).unwrap()).unwrap();
+    let skipped: BTreeSet<&str> = mapping["skip"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|entry| entry["rules"].as_array().unwrap())
+        .map(|rule| rule.as_str().unwrap())
+        .collect();
+    let settings = settings();
+    let denied: BTreeSet<&str> = settings["permissions"]["deny"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| rule.as_str().unwrap())
+        .collect();
+    assert_eq!(denied, skipped);
+    for suggested in ALL {
+        assert!(!denied.contains(format!("Skill({suggested})").as_str()));
+    }
+}
+
+#[test]
+fn the_settings_register_both_hooks() {
+    let settings = settings();
+    let pre = settings["hooks"]["PreToolUse"].as_array().unwrap();
+    let command_for = |matcher: &str| -> Vec<String> {
+        pre.iter()
+            .filter(|group| group["matcher"] == matcher)
+            .flat_map(|group| group["hooks"].as_array().unwrap())
+            .map(|hook| hook["command"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let bash = command_for("Bash");
+    assert!(
+        bash.iter()
+            .any(|c| c.ends_with("cargo xtask hook merge-guard")),
+        "{bash:?}"
+    );
+    let edits = command_for("Edit|Write");
+    assert!(
+        edits
+            .iter()
+            .any(|c| c.ends_with("cargo xtask hook rust-skills")),
+        "{edits:?}"
+    );
+}
