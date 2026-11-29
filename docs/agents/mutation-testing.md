@@ -32,7 +32,7 @@ This runs the `declare` table tests and the `never_lower` proptests, and nothing
 
 ## The scheduled run
 
-`.github/workflows/deep.yml` runs `cargo mutants` weekly, and on demand from the Actions tab (**Deep**, **Run workflow**), on each target its matrix lists: the relation catalogue, with the command above minus the filters, and `mm-dice`. `mm-engine` stays a manual run until its run time is known. The same workflow runs the proptests at `PROPTEST_CASES=2000`.
+`.github/workflows/deep.yml` runs `cargo mutants` weekly, and on demand from the Actions tab (**Deep**, **Run workflow**), on each target in its matrix. The same workflow runs the proptests at `PROPTEST_CASES=2000`.
 
 Each target's job uploads an artifact named `mutants-<target>`: open the run, then **Artifacts** at the foot of its summary page, or `gh run download <run-id> -n mutants-<target>`. Its `summary.md` holds the caught, missed, timeout and unviable counts, which the run's summary page shows too; `mutants.out/missed.txt` has the `MISSED` lines, and `mutants.out/diff/` each change. A missed mutant fails its job, so a red scheduled run is the sign to read them.
 

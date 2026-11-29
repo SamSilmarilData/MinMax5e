@@ -91,7 +91,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo xtask xhash` | CI (macOS) | Evaluation gives the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH. The hashed fixture Builds are listed in `xtask/xhash.toml`, which says how to add one |
 | `cargo run -p mm-cli -- validate-packs` | CI | The 2024 Ruleset's embedded encodings load cleanly |
 | `cargo deny check` | CI | Advisories, licences and banned crates (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)) |
-| `PROPTEST_CASES=2000 cargo test --workspace` | scheduled | The proptests at 2000 cases, against CI's 256, where a test that filters out too much of what it generates aborts with "Too many global rejects" |
+| `PROPTEST_CASES=2000 cargo test --workspace` | scheduled | The proptests at 2000 cases, against CI's 256 (why: [`CODING_STANDARDS.md`](CODING_STANDARDS.md), "Generate the case; don't filter for it") |
 | `cargo mutants` | scheduled | Each mutant of the targets in `deep.yml`'s matrix fails a test ([ADR-0056](docs/adr/0056-differential-metamorphic-mutation-testing.md)). [`docs/agents/mutation-testing.md`](docs/agents/mutation-testing.md) says where its artifact is |
 
 Rows marked _scheduled_ are not guards: `.github/workflows/deep.yml` runs them weekly, or by hand from the Actions tab, and nothing waits on them.
