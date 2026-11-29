@@ -1,0 +1,125 @@
+# Which rust-skills plugin skills apply in this repo, and when (#76). The one home for the
+# mapping: `cargo xtask hook rust-skills` reads it, and `xtask/tests/hook_rust_skills.rs` checks
+# that `.claude/settings.json` denies exactly the `[[skip]]` rules.
+#
+# A skill passes only if it is offline, imposes no reply format, and targets a mistake this
+# repo made or a phase it is about to enter.
+#
+# `[[suggest]]`: the hook names the skill on the first edit in a session to a file that
+# matches any of its triggers, and not again that session:
+#   paths      - repo-relative paths; a file matches when it is one or lies under one
+#   dirs       - directory names; a file matches when one is a component of its path
+#   error_enum - the file defines an enum whose name ends in `Error`, before or after the edit
+# `why` is shown to Claude with the suggestion.
+#
+# Loaded without the hook, when CLAUDE.md says: m15-anti-pattern, m01-ownership,
+# m03-mutability, m04-zero-cost.
+#
+# A loaded skill's "Trace Up/Down" links name other skills: follow one only to a skill named
+# above. `[[skip]]`: permission rules `.claude/settings.json` denies, with the reason.
+
+[[suggest]]
+skill = "rust-skills:m05-type-driven"
+why = "domain types: Primitive Obsession was the most re-raised smell (#13; #21's String option ids)"
+# trace.rs and trace/ will hold step 4's Tape types (docs/architecture.md §2.2).
+paths = [
+  "crates/mm-core/src",
+  "crates/mm-rules-2024/src",
+  "crates/mm-load/src",
+  "crates/mm-engine/src/kit.rs",
+  "crates/mm-engine/src/trace.rs",
+  "crates/mm-engine/src/trace",
+]
+
+[[suggest]]
+skill = "rust-skills:m06-error-handling"
+why = "Result versus panic is a live call here (missing_panics_doc, miette diagnostics)"
+error_enum = true
+
+[[suggest]]
+skill = "rust-skills:m10-performance"
+why = "steps 4 and 5 build the hot paths; measure first, as the ADRs do"
+dirs = ["benches"]
+
+[[skip]]
+rules = ["Skill(rust-skills:m09-domain)"]
+reason = """DDD entities, aggregates and repositories. Vocabulary here comes from GLOSSARY.md, \
+the ADRs and domain-modeling, and its terms would compete with them."""
+
+[[skip]]
+rules = ["Skill(rust-skills:m13-domain-error)"]
+reason = """Retries, circuit breakers and transient errors are for services; a deterministic \
+local solver has none."""
+
+[[skip]]
+rules = ["Skill(rust-skills:m11-ecosystem)"]
+reason = """Its crate table is async and web, and its [dependencies] grep finds nothing in a \
+root with only [workspace.dependencies]. ADR-0034, cargo deny, xtask deps and xtask wasm \
+govern crates."""
+
+[[skip]]
+rules = ["Skill(rust-skills:domain-cli)"]
+reason = """Generic advice mm-cli already follows; mm-cli is edited in most tickets, so it would \
+load almost every session for nothing."""
+
+[[skip]]
+rules = ["Skill(rust-skills:unsafe-checker)"]
+reason = "The workspace sets unsafe_code = \"forbid\"."
+
+[[skip]]
+rules = ["Skill(rust-skills:coding-guidelines)"]
+reason = """It conflicts with the repo's conventions (its G_ prefix for statics); \
+CODING_STANDARDS.md and clippy own style."""
+
+[[skip]]
+rules = [
+  "Skill(rust-skills:m02-resource)",
+  "Skill(rust-skills:m07-concurrency)",
+  "Skill(rust-skills:m12-lifecycle)",
+  "Skill(rust-skills:m14-mental-model)",
+]
+reason = "No trigger in this codebase yet. Revisit m07 at step 7 (Rayon, workers)."
+
+[[skip]]
+rules = [
+  "Skill(rust-skills:rust-call-graph)",
+  "Skill(rust-skills:rust-code-navigator)",
+  "Skill(rust-skills:rust-refactor-helper)",
+  "Skill(rust-skills:rust-trait-explorer)",
+  "Skill(rust-skills:rust-symbol-analyzer)",
+  "Skill(rust-skills:rust-deps-visualizer)",
+]
+reason = """LSP wrappers of 150-270 lines, some imposing output formats. The LSP tool's \
+findReferences does the job directly (#64)."""
+
+[[skip]]
+rules = [
+  "Skill(rust-skills:rust-learner)",
+  "Skill(rust-skills:docs)",
+  "mcp__plugin_rust-skills_actionbook",
+  "Agent(rust-skills:browser-fetcher)",
+]
+reason = "Web fetches. Versions come from Cargo.lock and cargo info."
+
+[[skip]]
+rules = [
+  "Skill(rust-skills:rust-router)",
+  "Skill(rust-skills:meta-cognition-parallel)",
+  "Skill(rust-skills:domain-web)",
+  "Skill(rust-skills:domain-fintech)",
+  "Skill(rust-skills:domain-iot)",
+  "Skill(rust-skills:domain-embedded)",
+  "Skill(rust-skills:domain-ml)",
+  "Skill(rust-skills:domain-cloud-native)",
+  "Skill(rust-skills:rust-daily)",
+  "Skill(rust-skills:ai-daily)",
+  "Skill(rust-skills:achievement)",
+  "Skill(rust-skills:rust-skill-creator)",
+  "Skill(rust-skills:create-llms-for-skills)",
+  "Skill(rust-skills:create-llms-from-source)",
+  "Skill(rust-skills:create-skills-via-llms)",
+  "Skill(rust-skills:sync-crate-skills)",
+  "Skill(rust-skills:update-crate-skill)",
+]
+reason = """Routers, other domains, and the news, achievement and skill-creation commands. \
+rust-router's description claims "use for ALL Rust questions"."""

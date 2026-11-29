@@ -2,5 +2,72 @@
   "enabledPlugins": {
     "mattpocock-skills@claude-plugins-official": true,
     "rust-skills@rust-skills": true
+  },
+  "permissions": {
+    "deny": [
+      "Skill(rust-skills:m09-domain)",
+      "Skill(rust-skills:m13-domain-error)",
+      "Skill(rust-skills:m11-ecosystem)",
+      "Skill(rust-skills:domain-cli)",
+      "Skill(rust-skills:unsafe-checker)",
+      "Skill(rust-skills:coding-guidelines)",
+      "Skill(rust-skills:m02-resource)",
+      "Skill(rust-skills:m07-concurrency)",
+      "Skill(rust-skills:m12-lifecycle)",
+      "Skill(rust-skills:m14-mental-model)",
+      "Skill(rust-skills:rust-call-graph)",
+      "Skill(rust-skills:rust-code-navigator)",
+      "Skill(rust-skills:rust-refactor-helper)",
+      "Skill(rust-skills:rust-trait-explorer)",
+      "Skill(rust-skills:rust-symbol-analyzer)",
+      "Skill(rust-skills:rust-deps-visualizer)",
+      "Skill(rust-skills:rust-learner)",
+      "Skill(rust-skills:docs)",
+      "mcp__plugin_rust-skills_actionbook",
+      "Agent(rust-skills:browser-fetcher)",
+      "Skill(rust-skills:rust-router)",
+      "Skill(rust-skills:meta-cognition-parallel)",
+      "Skill(rust-skills:domain-web)",
+      "Skill(rust-skills:domain-fintech)",
+      "Skill(rust-skills:domain-iot)",
+      "Skill(rust-skills:domain-embedded)",
+      "Skill(rust-skills:domain-ml)",
+      "Skill(rust-skills:domain-cloud-native)",
+      "Skill(rust-skills:rust-daily)",
+      "Skill(rust-skills:ai-daily)",
+      "Skill(rust-skills:achievement)",
+      "Skill(rust-skills:rust-skill-creator)",
+      "Skill(rust-skills:create-llms-for-skills)",
+      "Skill(rust-skills:create-llms-from-source)",
+      "Skill(rust-skills:create-skills-via-llms)",
+      "Skill(rust-skills:sync-crate-skills)",
+      "Skill(rust-skills:update-crate-skill)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(gh pr merge*)",
+            "timeout": 300,
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && cargo xtask hook merge-guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(*.rs)",
+            "timeout": 300,
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && cargo xtask hook rust-skills"
+          }
+        ]
+      }
+    ]
   }
 }
