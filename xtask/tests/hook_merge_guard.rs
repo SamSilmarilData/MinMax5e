@@ -192,7 +192,8 @@ fn a_merge_with_a_pending_check_is_denied_unless_a_watch_gates_it() {
     assert!(reason.contains("pending"), "{reason}");
 
     // CLAUDE.md's close-out: the watch exits non-zero on red, so `&&` stops the merge.
-    let close_out = "gh pr checks 44 --watch --fail-fast && gh pr merge 44 --merge --delete-branch";
+    let close_out =
+        "gh pr checks 44 --watch --fail-fast > /dev/null && gh pr merge 44 --merge --delete-branch";
     assert_eq!(denial(&gh.run(close_out)), None);
 
     // A watch of another pull request gates nothing.

@@ -10,7 +10,8 @@
 //! - `gh pr checks <pr> --required` reports a required check failing or cancelled, or none
 //!   at all, or cannot be read;
 //! - a required check is pending, unless an earlier `gh pr checks <pr> --watch` joined to
-//!   the merge by `&&` alone gates it: the watch exits non-zero when a check fails.
+//!   the merge by `&&` alone gates it: the watch exits non-zero when a check fails. A
+//!   redirection of the watch's output (`> /dev/null`) is not one of its arguments.
 //!
 //! Every other command passes untouched, with no `gh` call. Claude Code's `if` filter in
 //! `.claude/settings.json` already skips most of them before this process starts.
@@ -58,7 +59,7 @@ pub fn decide(command: &str) -> Option<String> {
             return Some(format!(
                 "`gh pr merge` runs after {}, so it runs even when the command before it \
                  fails. Chain it after the checks with `&&`: \
-                 `gh pr checks <n> --watch --fail-fast && gh pr merge <n> …`.",
+                 `gh pr checks <n> --watch --fail-fast > /dev/null && gh pr merge <n> …`.",
                 op.describe()
             ));
         }
@@ -91,6 +92,12 @@ fn gh_pr<'a>(simple: &'a Simple, sub: &str, value_flags: &[&str]) -> Option<Targ
     };
     let mut args = words[3..].iter();
     while let Some(arg) = args.next() {
+        if let Some(takes_target) = redirection(arg) {
+            if takes_target {
+                args.next();
+            }
+            continue;
+        }
         let (flag, inline) = match arg.split_once('=') {
             Some((flag, value)) if flag.starts_with("--") => (flag, Some(value)),
             _ => (arg.as_str(), None),
@@ -108,6 +115,15 @@ fn gh_pr<'a>(simple: &'a Simple, sub: &str, value_flags: &[&str]) -> Option<Targ
         }
     }
     Some(target)
+}
+
+/// Whether `word` is a redirection, such as `> /dev/null`, `>/dev/null` or `2> log`, which
+/// the shell takes off the command, and if so whether its target is the next word.
+fn redirection(word: &str) -> Option<bool> {
+    let operator = word.trim_start_matches(|c: char| c.is_ascii_digit());
+    operator
+        .starts_with(['>', '<'])
+        .then_some(matches!(operator, ">" | ">>" | "<"))
 }
 
 /// Whether a `gh pr checks --watch` of the same pull request comes before the merge,
@@ -168,7 +184,7 @@ fn refuse_checks(merge: &Target<'_>, watched: bool) -> Option<String> {
     if !pending.is_empty() && !watched {
         return Some(format!(
             "required checks are pending: {}. Gate the merge on them with \
-             `gh pr checks <n> --watch --fail-fast && gh pr merge <n> …`.",
+             `gh pr checks <n> --watch --fail-fast > /dev/null && gh pr merge <n> …`.",
             pending.join(", ")
         ));
     }
@@ -216,6 +232,17 @@ mod tests {
         assert!(!gated("gh pr checks 44 --watch; cargo test &&"));
         assert!(!gated("gh pr checks 44 && cargo test &&"));
         assert!(!gated("gh pr checks --watch 45 &&"));
+    }
+
+    #[test]
+    fn a_redirection_is_not_the_pull_request() {
+        let merge = target(Some("44"));
+        let gated = |line: &str| watched(&split(line), &merge);
+        assert!(gated("gh pr checks 44 --watch --fail-fast > /dev/null &&"));
+        assert!(gated("gh pr checks --watch > /dev/null 44 &&"));
+        assert!(gated("gh pr checks --watch >/dev/null 44 &&"));
+        assert!(gated("gh pr checks --watch >> log 44 &&"));
+        assert!(gated("gh pr checks --watch 2> log 44 &&"));
     }
 
     #[test]

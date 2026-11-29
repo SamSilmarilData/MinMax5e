@@ -64,6 +64,8 @@ gh issue comment <n> --body-file - <<'EOF'
 **Deferred:**
 - <work left> → #<ticket> | step <k>
 
+**Heads-ups:** #<other> ([amendment](<comment url>))
+
 **Gates advanced:** #<spec>: <gate>
 
 **Commits:** <sha> <subject>; <sha> <subject>
@@ -88,7 +90,7 @@ EOF
 
 ### Heads-up
 
-When a ticket's work changes what another open ticket has to do, it amends that ticket: post the amendment there, naming the source, and edit that ticket's Current criteria to link it. Don't post a standalone note for its implementer to reconcile. A heads-up is linked from the other ticket's Current criteria and from the source ticket's summary, since it may be posted after the source's PR has merged.
+When a ticket's work changes what another open ticket has to do, it amends that ticket: post the amendment there, naming the source, and edit that ticket's Current criteria to link it. Don't post a standalone note for its implementer to reconcile. A heads-up is linked from the other ticket's Current criteria and from the source ticket's summary, so it is posted before the summary. #91's went up after its merge, and linking it took a second comment.
 
 ```sh
 gh issue comment <other> --body-file - <<'EOF'

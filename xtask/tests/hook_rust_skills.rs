@@ -129,7 +129,7 @@ fn each_domain_type_path_suggests_m05() {
         "crates/mm-rules-2024/src/lib.rs",
         "crates/mm-load/src/lib.rs",
         "crates/mm-engine/src/kit.rs",
-        "crates/mm-engine/src/tape.rs",
+        "crates/mm-engine/src/turn.rs",
         "crates/mm-engine/src/tape/moments.rs",
     ]
     .into_iter()
@@ -144,8 +144,9 @@ fn each_domain_type_path_suggests_m05() {
 fn other_files_suggest_nothing() {
     let repo = Repo::new();
     for rel in [
-        "crates/mm-engine/src/turn.rs",
-        "crates/mm-engine/src/kit_test.rs",
+        "crates/mm-engine/tests/tape.rs",
+        "crates/mm-engine/src_old/kit.rs",
+        "crates/mm-dice/src/lib.rs",
         "crates/mm-core/Cargo.toml",
         "README.md",
     ] {
