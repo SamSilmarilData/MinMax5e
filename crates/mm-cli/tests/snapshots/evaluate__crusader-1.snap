@@ -3,8 +3,8 @@ source: crates/mm-cli/tests/evaluate.rs
 expression: ron
 ---
 (
-    shape_key: "4c82a646d06e3a8002523966c79f099e",
-    params_fp: "37691d97abd4e1056f6461d708b52090",
+    shape_key: "[shape_key]",
+    params_fp: "[params_fp]",
     target_ac: 14,
     target_hp: 27,
     rulings: {},
