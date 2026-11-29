@@ -314,7 +314,7 @@ _Avoid_: level 20 snapshot
 ## Evaluation engine
 
 **Kit Shape**:
-The structure of a Combat Kit that determines its rotation state graph (attack sources, Rider slots, resource declarations, swaps, the Rulings it reads), without its numbers.
+The structure of a Combat Kit that determines its rotation state graph (attack sources, Rider slots, resource declarations, swaps, the Rulings it reads, the horizons it is traced over), without its numbers.
 _Avoid_: template, archetype
 
 **Kit Params**:

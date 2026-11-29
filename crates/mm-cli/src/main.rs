@@ -104,8 +104,8 @@ struct EvaluateArgs {
     /// The output format.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
-    /// Which evaluator computes the numbers: the interpreter, or the plain Tape (Nova E
-    /// and SD only; the rest falls back to the interpreter). For comparing the two.
+    /// Which evaluator computes the numbers: the interpreter, or the plain Tape (E and SD,
+    /// Nova and Sustained; the rest falls back to the interpreter). For comparing the two.
     #[arg(long, value_enum, default_value_t = EngineArg::Interp, hide = true)]
     engine: EngineArg,
 }
