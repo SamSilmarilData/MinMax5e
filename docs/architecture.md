@@ -1,6 +1,23 @@
 # MinMax5e architecture
 
-Status: revision 5 (2026-11-27), locked for the walking skeleton. This note is the map. The decisions themselves live in **ADR-0047 to ADR-0057** (status per ADR, §10), and in dated amendments to ADR-0006, 0015, 0017, 0018, 0020, 0034, 0037, 0038 and 0045. The evidence is in research [13](research/13-tape-spike.md) (spike measurements), [14](research/14-prior-art-and-refinements.md) (prior art) and [15](research/15-problems-ahead-and-methods.md) (problems ahead and the methods the literature supports). The code is in `spikes/tape-spike/`. Nothing here overrides an ADR. Where the note and an ADR disagree, the ADR wins.
+**Reading guide.** Read the sections your ticket needs, not the whole note. To find an ADR, use the [ADR index](adr/README.md).
+
+| Ticket about | Sections |
+|---|---|
+| The engine, tracing or the Tape | §2, §3, §9 |
+| Resources and the adventuring day | §3 |
+| Explanations or the Combat Script | §2.6, §2.7 |
+| The solver: enumeration, bounds, search | §4, §5, §6 |
+| Executors, threads, determinism | §6, §7.2 |
+| The protocol, the app shell or the web build | §7 |
+| Caching and fingerprints | §1 |
+| A crate's contents or dependencies | §8 |
+| Tests and oracles | §9 |
+| Guards and CI | §8, §11 |
+| Fixtures | §11.1, and [the fixtures README](../crates/mm-testkit/fixtures/README.md) |
+| What to build next | §11, §12 |
+
+Status: revision 5 (2026-11-27), locked for the walking skeleton. This note is the map. The decisions themselves live in **ADR-0047 to ADR-0057** (current status per ADR in the [ADR index](adr/README.md); §10 is the status at the lock), and in dated amendments to ADR-0006, 0015, 0017, 0018, 0020, 0034, 0037, 0038 and 0045. The evidence is in research [13](research/13-tape-spike.md) (spike measurements), [14](research/14-prior-art-and-refinements.md) (prior art) and [15](research/15-problems-ahead-and-methods.md) (problems ahead and the methods the literature supports). The code is in `spikes/tape-spike/`. Nothing here overrides an ADR. Where the note and an ADR disagree, the ADR wins.
 
 Conventions follow `docs/research/`: **[measured]** cites research 13–15, **[design]** is a proposal, **[estimate]** is arithmetic a spike must confirm. Domain terms are used as `GLOSSARY.md` defines them; the engine terms (Kit Shape, Tape, Occupancy, …) were added to it in this revision.
 

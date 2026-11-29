@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-30 (ADR index, #75):* **`cargo xtask adr-check` also keeps the ADR index, [`docs/adr/README.md`](README.md), in step with the ADRs:** a row per ADR, each under its ADR's title. Sessions read several ADRs in full just to find the ones a ticket touches; the index lets them read one file instead. Its scope and limits are in [`xtask/src/adr.rs`](../../xtask/src/adr.rs)'s module doc.
+
 > *Amended 2026-11-29 (tolerance guard, #68):* **`cargo xtask tolerance`** joins the repo guards, `cargo xtask check` and CI. It enforces `CODING_STANDARDS.md`'s "a bound written inline is a breach" for its commonest shape, an `abs` call compared with a float literal in test code, which review flagged in #14, #15, #20 and #23 after the rule existed. Its scope and the misses it leaves to review are in its module doc, [`xtask/src/tolerance.rs`](../../xtask/src/tolerance.rs).
 
 > *Amended 2026-11-29 (one home for the guard list, #63):* **The README's guard table is the one list of the repo guards,** and says where each runs. Other docs point to it, and a test in `xtask/tests/guard_list.rs` fails when an `xtask` subcommand has no row, or no CI step unless its row is marked local only. **`cargo xtask check`** runs the fast guards in the table's order and stops at the first failure; the pre-commit hook calls it, and the rule for when it runs `wasm` moved from the hook into `xtask/src/wasm.rs`. A later amendment that adds or changes a guard names the guard and links its module doc, rather than restating its scope. The list had been restated in about ten files, and retro-20 and retro-26 spent most of their fix commits keeping the copies in step.

@@ -28,6 +28,10 @@ fn workspace() -> TempTree {
         "docs/adr/0001-dice.md",
         "---\nstatus: accepted\n---\n\n# Dice\n",
     );
+    tree.track(
+        "docs/adr/README.md",
+        "| ADR | Title | Status | Decision |\n|---|---|---|---|\n| [0001](0001-dice.md) | Dice | accepted | Dice. |\n",
+    );
     let status = std::process::Command::new(env!("CARGO"))
         .arg("generate-lockfile")
         .current_dir(tree.path())

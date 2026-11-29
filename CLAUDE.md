@@ -1,6 +1,6 @@
 # MinMax5e
 
-A personal build solver for 5th-edition TTRPG characters (Rust, egui). It runs as a native app for the owner and as a WebAssembly build that friends open from an invite link. The design lives in `docs/adr/` (decisions) and `docs/architecture.md` (the map), and the research behind it in `docs/research/`. Code is a Cargo workspace; crates are added as the build order in `docs/architecture.md` §11 needs them.
+A personal build solver for 5th-edition TTRPG characters (Rust, egui). It runs as a native app for the owner and as a WebAssembly build that friends open from an invite link. The design lives in `docs/adr/` (decisions, indexed in `docs/adr/README.md`) and `docs/architecture.md` (the map, with a reading guide at the top), and the research behind it in `docs/research/`. Code is a Cargo workspace; crates are added as the build order in `docs/architecture.md` §11 needs them.
 
 ## Project rules
 

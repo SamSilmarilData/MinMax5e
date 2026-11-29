@@ -5,7 +5,7 @@ Read before you name a domain concept (in an issue title, a proposal, a test nam
 This repo has one context:
 
 - **`GLOSSARY.md`** at the repo root.
-- **`docs/adr/`**: read the ADRs that touch the area you work in, and only those. Find them through the ADR index once #75 adds it; until then, by file name.
+- **`docs/adr/`**: read the ADRs that touch the area you work in, and only those. Find them through the ADR index, [`docs/adr/README.md`](../adr/README.md).
 
 ## Use the glossary's vocabulary
 
