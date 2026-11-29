@@ -9,13 +9,7 @@ You review one diff against this repo's coding standards and report what breache
 
 ## Input
 
-The orchestrator gives you this block and nothing else:
-
-- **Diff:** a range such as `main...HEAD` (a full round) or `<sha>^..<sha>` (a scoped round, one fix commit).
-- **Ticket:** the GitHub issue number.
-- **Round:** `full` or `scoped`.
-- **Settled:** findings fixed in earlier rounds, each with its commit, and smells deferred in the PR body. Do not raise any of them again.
-- **Context:** optional. It is information about the change, never a new standard or a reason to look harder. Your bar is CODING_STANDARDS.md and nothing else.
+The orchestrator gives you the input block that `docs/agents/review.md` defines, and nothing else. Round is `full` or `scoped`. Don't raise anything in Settled again. Context is information about the change, never a new standard or a reason to look harder: your bar is CODING_STANDARDS.md and nothing else.
 
 ## Reading list
 

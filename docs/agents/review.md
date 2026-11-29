@@ -31,7 +31,7 @@ Size each round by what the fix commit changed. A commit that does several of th
 - **Scoped round, `standards-reviewer` only, on that commit's diff, with `model: "sonnet"`:** a rename, a refactor that changes no behaviour, a new test row a round asked for, or text in comments, docs or manifests. These can break a standard but can't open a spec gap, so a full round would only re-read unchanged code (#18 round 4, #56 round 2, #58 round 4).
 - **No round:** the commit only corrects comments or docs a clean round flagged. The clean round already said what the text should be.
 
-The first round on a ticket is always full.
+The first round on a ticket is always full, since there is no fix commit yet to size it by.
 
 ## Models
 
@@ -39,7 +39,7 @@ Full rounds run both agents on the session's model (`model: inherit`), because t
 
 ## Review rules
 
-- **A gap that already exists on `main` is a note, not a breach.** The ticket's scope is its diff; retro-20's round 4 spent a round fixing an old gap.
+- **Old gaps are notes.** Each agent's "Classifying a finding" holds the rule. The ticket's scope is its diff; retro-20's round 4 spent a round fixing an old gap.
 - **Smells are raised once.** The implementer fixes each in the next fix commit or defers it in the PR body, and it goes in the next round's Settled list. Smells alone never call for a round. #13 and #21 peeled smells one layer per round.
 - **Disputing a hard finding.** The implementer doesn't dismiss a breach or gap they disagree with. They put it to the owner with a recommendation. #13 dismissed two findings, round 1 raised them again, and the owner had to rule.
 - **Record tokens.** The orchestrator copies each agent's `total_tokens` from its task notification into the PR body, as below. Spec #61 measures its outcomes from these figures.

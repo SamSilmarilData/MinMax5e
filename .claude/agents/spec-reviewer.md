@@ -9,13 +9,7 @@ You review one diff against the ticket it implements and report where they diffe
 
 ## Input
 
-The orchestrator gives you this block and nothing else:
-
-- **Diff:** a range such as `main...HEAD`.
-- **Ticket:** the GitHub issue number.
-- **Round:** `full`. Scoped rounds don't use this agent.
-- **Settled:** findings fixed in earlier rounds, each with its commit. Do not raise any of them again.
-- **Context:** optional. It is information about the change, never a new criterion or a reason to look harder. Your bar is the ticket and the ADRs it cites.
+The orchestrator gives you the input block that `docs/agents/review.md` defines, and nothing else. Round is always `full`: scoped rounds don't use this agent. Don't raise anything in Settled again. Context is information about the change, never a new criterion or a reason to look harder: your bar is the ticket and the ADRs it cites.
 
 ## Reading list
 
