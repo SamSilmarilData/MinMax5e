@@ -2,7 +2,7 @@
 
 One row per ADR: its title, its status, and its decision in one sentence of our own words. Read this to find the ADRs a ticket touches, then read only those. The ADR is the authority; where a row and its ADR disagree, the ADR wins and the row is fixed. "Amended" means the ADR has dated amendments, which can change what the decision says: read them before relying on the row.
 
-`cargo xtask adr-check` fails when an ADR has no row, a row links no ADR, or a row's title differs from its ADR's heading. What it leaves to review is in its module doc, [`xtask/src/adr.rs`](../../xtask/src/adr.rs). A new ADR adds its row here in the same commit.
+`cargo xtask adr-check` keeps this table in step with the ADRs; its scope is in [`xtask/src/adr.rs`](../../xtask/src/adr.rs)'s module doc. A new ADR adds its row here in the same commit.
 
 | ADR | Title | Status | Decision |
 |---|---|---|---|

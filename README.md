@@ -60,7 +60,7 @@ The design is written up:
 | | |
 |---|---|
 | [`docs/architecture.md`](docs/architecture.md) | The map: the pipeline, the crates, and the build order |
-| [`docs/adr/`](docs/adr/README.md) | 57 Architecture Decision Records: 26 accepted, 23 proposed (each to be accepted at the build-order step that needs it), and 8 superseded or deprecated, kept for history |
+| [`docs/adr/`](docs/adr/README.md) | The Architecture Decision Records, indexed with their status and decision: accepted, proposed (each to be accepted at the build-order step that needs it), and superseded or deprecated, kept for history |
 | [`docs/research/`](docs/research/README.md) | Fifteen research notes: rules mechanics, probability maths, solver design, rules-engine prior art, the Rust stack, data ingestion and web delivery, plus three with measurements (the tape spike, prior art, and the problems ahead) |
 | [`GLOSSARY.md`](GLOSSARY.md) | Project vocabulary |
 
