@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-30 (Tape module, #91):* **`mm-engine`'s Tape lives in one public module, `tape`,** where the 2026-11-27 amendment below named `trace` and `algebra` modules. `mm_engine::tape` holds `trace`, the `Tape` and the `Algebra` trait, and each algebra is a submodule of it (`tape::moments` first), as spec #89's seam 3 names it ([amendment](https://github.com/SamSilmarilData/MinMax5e/issues/91#issuecomment-7263787266)). `reduce` and `script` are unchanged.
+
 > *Amended 2026-11-30 (ADR index, #75):* **`cargo xtask adr-check` also keeps the ADR index, [`docs/adr/README.md`](README.md), in step with the ADRs:** a row per ADR, each under its ADR's title. Sessions read several ADRs in full just to find the ones a ticket touches; the index lets them read one file instead. Its scope and limits are in [`xtask/src/adr.rs`](../../xtask/src/adr.rs)'s module doc.
 
 > *Amended 2026-11-29 (tolerance guard, #68):* **`cargo xtask tolerance`** joins the repo guards, `cargo xtask check` and CI. It enforces `CODING_STANDARDS.md`'s "a bound written inline is a breach" for its commonest shape, an `abs` call compared with a float literal in test code, which review flagged in #14, #15, #20 and #23 after the rule existed. Its scope and the misses it leaves to review are in its module doc, [`xtask/src/tolerance.rs`](../../xtask/src/tolerance.rs).

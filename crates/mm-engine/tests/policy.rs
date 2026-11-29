@@ -6,7 +6,8 @@ use std::num::NonZeroU32;
 use mm_core::{AssumptionSet, EncounterProfile, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitLabels, KitParams, KitShape, Mode, RowParams, RowShape, SlotShape,
+    AttackSource, CombatKit, Engine, KitLabels, KitParams, KitShape, Mode, RowParams, RowShape,
+    SlotShape,
 };
 use mm_testkit::tolerance::assert_close;
 
@@ -57,7 +58,7 @@ fn p90(kit: &CombatKit) -> f64 {
             target_hp: NonZeroU32::MIN,
         })
     };
-    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova)
+    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova, Engine::default())
         .nova
         .expect("Nova mode");
     let lane = nova

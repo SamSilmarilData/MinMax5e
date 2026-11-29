@@ -12,7 +12,7 @@ use mm_core::{AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::turn::{Illegal, Outcome, Step};
 use mm_engine::{
-    AttackSource, Branch, CombatKit, KitLabels, KitParams, KitShape, Mode, OutcomeDamage,
+    AttackSource, Branch, CombatKit, Engine, KitLabels, KitParams, KitShape, Mode, OutcomeDamage,
     RiderParams, RiderShape, RowParams, RowShape, SlotShape, TurnPlan,
 };
 
@@ -184,7 +184,7 @@ fn round_1_plan(kit: &CombatKit, mode: Mode) -> TurnPlan {
             target_hp: NonZeroU32::MIN,
         })
     };
-    let evaluation = mm_engine::evaluate(kit, &assumptions, mode);
+    let evaluation = mm_engine::evaluate(kit, &assumptions, mode, Engine::default());
     let result = match mode {
         Mode::Nova => evaluation.nova,
         Mode::Sustained | Mode::Both => evaluation.sustained,

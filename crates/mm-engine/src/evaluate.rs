@@ -9,12 +9,13 @@
 use std::num::NonZeroU32;
 
 use mm_core::{AdventuringDayModel, AssumptionSet, Fp, RulingSet};
-use mm_dice::Pmf;
+use mm_dice::{AcLanes, Moments, Pmf};
 use serde::Serialize;
 
 use crate::interp;
 use crate::kit::CombatKit;
 use crate::plan::TurnPlan;
+use crate::tape;
 
 /// The result of evaluating one kit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -39,6 +40,24 @@ pub enum Mode {
     Nova,
     Sustained,
     Both,
+}
+
+/// Which evaluator computes the numbers (spec #89, seam 2). The interpreter stays as the
+/// Tape's differential reference (ADR-0056).
+///
+/// Only the plain Tape exists yet, and it gives only Nova E and SD: Sustained, the
+/// Reliability Band, Time-to-kill and the Turn Plan still come from the interpreter on
+/// either engine. The Tape becomes the default once it is canonical and reduced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Engine {
+    /// The interpreter: a hash-map DP over turn states.
+    #[default]
+    Interp,
+    /// The Tape, traced once per Kit Shape and read by the Moments algebra; canonicalised
+    /// (ADR-0048) and reduced (ADR-0047) or not. Only `canonical: false, reduced: false`
+    /// is supported.
+    #[doc(hidden)]
+    Tape { canonical: bool, reduced: bool },
 }
 
 /// One mode's results at every AC lane.
@@ -107,13 +126,40 @@ const P10: f64 = 0.1;
 const P50: f64 = 0.5;
 const P90: f64 = 0.9;
 
-/// Evaluates `kit` in `mode` under `assumptions`.
-pub fn evaluate(kit: &CombatKit, assumptions: &AssumptionSet, mode: Mode) -> Evaluation {
+/// Evaluates `kit` in `mode` under `assumptions`, on `engine`.
+///
+/// # Panics
+/// If `engine` is a canonical or reduced Tape, which does not exist yet.
+pub fn evaluate(
+    kit: &CombatKit,
+    assumptions: &AssumptionSet,
+    mode: Mode,
+    engine: Engine,
+) -> Evaluation {
     let target_hp = assumptions.encounter_profile.target_hp.get();
+    let on_tape = match engine {
+        Engine::Interp => false,
+        Engine::Tape {
+            canonical: false,
+            reduced: false,
+        } => true,
+        Engine::Tape { .. } => {
+            panic!("only the plain Tape exists yet: canonical and reduced Tapes come later")
+        }
+    };
+    let nova = || {
+        let day = nova_day(assumptions.nova_rounds);
+        let totals = on_tape.then(|| {
+            tape::trace(&kit.shape, assumptions.nova_rounds)
+                .backward(&tape::Moments::new(&kit.params))
+        });
+        over_day(kit, &day, assumptions, totals.as_ref())
+    };
+    let sustained = || over_day(kit, &assumptions.adventuring_day, assumptions, None);
     let (nova, sustained) = match mode {
-        Mode::Nova => (true, false),
-        Mode::Sustained => (false, true),
-        Mode::Both => (true, true),
+        Mode::Nova => (Some(nova()), None),
+        Mode::Sustained => (None, Some(sustained())),
+        Mode::Both => (Some(nova()), Some(sustained())),
     };
     Evaluation {
         shape_key: kit.shape.key(),
@@ -121,8 +167,8 @@ pub fn evaluate(kit: &CombatKit, assumptions: &AssumptionSet, mode: Mode) -> Eva
         target_ac: assumptions.encounter_profile.target_ac,
         target_hp,
         rulings: kit.rulings_read(),
-        nova: nova.then(|| over_day(kit, &nova_day(assumptions.nova_rounds), assumptions)),
-        sustained: sustained.then(|| over_day(kit, &assumptions.adventuring_day, assumptions)),
+        nova,
+        sustained,
     }
 }
 
@@ -133,8 +179,14 @@ fn nova_day(rounds: NonZeroU32) -> AdventuringDayModel {
 }
 
 /// One mode's results: `kit` over every round of `day`, against the target of
-/// `assumptions`.
-fn over_day(kit: &CombatKit, day: &AdventuringDayModel, assumptions: &AssumptionSet) -> ModeResult {
+/// `assumptions`. The moments of the total at each lane are `totals` if given (from the
+/// Tape), and otherwise the interpreter's; everything else is the interpreter's.
+fn over_day(
+    kit: &CombatKit,
+    day: &AdventuringDayModel,
+    assumptions: &AssumptionSet,
+    totals: Option<&AcLanes<Moments>>,
+) -> ModeResult {
     let profile = &assumptions.encounter_profile;
     let hp = profile.target_hp.get();
     let rounds = day.rounds().get();
@@ -148,7 +200,7 @@ fn over_day(kit: &CombatKit, day: &AdventuringDayModel, assumptions: &Assumption
         lanes: lanes
             .iter()
             .map(|(ac, lane)| {
-                let total = lane.moments;
+                let total = totals.map_or(lane.moments, |totals| totals[ac]);
                 let one_round = &lane.one_round;
                 // E[X²] − E[X]² can round a little below zero when the spread is nil.
                 let variance = total.variance();

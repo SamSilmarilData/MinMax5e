@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 
 use mm_core::{AssumptionSet, Build, BuildError, ContentId, EncounterProfile, RulingSet};
 use mm_engine::turn::{Outcome, Step};
-use mm_engine::{CombatKit, CompileError, Evaluation, Mode, TurnPlan};
+use mm_engine::{CombatKit, CompileError, Engine, Evaluation, Mode, TurnPlan};
 use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::tolerance::assert_close;
@@ -21,7 +21,7 @@ fn against(ac: i32) -> AssumptionSet {
 }
 
 fn evaluate(kit: &CombatKit) -> Evaluation {
-    mm_engine::evaluate(kit, &against(16), Mode::Both)
+    mm_engine::evaluate(kit, &against(16), Mode::Both, Engine::default())
 }
 
 /// Every lane's DPR, Nova then Sustained.
@@ -91,7 +91,7 @@ fn round_1_at_ac_10(kit: &CombatKit) -> (f64, usize) {
         nova_rounds: NonZeroU32::MIN,
         ..against(10)
     };
-    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova)
+    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova, Engine::default())
         .nova
         .expect("Nova mode");
     let lane = nova.lanes.iter().find(|lane| lane.ac == 10).expect("lane");

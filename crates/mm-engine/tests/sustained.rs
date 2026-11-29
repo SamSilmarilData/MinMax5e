@@ -12,8 +12,8 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitLabels, KitParams, KitShape, LaneResult, Mode, OutcomeDamage,
-    RiderParams, RiderShape, RowParams, RowShape, SlotShape,
+    AttackSource, CombatKit, Engine, KitLabels, KitParams, KitShape, LaneResult, Mode,
+    OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::tolerance::assert_close;
 
@@ -128,7 +128,7 @@ fn ac_16(lanes: &[LaneResult]) -> &LaneResult {
 /// 3 rounds, a short rest after encounter 2.
 fn sustained_default(kit: &CombatKit) -> LaneResult {
     let assumptions = assumptions(AdventuringDayModel::default(), 2, 1);
-    let evaluation = mm_engine::evaluate(kit, &assumptions, Mode::Sustained);
+    let evaluation = mm_engine::evaluate(kit, &assumptions, Mode::Sustained, Engine::default());
     assert!(evaluation.nova.is_none(), "Sustained mode alone");
     let sustained = evaluation.sustained.expect("Sustained mode");
     assert_eq!(sustained.rounds, 12, "the default day is 12 rounds");
@@ -159,7 +159,12 @@ fn advantage_from_a_hit_lapses_at_the_end_of_an_encounter() {
     // gives round 2 advantage: it hits 399/400, else 19/20. Over a day of two one-round
     // encounters each round hits 19/20, against a fresh target.
     let day = AdventuringDayModel::new(n(2), n(1), Vec::new()).expect("a valid day");
-    let evaluation = mm_engine::evaluate(&vex_kit(), &assumptions(day, 2, 10), Mode::Both);
+    let evaluation = mm_engine::evaluate(
+        &vex_kit(),
+        &assumptions(day, 2, 10),
+        Mode::Both,
+        Engine::default(),
+    );
 
     let nova = evaluation.nova.expect("Nova mode");
     let nova = ac_16(&nova.lanes);

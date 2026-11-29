@@ -9,29 +9,36 @@
 //!   its rows and riders by; or a [`CompileError`].
 //! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit` with
 //!   default [`KitLabels`] or labels of their own), an
-//!   [`AssumptionSet`](mm_core::AssumptionSet) and a [`Mode`] (Nova, Sustained or both)
-//!   give an [`Evaluation`]. Each mode's result holds its Round 1 [`TurnPlan`] under the
-//!   optimal Policy at the target AC.
+//!   [`AssumptionSet`](mm_core::AssumptionSet), a [`Mode`] (Nova, Sustained or both) and
+//!   an [`Engine`] (the interpreter, or the Tape) give an [`Evaluation`]. Each mode's
+//!   result holds its Round 1 [`TurnPlan`] under the optimal Policy at the target AC.
 //! - [`validate`]: a kit and a hand-written [`TurnPlan`] give `Ok` or the first
 //!   [`turn::Illegal`] the plan meets, with its reason.
 //! - [`explore`]: a kit and an [`AdventuringDayModel`](mm_core::AdventuringDayModel) give
 //!   an [`Exploration`]: the interpreter's backward pass over that day as the oracles see
 //!   it, the Policy it recorded as a lookup from round, [`turn::TurnState`] and AC to a
 //!   [`turn::Step`], and every state it [`Explored`] with the steps it took from it.
+//! - [`tape`]: `trace` records a [`KitShape`]'s rotation state graph as a [`tape::Tape`],
+//!   and the [`tape::Algebra`] trait reads it, as the [`tape::Moments`] algebra does.
 //! - [`turn`]: the turn state machine, `legal_steps` and `apply`, and [`turn::Illegal`]: the
 //!   single legality authority (ADR-0012), public so the oracles share it.
 //!
-//! The interpreter that does the evaluating is hidden. There is no Tape or
-//! canonicalisation yet (step 4).
+//! The interpreter is hidden, and is the default [`Engine`]. The Tape is plain so far:
+//! one root, the Nova horizon, neither canonicalised nor reduced, and it gives only Nova
+//! E and SD (build-order step 4, spec #89).
 
 mod evaluate;
 mod explore;
 mod interp;
 mod kit;
 mod plan;
+mod tables;
+pub mod tape;
 pub mod turn;
 
-pub use evaluate::{Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, evaluate};
+pub use evaluate::{
+    Engine, Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, evaluate,
+};
 pub use explore::{Exploration, Explored, explore};
 pub use kit::{
     AttackSource, CombatKit, CompileError, KitLabels, KitParams, KitShape, OutcomeDamage,
