@@ -253,7 +253,11 @@ _Avoid_: damage breakdown, pie
 
 **Solve**:
 A search of the Build space for the highest-ranked Builds under an objective and an Assumption Set. A Solve is cancellable, and a newer one replaces it.
-_Avoid_: optimise, generate, query
+_Avoid_: optimise, generate
+
+**Query**:
+What a Solve is asked: its constraints (level, class, and the Content IDs it requires or forbids) plus an Assumption Set, fingerprinted as `QueryFp`. It is saved as a file, and a Share Link carries one.
+_Avoid_: request, search parameters, Solve (the search a Query asks for)
 
 **Evaluate**:
 Scoring a Build the user supplies, without searching.

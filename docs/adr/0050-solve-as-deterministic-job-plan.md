@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-30 (solve spec, [#89](https://github.com/SamSilmarilData/MinMax5e/issues/89)):* **From step 5, `xhash` hashes a fixed solve job set, and the fixture-Build route goes.** Gate S1 runs the set natively and under wasmtime through an entry point that loads `TestRules`, unlike `mm-cli`, which loads the 2024 Ruleset only. The set covers `TestRules` content, so `crates/mm-testkit/fixtures/test-only/builds/striker-1.ron` is hashed and its `[[exempt]]` entry in `xtask/xhash.toml` goes: this is the hash route the 2026-11-29 amendment found missing. The 2026-11-28 and 2026-11-29 amendments stand until S1 lands.
+
 > *Amended 2026-11-29 (exempt Builds, #69):* **Every fixture Build is listed in `xtask/xhash.toml`, hashed or exempt.** The test that checks the set now covers every `builds/` directory under `fixtures/`, `test-only/builds/` included. A Build `xtask xhash` cannot evaluate goes in an `[[exempt]]` table with its reason, so it is listed even though it is not hashed. `striker-1` is the first; #74 records the missing hash route for `TestRules` Builds. Each ticket that adds a fixture Build still adds it, as a `[[build]]` or an `[[exempt]]`.
 
 > *Amended 2026-11-29 (TestRules, #27):* **The hashed set is the shared fixture Builds, those under `crates/mm-testkit/fixtures/builds/`.** `mm-cli` runs the 2024 Ruleset only, so a Build only `TestRules` has (`fixtures/test-only/builds/`, such as `striker-1`) cannot be evaluated by `xtask xhash` and is not in the set. Each ticket that adds a shared fixture Build still adds it.
