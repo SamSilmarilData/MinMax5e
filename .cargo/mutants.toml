@@ -1,0 +1,7 @@
+# cargo-mutants configuration (docs/agents/mutation-testing.md).
+
+exclude_re = [
+    # Equivalent mutant (#84): in `Pmf::mean_of_lowest`, `if p < left { p } else { left }`
+    # gives the same `part` when `p == left`, so `<` and `<=` cannot be told apart.
+    "replace < with <= in Pmf::mean_of_lowest",
+]
