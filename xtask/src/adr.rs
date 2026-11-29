@@ -9,6 +9,15 @@
 //!
 //! Every ADR in the working tree, new or old, also lists its amendment blocks newest first:
 //! each block's date is on or before the date of the block above it.
+//!
+//! The ADR index, `docs/adr/README.md`, has a row for every ADR file (`NNNN-<slug>.md`) in
+//! the working tree. A row is a table line whose first cell is a link; it must link an ADR
+//! file in `docs/adr/`, and its second cell must equal that ADR's `# ` heading. A title
+//! containing ` | ` can't be indexed, since the title cell ends there.
+//!
+//! The index check doesn't check a row's number, status, "amended" mark or decision
+//! sentence, or a second row for the same ADR. The decision sentence is judgement and stays
+//! with review; the rest is cheap to read off the ADR and left to review too.
 
 use std::path::Path;
 use std::process::Command;
@@ -24,10 +33,16 @@ pub const NAME: &str = "adr-check";
 
 const ADR_DIR: &str = "docs/adr";
 
+/// The ADR index, inside [`ADR_DIR`].
+const INDEX: &str = "README.md";
+
 #[derive(Debug, Clone, Copy)]
 enum Check {
     SilentEdit,
     AmendmentOrder,
+    IndexMissingRow,
+    IndexDanglingRow,
+    IndexTitle,
 }
 
 impl crate::report::Check for Check {
@@ -35,6 +50,9 @@ impl crate::report::Check for Check {
         match self {
             Check::SilentEdit => "adr-silent-edit",
             Check::AmendmentOrder => "adr-amendment-order",
+            Check::IndexMissingRow => "adr-index-missing-row",
+            Check::IndexDanglingRow => "adr-index-dangling-row",
+            Check::IndexTitle => "adr-index-title",
         }
     }
 }
@@ -95,6 +113,7 @@ pub fn run(root: &Path, base: &str) -> Result<Outcome> {
     }
 
     check_amendment_order(root, &amendment_start, &mut report)?;
+    check_index(root, &mut report)?;
 
     Ok(report.finish(
         &format!("{checked} accepted ADR(s) changed only by amendment since {base:.12}"),
@@ -150,6 +169,97 @@ fn check_amendment_order(
         }
     }
     Ok(())
+}
+
+/// Reports every ADR in the working tree with no row in the index, every row that links no
+/// ADR file, and every row whose title is not its ADR's heading.
+fn check_index(root: &Path, report: &mut Report<Check>) -> Result<()> {
+    let index_path = root.join(ADR_DIR).join(INDEX);
+    let index = std::fs::read_to_string(&index_path)
+        .with_context(|| format!("reading {}", index_path.display()))?;
+    let index_name = format!("{ADR_DIR}/{INDEX}");
+    let rows = index_rows(&index);
+    let files = adr_files(root)?;
+    for file in &files {
+        if !rows.iter().any(|row| row.file == file) {
+            report.push(Check::IndexMissingRow.problem(
+                format!("{ADR_DIR}/{file}"),
+                format!("has no row in {index_name}; add one"),
+            ));
+        }
+    }
+    for row in &rows {
+        if !files.iter().any(|file| file == row.file) {
+            report.push(Check::IndexDanglingRow.problem(
+                at_line(&index_name, row.line),
+                format!("links {}, which is not an ADR in {ADR_DIR}", row.file),
+            ));
+            continue;
+        }
+        let path = root.join(ADR_DIR).join(row.file);
+        let adr = std::fs::read_to_string(&path)
+            .with_context(|| format!("reading {}", path.display()))?;
+        let heading = adr.lines().find_map(|line| line.strip_prefix("# "));
+        if heading != Some(row.title) {
+            report.push(Check::IndexTitle.problem(
+                at_line(&index_name, row.line),
+                format!(
+                    "titles {} \"{}\", but its heading is \"{}\"; copy the heading",
+                    row.file,
+                    row.title,
+                    heading.unwrap_or("(none)")
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// One row of the index's table.
+struct IndexRow<'a> {
+    /// The row's line index in the index file.
+    line: usize,
+    /// The ADR file the row links, relative to [`ADR_DIR`].
+    file: &'a str,
+    /// The row's second cell.
+    title: &'a str,
+}
+
+/// The rows of the index's table: lines whose first cell is a link. The title cell ends at
+/// the first ` | `.
+fn index_rows(index: &str) -> Vec<IndexRow<'_>> {
+    let row = Regex::new(r"^\| \[[^\]]*\]\(([^)]+)\) \| (.*?) \|").expect("valid regex");
+    index
+        .lines()
+        .enumerate()
+        .filter_map(|(line, text)| {
+            let captures = row.captures(text)?;
+            Some(IndexRow {
+                line,
+                file: captures.get(1)?.as_str(),
+                title: captures.get(2)?.as_str(),
+            })
+        })
+        .collect()
+}
+
+/// The names of the ADR files in the working tree: `NNNN-<slug>.md`, sorted.
+fn adr_files(root: &Path) -> Result<Vec<String>> {
+    let adr = Regex::new(r"^\d{4}-.+\.md$").expect("valid regex");
+    let dir = root.join(ADR_DIR);
+    let mut names = Vec::new();
+    for entry in std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
+        let name = entry
+            .with_context(|| format!("reading {}", dir.display()))?
+            .file_name()
+            .to_string_lossy()
+            .into_owned();
+        if adr.is_match(&name) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    Ok(names)
 }
 
 /// The value of the frontmatter `status:` line.

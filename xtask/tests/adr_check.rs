@@ -2,7 +2,8 @@
 //!
 //! CLAUDE.md: decision changes are recorded "as an amendment or a superseding ADR, never as
 //! a silent edit". So against a base commit, an accepted ADR may gain dated amendment blocks
-//! and change its `status:`, and nothing else.
+//! and change its `status:`, and nothing else. And `docs/adr/README.md` indexes every ADR
+//! under its own title.
 
 #![allow(
     clippy::unwrap_used,
@@ -29,10 +30,25 @@ We use the example, because it is simple.
 - another rule.
 ";
 
-/// A repository whose first commit holds `base` at `ADR`.
+const INDEX: &str = "docs/adr/README.md";
+
+/// The index row for `ADR`.
+const ROW: &str = "| [0042](0042-example.md) | Use the example | accepted | We use the example. |";
+
+/// An index whose table has `rows`.
+fn index(rows: &[&str]) -> String {
+    format!(
+        "# Decisions\n\n| ADR | Title | Status | Decision |\n|---|---|---|---|\n{}\n",
+        rows.join("\n")
+    )
+}
+
+/// A repository whose first commit holds `base` at `ADR`, and an index with its row.
 fn repo_with(base: &str) -> TempTree {
     let tree = TempTree::git();
-    tree.track(ADR, base).commit("base");
+    tree.track(ADR, base)
+        .track(INDEX, index(&[ROW]))
+        .commit("base");
     tree
 }
 
@@ -116,7 +132,13 @@ fn a_proposed_adr_may_be_edited_freely() {
 #[test]
 fn a_new_adr_passes() {
     let tree = repo_with(ACCEPTED);
-    tree.write("docs/adr/0043-next.md", ACCEPTED);
+    tree.write("docs/adr/0043-next.md", ACCEPTED).write(
+        INDEX,
+        index(&[
+            ROW,
+            "| [0043](0043-next.md) | Use the example | accepted | Again. |",
+        ]),
+    );
     check(&tree).assert_ok();
 }
 
@@ -165,4 +187,31 @@ fn amendment_order_is_checked_in_a_new_adr_too() {
         amended_on(&["2026-12-01", "2026-12-02"]),
     );
     check(&tree).assert_fails_with(&["docs/adr/0043-next.md:11: [adr-amendment-order]"]);
+}
+
+#[test]
+fn an_adr_missing_from_the_index_fails() {
+    let tree = repo_with(ACCEPTED);
+    tree.write(INDEX, index(&[]));
+    check(&tree).assert_fails_with(&["docs/adr/0042-example.md: [adr-index-missing-row]"]);
+}
+
+#[test]
+fn an_index_row_naming_no_file_fails() {
+    let tree = repo_with(ACCEPTED);
+    tree.write(
+        INDEX,
+        index(&[ROW, "| [0043](0043-gone.md) | Gone | accepted | Removed. |"]),
+    );
+    check(&tree).assert_fails_with(&["docs/adr/README.md:6: [adr-index-dangling-row]"]);
+}
+
+#[test]
+fn an_index_title_unlike_the_adrs_heading_fails() {
+    let tree = repo_with(ACCEPTED);
+    tree.write(
+        INDEX,
+        index(&[&ROW.replace("Use the example", "Use an example")]),
+    );
+    check(&tree).assert_fails_with(&["docs/adr/README.md:5: [adr-index-title]", "Use the example"]);
 }

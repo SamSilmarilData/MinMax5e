@@ -60,7 +60,7 @@ The design is written up:
 | | |
 |---|---|
 | [`docs/architecture.md`](docs/architecture.md) | The map: the pipeline, the crates, and the build order |
-| [`docs/adr/`](docs/adr/) | 57 Architecture Decision Records: 26 accepted, 23 proposed (each to be accepted at the build-order step that needs it), and 8 superseded or deprecated, kept for history |
+| [`docs/adr/`](docs/adr/README.md) | 57 Architecture Decision Records: 26 accepted, 23 proposed (each to be accepted at the build-order step that needs it), and 8 superseded or deprecated, kept for history |
 | [`docs/research/`](docs/research/README.md) | Fifteen research notes: rules mechanics, probability maths, solver design, rules-engine prior art, the Rust stack, data ingestion and web delivery, plus three with measurements (the tape spike, prior art, and the problems ahead) |
 | [`GLOSSARY.md`](GLOSSARY.md) | Project vocabulary |
 
@@ -84,7 +84,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo xtask comment-width` | check, CI | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments. Reads staged contents |
 | `cargo xtask glossary` | check, CI | No content kind name (Content ID kind, `Kind::NAME`, `Record` or `Encoding` variant) is a term [`GLOSSARY.md`](GLOSSARY.md) says to avoid. Reads staged contents |
 | `cargo xtask tolerance` | check, CI | No test code compares an `abs` call with a float literal; bounds live in `mm_testkit::tolerance`. Its module doc names what it misses. Reads staged contents |
-| `cargo xtask adr-check` | check, CI | Accepted ADRs change only by dated amendment, compared with `main` |
+| `cargo xtask adr-check` | check, CI | Accepted ADRs change only by dated amendment, compared with `main`, and [the ADR index](docs/adr/README.md) has a row for each ADR, under its title |
 | `cargo xtask deps` | check, CI | The crate dependency rules of [ADR-0034](docs/adr/0034-cargo-workspace.md), against `cargo metadata` |
 | `cargo xtask wasm` | check (on a build change), CI | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets |
 | `cargo clippy --workspace --all-targets` | CI | Lints, as `-D warnings` |
