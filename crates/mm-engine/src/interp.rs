@@ -18,7 +18,8 @@
 //! the rider's, by the outcome of the roll it is applied to and the slot it spends. An
 //! ended turn leads to the next turn's start, carrying the slots left and any advantage;
 //! at the end of an encounter advantage lapses, and a short rest after it restores what
-//! a short rest refreshes. [`Dp::after`] is that one rule, for both passes.
+//! a short rest refreshes. That is [`Boundary`], the one rule the Tape's tracer records
+//! too, and [`Dp::after`] crosses it for both passes.
 
 use mm_core::AdventuringDayModel;
 use mm_dice::{AcLanes, LANE_ACS, Moments, OutcomeOdds, Pmf};
@@ -28,7 +29,7 @@ use crate::explore::Explored;
 use crate::kit::{KitParams, KitShape};
 use crate::plan::{Branch, TurnPlan};
 use crate::tables::{self, by_outcome, dealt, level_index, outcome_index, weights};
-use crate::turn::{self, Outcome, Step, TurnState};
+use crate::turn::{self, Boundary, Outcome, Step, TurnState};
 
 /// What one evaluation of a kit over a horizon gives at one AC lane: totals, and one round.
 pub(crate) struct LaneTotals {
@@ -118,11 +119,8 @@ struct Dp<'a> {
     rider_moments: Vec<Vec<[Moments; 3]>>,
     /// Per row, the odds of each outcome at each lane, without and with advantage.
     odds: Vec<[AcLanes<OutcomeOdds>; 2]>,
-    /// The horizon: every round of the day.
-    rounds: u32,
-    rounds_per_encounter: u32,
-    /// The encounters, counted from 1, that a short rest follows.
-    short_rests_after: Vec<u32>,
+    /// The horizon: every round of the day, and the boundaries between them.
+    day: &'a AdventuringDayModel,
     memo: FxHashMap<(u32, TurnState), AcLanes<Moments>>,
     /// At each decision, per lane, the step the backward pass chose. Only looked up, never
     /// iterated, so its layout cannot reach a result.
@@ -133,44 +131,33 @@ struct Dp<'a> {
 }
 
 impl<'a> Dp<'a> {
-    fn new(shape: &'a KitShape, params: &'a KitParams, day: &AdventuringDayModel) -> Dp<'a> {
+    fn new(shape: &'a KitShape, params: &'a KitParams, day: &'a AdventuringDayModel) -> Dp<'a> {
         Dp {
             shape,
             params,
             moments: tables::row_moments(params),
             rider_moments: tables::rider_moments(params),
             odds: tables::row_odds(params),
-            rounds: day.rounds().get(),
-            rounds_per_encounter: day.rounds_per_encounter().get(),
-            short_rests_after: day.short_rests_after().iter().map(|e| e.get()).collect(),
+            day,
             memo: FxHashMap::default(),
             policy: FxHashMap::default(),
             explored: Vec::new(),
         }
     }
 
-    /// The start of the turn after `ended`, a turn that ended in round `round` (from 0):
-    /// the next turn of the encounter, or the first of the next, after its short rest if
-    /// one follows.
-    fn after(&self, round: u32, ended: TurnState) -> TurnState {
-        let played = round + 1;
-        if !played.is_multiple_of(self.rounds_per_encounter) {
-            return ended.next_turn();
-        }
-        let next = ended.next_encounter();
-        if self
-            .short_rests_after
-            .contains(&(played / self.rounds_per_encounter))
-        {
-            next.short_rest(self.shape)
-        } else {
-            next
-        }
+    /// The start of the turn after `ended`, a turn that ended in round `round` (from 0),
+    /// across the day's [`Boundary`] after that round; None after the day's last round.
+    fn after(&self, round: u32, ended: TurnState) -> Option<TurnState> {
+        Boundary::after(self.day, round).cross(self.shape, ended)
     }
 
     /// Whether round `round` (from 0) is the first of an encounter.
     fn starts_encounter(&self, round: u32) -> bool {
-        round.is_multiple_of(self.rounds_per_encounter)
+        round == 0
+            || matches!(
+                Boundary::after(self.day, round - 1),
+                Boundary::Encounter | Boundary::ShortRest
+            )
     }
 
     /// The moments of the damage from `state` in round `round` (from 0) to the horizon.
@@ -179,10 +166,9 @@ impl<'a> Dp<'a> {
             return value;
         }
         let (value, steps) = if state.ended() {
-            let rest = if round + 1 < self.rounds {
-                self.value(round + 1, self.after(round, state))
-            } else {
-                AcLanes::from_fn(|_| Moments::point(0))
+            let rest = match self.after(round, state) {
+                Some(next) => self.value(round + 1, next),
+                None => AcLanes::from_fn(|_| Moments::point(0)),
             };
             (rest, Vec::new())
         } else if let Some(row) = state.pending_roll() {
@@ -275,7 +261,8 @@ impl<'a> Dp<'a> {
         let mut each_round = Vec::new();
         let mut starts = Frontier::default();
         starts.add(TurnState::start(self.shape), Pmf::point(0));
-        for round in 0..self.rounds {
+        let rounds = self.day.rounds().get();
+        for round in 0..rounds {
             // The round's own damage: the same start states, each holding only its mass.
             let mut fresh = Frontier::default();
             for (state, so_far) in &starts.entries {
@@ -291,10 +278,12 @@ impl<'a> Dp<'a> {
             // As in `value`: every ended turn leads to the start of the next turn.
             starts = Frontier::default();
             for (state, so_far) in ended.entries {
-                starts.add(self.after(round, state), so_far);
+                if let Some(next) = self.after(round, state) {
+                    starts.add(next, so_far);
+                }
             }
         }
-        let share = 1.0 / f64::from(self.rounds);
+        let share = 1.0 / f64::from(rounds);
         let rounds: Vec<(f64, &Pmf)> = each_round.iter().map(|d| (share, d)).collect();
         (by_round, Pmf::mix(&rounds))
     }

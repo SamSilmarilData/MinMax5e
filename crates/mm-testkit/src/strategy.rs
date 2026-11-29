@@ -22,7 +22,7 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{Refresh, ResourceDecl, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
+    AttackSource, CombatKit, Horizons, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
     RiderShape, RowParams, RowShape, SlotShape,
 };
 use std::ops::RangeInclusive;
@@ -144,6 +144,7 @@ fn kit_shapes_of(sizes: Sizes) -> impl Strategy<Value = KitShape> {
                         refresh: decl.refresh,
                     },
                     rulings: RulingSet::default(),
+                    horizons: Horizons::default(),
                 }
             },
         )

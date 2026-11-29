@@ -12,7 +12,7 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, Engine, KitLabels, KitParams, KitShape, LaneResult, Mode,
+    AttackSource, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, LaneResult, Mode,
     OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::tolerance::assert_close;
@@ -59,6 +59,7 @@ fn smite_kit(slots: u8, refresh: Refresh) -> CombatKit {
                 refresh,
             },
             rulings: RulingSet::default(),
+            horizons: Horizons::default(),
         },
         params: KitParams {
             rows: vec![row_params(0)],
@@ -84,6 +85,7 @@ fn vex_kit() -> CombatKit {
             riders: Vec::new(),
             slots: SlotShape::default(),
             rulings: RulingSet::default(),
+            horizons: Horizons::default(),
         },
         params: KitParams {
             rows: vec![row_params(10)],

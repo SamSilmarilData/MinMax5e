@@ -9,6 +9,7 @@ use mm_core::{AssumptionSet, Build, BuildError, ContentId, EncounterProfile, Rul
 use mm_engine::turn::{Outcome, Step};
 use mm_engine::{CombatKit, CompileError, Engine, Evaluation, Mode, TurnPlan};
 use mm_testkit::fixtures;
+use mm_testkit::keys::Keys;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::tolerance::assert_close;
 
@@ -165,24 +166,19 @@ fn compile(build: &Build, rulings: &RulingSet) -> Result<CombatKit, CompileError
     mm_engine::compile(&fixtures::pack::<TestRules>(), build, rulings)
 }
 
-/// The kit's `(ShapeKey, ParamsFp)`.
-fn fingerprints(kit: &CombatKit) -> (mm_core::Fp, mm_core::Fp) {
-    (kit.shape.key(), kit.params.fp())
-}
-
 #[test]
 fn equal_inputs_give_equal_fingerprints_and_new_numbers_change_only_the_params() {
     let build = fixtures::build::<TestRules>("warrior-1");
-    let first = fingerprints(&compile(&build, &RulingSet::default()).expect("compiles"));
-    let again = fingerprints(&compile(&build, &RulingSet::default()).expect("compiles"));
+    let first = Keys::of(&compile(&build, &RulingSet::default()).expect("compiles"));
+    let again = Keys::of(&compile(&build, &RulingSet::default()).expect("compiles"));
     assert_eq!(first, again);
 
     // Str 18 changes the to-hit and damage, not the structure of the turn.
     let mut stronger = build;
     stronger.abilities.str = 18;
-    let stronger = fingerprints(&compile(&stronger, &RulingSet::default()).expect("compiles"));
-    assert_eq!(stronger.0, first.0, "same ShapeKey");
-    assert_ne!(stronger.1, first.1, "different ParamsFp");
+    let stronger = Keys::of(&compile(&stronger, &RulingSet::default()).expect("compiles"));
+    assert_eq!(stronger.shape_key, first.shape_key, "same ShapeKey");
+    assert_ne!(stronger.params_fp, first.params_fp, "different ParamsFp");
 }
 
 #[test]
@@ -199,15 +195,22 @@ fn flipping_a_ruling_changes_the_fingerprints_of_only_the_kits_that_read_it() {
     ];
     for name in fixtures::builds() {
         let build = fixtures::build::<TestRules>(&name);
-        let (shape, params) =
-            fingerprints(&compile(&build, &RulingSet::default()).expect("compiles"));
-        let (flipped_shape, flipped_params) =
-            fingerprints(&compile(&build, &flipped).expect("compiles"));
-        assert_eq!(shape, flipped_shape, "{name}: same ShapeKey");
+        let unflipped = Keys::of(&compile(&build, &RulingSet::default()).expect("compiles"));
+        let flipped = Keys::of(&compile(&build, &flipped).expect("compiles"));
+        assert_eq!(
+            unflipped.shape_key, flipped.shape_key,
+            "{name}: same ShapeKey"
+        );
         if readers.contains(&name.as_str()) {
-            assert_ne!(params, flipped_params, "{name}: new ParamsFp");
+            assert_ne!(
+                unflipped.params_fp, flipped.params_fp,
+                "{name}: new ParamsFp"
+            );
         } else {
-            assert_eq!(params, flipped_params, "{name}: same ParamsFp");
+            assert_eq!(
+                unflipped.params_fp, flipped.params_fp,
+                "{name}: same ParamsFp"
+            );
         }
     }
 }

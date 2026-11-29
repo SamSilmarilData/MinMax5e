@@ -6,7 +6,8 @@
 //!   [`RulingSet`](mm_core::RulingSet) give a [`CombatKit`], split into a [`KitShape`]
 //!   (with its `ShapeKey`, [`KitShape::key`]) and [`KitParams`] (with its `ParamsFp`,
 //!   [`KitParams::fp`]), each covering only the Rulings it read, with [`KitLabels`] to name
-//!   its rows and riders by; or a [`CompileError`].
+//!   its rows and riders by; or a [`CompileError`]. The shape supports the default
+//!   [`Horizons`], which the `ShapeKey` covers.
 //! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit` with
 //!   default [`KitLabels`] or labels of their own), an
 //!   [`AssumptionSet`](mm_core::AssumptionSet), a [`Mode`] (Nova, Sustained or both) and
@@ -19,13 +20,16 @@
 //!   it, the Policy it recorded as a lookup from round, [`turn::TurnState`] and AC to a
 //!   [`turn::Step`], and every state it [`Explored`] with the steps it took from it.
 //! - [`tape`]: `trace` records a [`KitShape`]'s rotation state graph as a [`tape::Tape`],
-//!   and the [`tape::Algebra`] trait reads it, as the [`tape::Moments`] algebra does.
+//!   one root per horizon of its [`Horizons`], and the [`tape::Algebra`] trait reads it,
+//!   as the [`tape::Moments`] algebra does.
 //! - [`turn`]: the turn state machine, `legal_steps` and `apply`, and [`turn::Illegal`]: the
-//!   single legality authority (ADR-0012), public so the oracles share it.
+//!   single legality authority (ADR-0012), public so the oracles share it; and
+//!   [`turn::Boundary`], what follows each round of a day, which the Tape and the
+//!   interpreter both cross.
 //!
 //! The interpreter is hidden, and is the default [`Engine`]. The Tape is plain so far:
-//! one root, the Nova horizon, neither canonicalised nor reduced, and it gives only Nova
-//! E and SD (build-order step 4, spec #89).
+//! a root per horizon, neither canonicalised nor reduced, and it gives only E and SD, Nova
+//! and Sustained (build-order step 4, spec #89).
 
 mod evaluate;
 mod explore;
@@ -41,7 +45,7 @@ pub use evaluate::{
 };
 pub use explore::{Exploration, Explored, explore};
 pub use kit::{
-    AttackSource, CombatKit, CompileError, KitLabels, KitParams, KitShape, OutcomeDamage,
+    AttackSource, CombatKit, CompileError, Horizons, KitLabels, KitParams, KitShape, OutcomeDamage,
     RiderParams, RiderShape, RowParams, RowShape, SlotShape, compile,
 };
 pub use plan::{Branch, TurnPlan, validate};
