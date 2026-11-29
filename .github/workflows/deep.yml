@@ -9,9 +9,6 @@ on:
     # Mondays, 04:00 UTC.
     - cron: "0 4 * * 1"
   workflow_dispatch:
-  # TEMPORARY (#73): one run on the branch before merge; removed before review.
-  push:
-    branches: [73-deep-runs]
 
 permissions:
   contents: read
@@ -23,6 +20,8 @@ jobs:
   proptest:
     name: proptest at 2000 cases
     runs-on: ubuntu-latest
+    # About 5 minutes on a hosted runner.
+    timeout-minutes: 30
     env:
       # CI runs proptest's default of 256. Two tests aborted with "Too many global rejects"
       # only at this count (#26), so it runs here.
@@ -36,6 +35,9 @@ jobs:
   mutants:
     name: cargo mutants (${{ matrix.target }})
     runs-on: ubuntu-latest
+    # The first run took 12 minutes (relations) and 18 (mm-dice); a hung mutant should not
+    # hold a runner for GitHub's six-hour default.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
