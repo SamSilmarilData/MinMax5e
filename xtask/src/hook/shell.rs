@@ -5,8 +5,12 @@
 //! operators `&&`, `||`, `;`, `|`, `&` and newline. The `&` of an unquoted redirection
 //! (`2>&1`, `>&2`, `<&0`, `&>f`) stays in its word; glued to the word before it (`a&>f`),
 //! it stays in that word too. A newline straight after an operator
-//! continues the line, as in Bash. Anything else, including `$(…)`, backticks, `( … )`,
-//! here-documents and `bash -c`, is left as word text, so a command inside it is not seen.
+//! continues the line, as in Bash. A here-document (`<<WORD`, `<<'WORD'`, `<<"WORD"`,
+//! `<<-WORD`) is read as Bash reads it: its opener stays word text, and its body, the
+//! lines after the opener's line up to the one holding only the delimiter (leading tabs
+//! stripped for `<<-`), is skipped as no commands; an unclosed body runs to the end. A
+//! here-string (`<<<`) is an ordinary word. Anything else, including `$(…)`, backticks,
+//! `( … )` and `bash -c`, is left as word text, so a command inside it is not seen.
 
 use std::iter::Peekable;
 use std::str::Chars;
@@ -92,6 +96,17 @@ pub fn split(line: &str) -> Vec<Simple> {
                     chars.next();
                 }
             }
+            '<' if chars.peek() == Some(&'<') => {
+                chars.next();
+                lexer.push_str("<<");
+                if chars.peek() == Some(&'<') {
+                    // A here-string (`<<<`) is an ordinary word.
+                    chars.next();
+                    lexer.push('<');
+                } else {
+                    here_document_opener(&mut chars, &mut lexer);
+                }
+            }
             // A redirection's `&` (`2>&1`, `>&2`, `&>f`) is part of its word, not an
             // operator.
             '>' | '<' => {
@@ -113,11 +128,78 @@ pub fn split(line: &str) -> Vec<Simple> {
             '&' => lexer.op(Op::Background),
             '|' => lexer.op(Op::Pipe),
             ';' => lexer.op(Op::Semicolon),
-            '\n' => lexer.op(Op::Newline),
+            '\n' => {
+                lexer.op(Op::Newline);
+                for body in std::mem::take(&mut lexer.here_documents) {
+                    skip_here_document(&mut chars, &body);
+                }
+            }
             _ => lexer.push(c),
         }
     }
     lexer.finish()
+}
+
+/// A here-document whose body starts at the next newline.
+struct HereDocument {
+    delimiter: String,
+    /// `<<-`: leading tabs are stripped from each body line, so from the delimiter's too.
+    strip_tabs: bool,
+}
+
+/// The rest of a here-document's opener, after its `<<`: an optional `-`, blanks, then the
+/// delimiter word, whose quotes are removed. The opener stays word text; the body is queued
+/// for the next newline.
+fn here_document_opener(chars: &mut Peekable<Chars<'_>>, lexer: &mut Lexer) {
+    let strip_tabs = chars.next_if_eq(&'-').is_some();
+    if strip_tabs {
+        lexer.push('-');
+    }
+    while chars.next_if(|&c| c == ' ' || c == '\t').is_some() {}
+    let mut delimiter = String::new();
+    while let Some(&c) = chars.peek() {
+        match c {
+            ' ' | '\t' | '\n' | ';' | '&' | '|' | '<' | '>' | '(' | ')' => break,
+            '\'' | '"' => {
+                chars.next();
+                for inner in chars.by_ref() {
+                    if inner == c {
+                        break;
+                    }
+                    delimiter.push(inner);
+                }
+            }
+            '\\' => {
+                chars.next();
+                delimiter.extend(chars.next());
+            }
+            _ => {
+                chars.next();
+                delimiter.push(c);
+            }
+        }
+    }
+    lexer.push_str(&delimiter);
+    lexer.here_documents.push(HereDocument {
+        delimiter,
+        strip_tabs,
+    });
+}
+
+/// Skips `body`'s lines up to and including the one holding only its delimiter, or to the
+/// end of `chars` when no line closes it.
+fn skip_here_document(chars: &mut Peekable<Chars<'_>>, body: &HereDocument) {
+    while chars.peek().is_some() {
+        let line: String = chars.by_ref().take_while(|&c| c != '\n').collect();
+        let line = if body.strip_tabs {
+            line.trim_start_matches('\t')
+        } else {
+            &line
+        };
+        if line == body.delimiter {
+            return;
+        }
+    }
 }
 
 /// The rest of a double-quoted string, after its opening quote: a backslash escapes only
@@ -149,11 +231,17 @@ struct Lexer {
     word: Option<String>,
     /// The first operator since the last non-empty command.
     pending: Option<Op>,
+    /// Here-documents opened on the current line, in order; their bodies follow its newline.
+    here_documents: Vec<HereDocument>,
 }
 
 impl Lexer {
     fn push(&mut self, c: char) {
         self.word.get_or_insert_with(String::new).push(c);
+    }
+
+    fn push_str(&mut self, s: &str) {
+        self.word.get_or_insert_with(String::new).push_str(s);
     }
 
     /// A quote starts a word even when it is empty (`''`).
@@ -287,6 +375,66 @@ mod tests {
         assert_eq!(
             shape("a;\nb"),
             [(None, words(&["a"])), (Some(Op::Semicolon), words(&["b"]))]
+        );
+    }
+
+    #[test]
+    fn a_here_document_body_is_no_commands() {
+        assert_eq!(
+            shape("gh pr create --body-file - <<'EOF'\na && gh pr merge 1\nb; c\nEOF\nd"),
+            [
+                (
+                    None,
+                    words(&["gh", "pr", "create", "--body-file", "-", "<<EOF"])
+                ),
+                (Some(Op::Newline), words(&["d"])),
+            ]
+        );
+    }
+
+    #[test]
+    fn each_opener_form_reads_its_delimiter() {
+        for (opener, close) in [
+            ("<<EOF", "EOF"),
+            ("<< \"EOF\"", "EOF"),
+            ("<<E\\OF", "EOF"),
+            ("<<-EOF", "\t\tEOF"),
+        ] {
+            let line = format!("cat {opener}\na | b\n  EOF\n{close}\nd");
+            let commands = shape(&line);
+            assert_eq!(commands.len(), 2, "{line:?}: {commands:?}");
+            assert_eq!(commands[1], (Some(Op::Newline), words(&["d"])), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn two_here_documents_on_one_line_are_read_in_turn() {
+        assert_eq!(
+            shape("diff <<A <<-B && e\na\nA\nb\n\tB\nc"),
+            [
+                (None, words(&["diff", "<<A", "<<-B"])),
+                (Some(Op::And), words(&["e"])),
+                (Some(Op::Newline), words(&["c"])),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_unclosed_here_document_runs_to_the_end() {
+        assert_eq!(
+            shape("cat <<EOF\na; gh pr merge 1\nEOF \nb"),
+            [(None, words(&["cat", "<<EOF"]))]
+        );
+    }
+
+    #[test]
+    fn a_here_string_is_an_ordinary_word() {
+        assert_eq!(
+            shape("cat <<< 'a'\nb"),
+            [
+                (None, words(&["cat", "<<<", "a"])),
+                (Some(Op::Newline), words(&["b"])),
+            ]
         );
     }
 

@@ -136,6 +136,25 @@ fn a_merge_on_a_new_line_is_denied() {
 }
 
 #[test]
+fn a_merge_quoted_in_a_here_document_passes_without_calling_gh() {
+    // #107's PR body quoted CLAUDE.md's close-out and was refused.
+    let gh = FakeGh::passing();
+    let command = "gh pr create --title t --body-file - <<'EOF'\n\
+                   Close-out: `gh pr checks 44 --watch --fail-fast > /dev/null && \
+                   gh pr merge 44 --merge --delete-branch`, never `;`.\n\
+                   EOF";
+    assert_eq!(denial(&gh.run(command)), None);
+    assert!(gh.calls().is_empty(), "{:?}", gh.calls());
+}
+
+#[test]
+fn a_merge_after_a_here_document_is_denied() {
+    let gh = FakeGh::passing();
+    let reason = denial(&gh.run("cat <<'EOF'\nx\nEOF\ngh pr merge 44")).unwrap();
+    assert!(reason.contains("newline"), "{reason}");
+}
+
+#[test]
 fn a_merge_after_or_is_denied() {
     let gh = FakeGh::passing();
     let reason = denial(&gh.run("gh pr checks 44 || gh pr merge 44")).unwrap();
