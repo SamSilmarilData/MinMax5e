@@ -6,6 +6,10 @@
 //! than drawn from what another part came out as, so each part shrinks on its own: a
 //! failing kit shrinks towards one attack, one row, no riders and no slots.
 //!
+//! A test that needs kits of some size asks for them with [`kits_of`] and a [`Sizes`],
+//! rather than discarding the kits that lack them: proptest gives up on a test that
+//! discards most of what it generates.
+//!
 //! A row's numbers keep a better outcome at least as good as a worse one, as a weapon's
 //! do: a miss deals a flat amount no greater than a hit's flat part, and a crit rolls a
 //! hit's dice twice. A rider's numbers are freer, so the kinds the catalogue excludes from
@@ -19,9 +23,15 @@ use mm_engine::{
     AttackSource, CombatKit, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
     RiderShape, RowParams, RowShape, SlotShape,
 };
+use std::ops::RangeInclusive;
+
 use proptest::array::uniform;
 use proptest::collection::vec;
 use proptest::prelude::*;
+
+/// The most rows a generated kit has: the Attack action's, and the crit-gated Bonus
+/// Action attack's.
+pub const MAX_GENERATED_ROWS: usize = 2;
 
 /// The most riders a generated kit has.
 pub const MAX_GENERATED_RIDERS: usize = 2;
@@ -32,29 +42,77 @@ pub const MAX_GENERATED_SLOT_LEVEL: usize = 2;
 /// The most slots a generated kit has at one level.
 pub const MAX_GENERATED_SLOTS: u8 = 2;
 
-/// Generated kits: a Kit Shape and Kit Params that fit it, with default labels.
+/// How large a generated kit is: how many of each part it has.
+#[derive(Debug, Clone)]
+pub struct Sizes {
+    /// Attack rows: 1 for the Attack action's alone, 2 with the crit-gated Bonus Action
+    /// attack's.
+    pub rows: RangeInclusive<usize>,
+    /// Riders, up to [`MAX_GENERATED_RIDERS`].
+    pub riders: RangeInclusive<usize>,
+    /// Slot levels the kit has slots at (each with 0 to [`MAX_GENERATED_SLOTS`]).
+    pub slot_levels: RangeInclusive<usize>,
+}
+
+/// Every size a generated kit can have.
+impl Default for Sizes {
+    fn default() -> Sizes {
+        Sizes {
+            rows: 1..=MAX_GENERATED_ROWS,
+            riders: 0..=MAX_GENERATED_RIDERS,
+            slot_levels: 0..=MAX_GENERATED_SLOT_LEVEL,
+        }
+    }
+}
+
+/// Generated kits of every size: a Kit Shape and Kit Params that fit it, with default
+/// labels.
 pub fn kits() -> impl Strategy<Value = CombatKit> {
-    (kit_shapes(), params_parts()).prop_map(|(shape, parts)| CombatKit {
+    kits_of(Sizes::default())
+}
+
+/// Generated kits of `sizes`.
+///
+/// # Panics
+/// If a range of `sizes` is empty or reaches outside [`Sizes::default`]'s.
+pub fn kits_of(sizes: Sizes) -> impl Strategy<Value = CombatKit> {
+    let all = Sizes::default();
+    let within = |range: &RangeInclusive<usize>, of: &RangeInclusive<usize>| {
+        !range.is_empty() && of.contains(range.start()) && of.contains(range.end())
+    };
+    assert!(
+        within(&sizes.rows, &all.rows)
+            && within(&sizes.riders, &all.riders)
+            && within(&sizes.slot_levels, &all.slot_levels),
+        "sizes {sizes:?} reach outside {all:?}"
+    );
+    (kit_shapes_of(sizes), params_parts()).prop_map(|(shape, parts)| CombatKit {
         params: parts.fit(&shape),
         shape,
         labels: KitLabels::default(),
     })
 }
 
-/// Generated Kit Shapes: one or two attacks an Attack action, a crit-gated Bonus Action
-/// attack or not, up to [`MAX_GENERATED_RIDERS`] riders that each row triggers or not, and spell
-/// slots under a generated [`resource_decls`] declaration.
+/// Generated Kit Shapes of every size: one or two attacks an Attack action, a crit-gated
+/// Bonus Action attack or not, up to [`MAX_GENERATED_RIDERS`] riders that each row triggers
+/// or not, and spell slots under a generated [`resource_decls`] declaration.
 pub fn kit_shapes() -> impl Strategy<Value = KitShape> {
+    kit_shapes_of(Sizes::default())
+}
+
+/// Generated Kit Shapes of `sizes`.
+fn kit_shapes_of(sizes: Sizes) -> impl Strategy<Value = KitShape> {
     (
         1..=2_u8,
-        any::<bool>(),
-        uniform::<_, ROWS>(row_parts()),
-        vec(rider_shapes(), 0..=MAX_GENERATED_RIDERS),
-        vec(0..=MAX_GENERATED_SLOTS, 0..=MAX_GENERATED_SLOT_LEVEL),
+        sizes.rows,
+        uniform::<_, MAX_GENERATED_ROWS>(row_parts()),
+        vec(rider_shapes(), sizes.riders),
+        vec(0..=MAX_GENERATED_SLOTS, sizes.slot_levels),
         resource_decls(),
     )
         .prop_map(
-            |(attacks_per_action, bonus_row, row_parts, riders, per_level, decl)| {
+            |(attacks_per_action, rows, row_parts, riders, per_level, decl)| {
+                let bonus_row = rows == MAX_GENERATED_ROWS;
                 let row = |parts: &RowParts, source, crit_offers| RowShape {
                     source,
                     crit_offers,
@@ -158,14 +216,10 @@ fn row_parts() -> impl Strategy<Value = RowParts> {
     })
 }
 
-/// The most rows a generated kit has: the Attack action's, and the crit-gated Bonus
-/// Action attack's.
-const ROWS: usize = 2;
-
 /// The numbers for the largest shape, cut to fit a smaller one.
 #[derive(Debug, Clone)]
 struct ParamsParts {
-    rows: [RowParams; ROWS],
+    rows: [RowParams; MAX_GENERATED_ROWS],
     /// Per rider, its damage with each slot level.
     riders: [[OutcomeDamage; MAX_GENERATED_SLOT_LEVEL]; MAX_GENERATED_RIDERS],
 }

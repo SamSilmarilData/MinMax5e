@@ -14,7 +14,7 @@ use mm_engine::{
     RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::relations::{self, Relation};
-use mm_testkit::strategy;
+use mm_testkit::strategy::{self, Sizes};
 use mm_testkit::tolerance::{self, assert_at_least, assert_close};
 use proptest::prelude::*;
 use proptest::test_runner::{TestError, TestRunner};
@@ -103,10 +103,9 @@ proptest! {
 
     #[test]
     fn one_more_slot_of_any_level_never_lowers_optimal_e(
-        kit in strategy::kits(),
+        kit in strategy::kits_of(Sizes { slot_levels: 1..=2, ..Sizes::default() }),
         level in any::<prop::sample::Index>(),
     ) {
-        prop_assume!(!kit.shape.slots.per_level.is_empty());
         prop_assume!(relations::of_kit(&kit.shape).contains(&Relation::ExtraSlot));
         let mut more = kit.clone();
         let per_level = &mut more.shape.slots.per_level;
@@ -132,11 +131,10 @@ proptest! {
 
     #[test]
     fn more_rider_damage_never_lowers_optimal_e(
-        kit in strategy::kits(),
+        kit in strategy::kits_of(Sizes { riders: 1..=2, ..Sizes::default() }),
         rider in any::<prop::sample::Index>(),
         extra in 1..=3_i32,
     ) {
-        prop_assume!(!kit.shape.riders.is_empty());
         let rider = rider.index(kit.shape.riders.len());
         prop_assume!(relations::of_rider(&kit.shape.riders[rider]).contains(&Relation::MoreRiderDamage));
         let mut more = kit.clone();
@@ -150,13 +148,16 @@ proptest! {
 
     #[test]
     fn enabling_a_rider_on_a_row_never_lowers_optimal_e(
-        kit in strategy::kits(),
+        kit in strategy::kits_of(Sizes { riders: 1..=2, ..Sizes::default() }),
         rider in any::<prop::sample::Index>(),
         row in any::<prop::sample::Index>(),
     ) {
-        prop_assume!(!kit.shape.riders.is_empty());
-        let rider = rider.index(kit.shape.riders.len());
-        prop_assume!(relations::of_rider(&kit.shape.riders[rider]).contains(&Relation::EnableRider));
+        // Pick among the riders that declare it, so few kits are discarded.
+        let declaring: Vec<usize> = (0..kit.shape.riders.len())
+            .filter(|&r| relations::of_rider(&kit.shape.riders[r]).contains(&Relation::EnableRider))
+            .collect();
+        prop_assume!(!declaring.is_empty());
+        let rider = declaring[rider.index(declaring.len())];
         let row = row.index(kit.shape.rows.len());
         let index = u8::try_from(rider).expect("a few riders");
         let mut without = kit.clone();
@@ -167,8 +168,9 @@ proptest! {
     }
 
     #[test]
-    fn enabling_the_crit_gated_attack_never_lowers_optimal_e(kit in strategy::kits()) {
-        prop_assume!(kit.shape.rows.len() == 2);
+    fn enabling_the_crit_gated_attack_never_lowers_optimal_e(
+        kit in strategy::kits_of(Sizes { rows: 2..=2, ..Sizes::default() }),
+    ) {
         prop_assume!(relations::of_row(&kit.shape.rows[1]).contains(&Relation::EnableOfferedAttack));
         let mut without = kit.clone();
         without.shape.rows[0].crit_offers = None;
