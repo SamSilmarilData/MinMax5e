@@ -89,7 +89,6 @@ pub fn package_manifest(name: &str, rest: &str) -> String {
 /// The usual workspace-member fields: unpublished and MIT.
 pub const MEMBER_FIELDS: &str = "publish = false\nlicense = \"MIT\"\n";
 
-/// The repository root: the parent of the xtask crate's directory.
 /// Every file and directory under `dir`, recursively.
 pub fn walk(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -103,6 +102,7 @@ pub fn walk(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// The repository root: the parent of the xtask crate's directory.
 pub fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
