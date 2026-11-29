@@ -264,8 +264,9 @@ pub fn compile<R: Ruleset>(
         ability,
     };
 
-    // Row 0 is the Attack action. A crit-gated Bonus Action attack, if any rider offers
-    // one, is row `BONUS_ROW`, with the same weapon.
+    // Row 0 is the Attack action, and the only one: the relation catalogue's declarations
+    // rest on that (`mm_testkit::relations`, premise 3). A crit-gated Bonus Action attack,
+    // if any rider offers one, is row `BONUS_ROW`, with the same weapon.
     let offered_by = gained
         .riders
         .iter()

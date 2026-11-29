@@ -21,8 +21,10 @@ use mm_engine::{
     AttackSource, CombatKit, KitLabels, KitParams, KitShape, LaneResult, Mode, OutcomeDamage,
     RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
+use mm_testkit::fixtures;
 use mm_testkit::relations::{self, Relation};
 use mm_testkit::strategy::{self, Sizes};
+use mm_testkit::test_rules::TestRules;
 use mm_testkit::tolerance::{self, assert_at_least, assert_close};
 use proptest::prelude::*;
 use proptest::test_runner::{TestError, TestRunner};
@@ -75,6 +77,45 @@ fn one_more_to_hit(kit: &CombatKit) -> CombatKit {
 fn assert_never_lower(what: &str, more: &[LaneResult], less: &[LaneResult]) {
     for (more, less) in more.iter().zip(less) {
         assert_at_least(&format!("{what}, AC {}", more.ac), more.dpr, less.dpr);
+    }
+}
+
+/// Asserts premises 2 and 3 of [`relations`]' module doc on `kit`: every row and rider deals
+/// at least as much on a crit as on a hit, in E, and the kit has one Attack-action row.
+fn assert_catalogue_premises(what: &str, kit: &CombatKit) {
+    for (row, params) in kit.params.rows.iter().enumerate() {
+        assert_at_least(
+            &format!("{what}, row {row}: E on a crit"),
+            params.crit.mean(),
+            params.hit.mean(),
+        );
+    }
+    for (rider, params) in kit.params.riders.iter().enumerate() {
+        for (entry, damage) in params.by_level.iter().enumerate() {
+            assert_at_least(
+                &format!("{what}, rider {rider}, entry {entry}: E on a crit"),
+                damage.crit.mean(),
+                damage.hit.mean(),
+            );
+        }
+    }
+    let attack_action_rows = kit
+        .shape
+        .rows
+        .iter()
+        .filter(|row| row.source == AttackSource::AttackAction)
+        .count();
+    assert_eq!(attack_action_rows, 1, "{what}: Attack-action rows");
+}
+
+#[test]
+fn compiled_fixture_kits_have_the_properties_the_catalogue_rests_on() {
+    for build in fixtures::builds() {
+        assert_catalogue_premises(&build, &fixtures::kit(&build));
+    }
+    for build in fixtures::builds_under::<TestRules>() {
+        let kit = fixtures::kit_under::<TestRules>(&build);
+        assert_catalogue_premises(&format!("{build} under TestRules"), &kit);
     }
 }
 
@@ -186,32 +227,8 @@ proptest! {
     }
 
     #[test]
-    fn generated_kits_have_the_properties_the_catalogue_rests_on(
-        kit in strategy::kits(),
-    ) {
-        // `relations`' module doc: every row and rider deals at least as much on a crit as
-        // on a hit, or a better roll can turn a hit into a crit worth less; and one
-        // Attack-action row, so a crit's own row triggers whatever a hit or miss would keep
-        // the Bonus Action for.
-        for (row, params) in kit.params.rows.iter().enumerate() {
-            assert_at_least(&format!("row {row}: E on a crit"), params.crit.mean(), params.hit.mean());
-        }
-        for (rider, params) in kit.params.riders.iter().enumerate() {
-            for (entry, damage) in params.by_level.iter().enumerate() {
-                assert_at_least(
-                    &format!("rider {rider}, entry {entry}: E on a crit"),
-                    damage.crit.mean(),
-                    damage.hit.mean(),
-                );
-            }
-        }
-        let attack_action_rows = kit
-            .shape
-            .rows
-            .iter()
-            .filter(|row| row.source == AttackSource::AttackAction)
-            .count();
-        prop_assert_eq!(attack_action_rows, 1);
+    fn generated_kits_have_the_properties_the_catalogue_rests_on(kit in strategy::kits()) {
+        assert_catalogue_premises("a generated kit", &kit);
     }
 
     #[test]

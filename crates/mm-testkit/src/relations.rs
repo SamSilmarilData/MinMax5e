@@ -1,33 +1,49 @@
 //! The metamorphic relation catalogue (ADR-0056; research 15 §1): the relations between
 //! two evaluations that hold with no expected value, and which content kinds declare them.
+//! This doc is the one home of the argument behind the declarations: the ADR, the
+//! strategies and the tests link here rather than restate it.
 //!
-//! A relation holds in the reals for every kit made only of kinds that declare it, given
-//! two things compiled kits and generated ones ([`crate::strategy`]) both have: every row
-//! and rider deals at least as much on a crit as on a hit, in E (crits double dice), and
-//! the kit has one Attack-action row. Some content can lower E without a bug (research 15
-//! §1, "Where they stop holding"), so each kind declares only what its own rules
-//! guarantee:
+//! Some content can lower E without a bug (research 15 §1, "Where they stop holding"), so
+//! each kind declares only what its own rules guarantee. A relation holds in the reals for
+//! every kit made only of kinds that declare it, given three premises:
+//!
+//! 1. **A better roll only moves chance up.** One more to-hit, one less AC, and the
+//!    advantage that more hits grant only move chance up from miss to hit to crit: a miss
+//!    never grows likelier and a crit never less likely. Pinned in
+//!    `crates/mm-dice/tests/d20.rs` by
+//!    `a_better_roll_never_makes_a_miss_likelier_or_a_crit_less_likely`, over to-hit, crit
+//!    range and roll mode, and carried to one less AC by
+//!    `one_more_to_hit_equals_one_less_ac_bit_for_bit`.
+//! 2. **A crit pays at least a hit.** Every row and rider deals at least as much on a crit
+//!    as on a hit, in E (crits double dice).
+//! 3. **One Attack-action row.** A kit has exactly one row whose source is the Attack
+//!    action.
+//!
+//! Premises 2 and 3 are pinned in `crates/mm-engine/tests/relations.rs`, on generated kits
+//! by `generated_kits_have_the_properties_the_catalogue_rests_on` and on every compiled
+//! fixture kit by `compiled_fixture_kits_have_the_properties_the_catalogue_rests_on`.
 //!
 //! - **Rows** ([`of_row`]) declare every kit-wide relation, except that a row whose hit
 //!   grants advantage carries that advantage past the turn, so it does not declare
 //!   [`Relation::SustainedIsOneRound`]. A crit-gated Bonus Action row also declares that
 //!   enabling it is never worse: taking it is the Policy's choice.
 //! - **Riders** ([`of_rider`]) declare a better roll never worse only if they cannot make a
-//!   worse outcome worth more than a better one. A better roll (to-hit + 1, AC − 1, and the
-//!   advantage that more hits grant) only moves chance up from miss to hit to crit: a miss
-//!   never grows likelier and a crit never less likely. So a rider that a miss triggers
-//!   declares neither: it pays for missing. Nor does a mandatory one triggered by a hit
-//!   that costs something or is limited: it must take the first hit, which may spend what
-//!   a later crit would pay more for. A mandatory crit rider declares both. A limited one
-//!   pays the same on any crit, and once used it forces nothing. One that costs the Bonus
-//!   Action, limited or not, still leaves a crit worth at least a hit or a miss. The Bonus
-//!   Action either of those keeps can go only to a rider on that roll or a later hit or
-//!   crit (a miss rider declares neither relation, so is not in the kit), since a crit's
-//!   offered attack waits behind the mandatory rider. With one Attack-action row, the
-//!   crit's own row triggers that rider, so the crit can pay for it now, for at least as
-//!   much. Searches over kits whose riders deal less on a crit found no counterexample, but
-//!   the declaration is not claimed outside those two things. Enabling a rider on a row is
-//!   never worse unless it is mandatory and limited or costly.
+//!   worse outcome worth more than a better one, since by premise 1 that is all a better
+//!   roll can do to them. So a rider that a miss triggers declares neither: it pays for
+//!   missing. Nor does a mandatory one triggered by a hit that costs something or is
+//!   limited: it must take the first hit, which may spend what a later crit would pay more
+//!   for. A mandatory crit rider declares both. A limited one pays the same on any crit,
+//!   and once used it forces nothing. One that costs the Bonus Action, limited or not,
+//!   still leaves a crit worth at least a hit or a miss. The Bonus Action either of those
+//!   keeps can go only to a rider on that roll or a later hit or crit (a miss rider
+//!   declares neither relation, so is not in the kit), since a crit's offered attack waits
+//!   behind the mandatory rider. By premise 3 the crit's own row triggers that rider, so
+//!   the crit can pay for it now, and by premise 2 for at least as much. Enabling a rider
+//!   on a row is never worse unless it is mandatory and limited or costly.
+//!
+//!   Unpinned: searches over generated kits, and over hand-shaped kits whose riders deal
+//!   less on a crit, with spend caps of 1 and 2 (#58), found no counterexample. No test
+//!   keeps them, so the declaration is not claimed without premises 2 and 3.
 //!
 //!   "Mandatory" means the engine can force it. The turn state machine never makes a rider
 //!   spend a spell slot, so a rider that costs one is the Policy's choice, whatever its
