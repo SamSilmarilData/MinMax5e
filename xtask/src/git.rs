@@ -127,6 +127,28 @@ fn ls_files(root: &Path, args: &[&str]) -> Result<Vec<String>> {
         .collect())
 }
 
+/// The paths a commit at `root` would change: those whose staged contents differ from HEAD.
+pub fn staged_paths(root: &Path) -> Result<Vec<String>> {
+    let output = Command::new("git")
+        .args(["diff", "--cached", "--name-only", "-z"])
+        .current_dir(root)
+        .output()
+        .context("running git diff --cached")?;
+    if !output.status.success() {
+        bail!(
+            "git diff --cached failed in {}: {}",
+            root.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    Ok(output
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| String::from_utf8_lossy(entry).into_owned())
+        .collect())
+}
+
 /// The repository's `core.hooksPath` setting, if any.
 pub fn hooks_path(root: &Path) -> Result<Option<String>> {
     let output = Command::new("git")

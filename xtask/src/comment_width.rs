@@ -23,6 +23,9 @@ use crate::Outcome;
 use crate::git::tracked_files;
 use crate::report::{Check as _, Report, at_line, lines};
 
+/// The guard's name, as its subcommand and its report give it.
+pub const NAME: &str = "comment-width";
+
 /// rustfmt's default `max_width`, which this repository keeps.
 const WIDTH: usize = 100;
 
@@ -48,7 +51,7 @@ impl crate::report::Check for Check {
 
 /// Checks every tracked Rust file in the repository at `root`.
 pub fn run(root: &Path) -> Result<Outcome> {
-    let mut report = Report::new("comment-width");
+    let mut report = Report::new(NAME);
     let mut checked = 0;
     for file in tracked_files(root)? {
         let rust = Path::new(&file.path)

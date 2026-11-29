@@ -1,21 +1,11 @@
 //! Repository guards, run as `cargo xtask <command>`.
 //!
-//! - `deps`: the crate dependency rules of ADR-0034, checked against `cargo metadata`.
-//! - `leak-scan`: no upstream rules data in tracked files (ADR-0028).
-//! - `adr-check`: accepted ADRs change only by dated amendment.
-//! - `glossary`: content kind names use no term GLOSSARY.md avoids.
-//! - `comment-width`: Rust comments wrap at 100 columns, as rustfmt does code.
-//! - `xhash`: evaluation gives the same bits natively and in WebAssembly (ADR-0050).
-//! - `wasm`: every crate but the native CLI and xtask builds for the browser (ADR-0042),
-//!   and simd128 reaches wasm builds.
-//!
-//! `leak-scan`, `glossary` and `comment-width` read tracked files as staged in the git
-//! index, which is what a commit records, so an edit counts once it is staged. The
-//! pre-commit hook in `.githooks` runs them, with the other fast guards, at that moment,
-//! and `wasm` when a staged change touches the build configuration (the hook lists the
-//! files).
+//! The README's guard table lists the guards, where each runs, and what it checks; each
+//! guard's module doc holds its scope. `cargo xtask check` runs the fast ones, as the
+//! pre-commit hook in `.githooks` does before every commit.
 
 mod adr;
+mod check;
 mod comment_width;
 mod content_id;
 mod deps;
@@ -40,6 +30,12 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Run the fast guards in the pre-commit hook's order, stopping at the first failure.
+    Check {
+        /// The git working tree to check; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Check the crate dependency rules (ADR-0034) against `cargo metadata`.
     Deps {
         /// The workspace manifest to check; defaults to this repository's.
@@ -108,6 +104,7 @@ fn main() -> ExitCode {
             wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
         }
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
+        Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
     };
     match result {
         Ok(Outcome::Clean) => ExitCode::SUCCESS,
@@ -129,4 +126,26 @@ enum Outcome {
 /// The repository root: the parent of this crate's directory.
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory as _;
+
+    use super::{Cli, adr, comment_width, deps, glossary, leak, wasm};
+
+    #[test]
+    fn each_guard_name_is_its_subcommand() {
+        let cli = Cli::command();
+        for name in [
+            adr::NAME,
+            comment_width::NAME,
+            deps::NAME,
+            glossary::NAME,
+            leak::NAME,
+            wasm::NAME,
+        ] {
+            assert!(cli.find_subcommand(name).is_some(), "no subcommand {name}");
+        }
+    }
 }

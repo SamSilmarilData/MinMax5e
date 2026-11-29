@@ -25,6 +25,9 @@ use cargo_metadata::{Dependency, DependencyKind, MetadataCommand, Package};
 use crate::Outcome;
 use crate::report::{Check as _, Report, at_line};
 
+/// The guard's name, as its subcommand and its report give it.
+pub const NAME: &str = "deps";
+
 /// The checks `deps` runs; each names the problems it reports.
 #[derive(Debug, Clone, Copy)]
 enum Check {
@@ -277,7 +280,7 @@ pub fn run(manifest_path: &Path) -> Result<Outcome> {
     let mut scan = DepsScan {
         members: packages.iter().map(|p| p.name.as_str()).collect(),
         root: metadata.workspace_root.as_std_path(),
-        report: Report::new("deps"),
+        report: Report::new(NAME),
     };
     for package in &packages {
         scan.check_package(package)?;

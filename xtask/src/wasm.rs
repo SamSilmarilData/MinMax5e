@@ -6,9 +6,9 @@
 //! target directory, that compiles only if simd128 is enabled, for each wasm target.
 //! Cargo's errors print as cargo writes them; the report names what failed.
 //!
-//! A library crate most often stops building for wasm32 through a new dependency, so the
-//! pre-commit hook runs this guard when a staged change touches the build configuration;
-//! the hook's own pattern lists the files.
+//! A library crate most often stops building for wasm32 through a new dependency, so
+//! `check` runs this guard only when a staged change touches the build configuration, as
+//! [`touches_build_configuration`] decides.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -19,6 +19,9 @@ use cargo_metadata::MetadataCommand;
 
 use crate::Outcome;
 use crate::report::{Check as _, Report};
+
+/// The guard's name, as its subcommand and its report give it.
+pub const NAME: &str = "wasm";
 
 /// The crates that run only natively: the CLI and this dev tool.
 const NATIVE_ONLY: [&str; 2] = ["mm-cli", "xtask"];
@@ -53,6 +56,16 @@ const CANARY_MANIFEST: &str = "[package]\nname = \"wasm-canary\"\nversion = \"0.
 const CANARY_LIB: &str = "#![no_std]\n#[cfg(not(target_feature = \"simd128\"))]\n\
     compile_error!(\"simd128 is not enabled for wasm32: check .cargo/config.toml\");\n";
 
+/// Whether a change to `path`, relative to the repository root, could stop a crate building
+/// for wasm32: a manifest or lock file anywhere, the cargo config, or the pinned toolchain.
+pub fn touches_build_configuration(path: &str) -> bool {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    file == "Cargo.toml"
+        || file == "Cargo.lock"
+        || path.starts_with(".cargo/")
+        || path == "rust-toolchain.toml"
+}
+
 /// Runs the guard on the workspace of `manifest_path`.
 pub fn run(manifest_path: &Path) -> Result<Outcome> {
     let metadata = MetadataCommand::new()
@@ -63,7 +76,7 @@ pub fn run(manifest_path: &Path) -> Result<Outcome> {
     // Cargo reads its config from the directory it runs in, so run it at the root.
     let root = metadata.workspace_root.as_std_path();
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    let mut report = Report::new("wasm");
+    let mut report = Report::new(NAME);
 
     let browser: Vec<String> = metadata
         .workspace_packages()
@@ -129,4 +142,31 @@ fn cargo_check(
         .status()
         .context("running cargo check")?;
     Ok(status.success())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::touches_build_configuration;
+
+    #[test]
+    fn the_build_configuration_is_manifests_locks_cargo_config_and_the_toolchain() {
+        for path in [
+            "Cargo.toml",
+            "Cargo.lock",
+            "crates/mm-dice/Cargo.toml",
+            ".cargo/config.toml",
+            "rust-toolchain.toml",
+        ] {
+            assert!(touches_build_configuration(path), "{path}");
+        }
+        for path in [
+            "crates/mm-dice/src/lib.rs",
+            "docs/Cargo.toml.md",
+            "crates/x/.cargo/config.toml",
+            "crates/x/rust-toolchain.toml",
+            "MyCargo.toml",
+        ] {
+            assert!(!touches_build_configuration(path), "{path}");
+        }
+    }
 }
