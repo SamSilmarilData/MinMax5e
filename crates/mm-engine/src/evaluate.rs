@@ -156,12 +156,7 @@ pub fn evaluate(
     let kit = if horizons == kit.shape.horizons {
         kit
     } else {
-        let mut shape = kit.shape.clone();
-        shape.horizons = horizons;
-        grown = CombatKit {
-            shape,
-            ..kit.clone()
-        };
+        grown = kit.with_horizons(horizons);
         &grown
     };
     let nova_day = AdventuringDayModel::nova(assumptions.nova_rounds);

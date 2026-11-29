@@ -51,8 +51,8 @@ impl Default for Horizons {
 }
 
 impl Horizons {
-    /// These horizons grown to support `assumptions`: Nova up to the longer of the two,
-    /// and `assumptions`' day. Unchanged if they already support both.
+    /// These horizons made to support `assumptions`: Nova grown to the longer of the two,
+    /// and the day replaced by `assumptions`' day. Unchanged if they already support both.
     #[must_use]
     pub fn covering(&self, assumptions: &AssumptionSet) -> Horizons {
         Horizons {

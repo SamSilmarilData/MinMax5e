@@ -154,6 +154,8 @@ pub struct Edge { pub to: NodeIx, pub terms: TermRange }
 
 ### 2.3 Every horizon, via multi-root tapes [design]
 
+> *Amended 2026-11-30 ([#92](https://github.com/SamSilmarilData/MinMax5e/issues/92#issuecomment-7264546455)):* each root is keyed by the horizon as an Adventuring Day Model, not by a round count as §2.2's `roots: Box<[(u8, NodeIx)]>` sketches. A Nova of N rounds is the day of one N-round encounter with no rest, and the Sustained day gets a root of its own. A node is a state together with the boundaries still to come (turn, encounter end, short rest), so every root shares the sub-DAGs whose rest of the day matches. The Kit Shape's `Horizons` (Nova up to N, and one day) name the roots, and the `ShapeKey` covers them.
+
 A value at round r means "damage over the rounds remaining until the horizon". Canonicalisation (§3) depends on the turns remaining, so a single-root tape for horizon N doesn't contain the fresh-start state for a shorter horizon N′. The fix: trace **one root per supported horizon**. That root is the fresh, full-resource state with N′ turns left, and the sub-DAGs below it are shared. The rounds slider is then a lookup across roots. The extra cost is the nodes unique to each fresh start, and it is paid once per shape.
 
 ### 2.4 Algebras [design]

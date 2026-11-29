@@ -249,7 +249,14 @@ pub fn trace(shape: &KitShape) -> Tape {
 /// The rest of a day from some round on, by its id: the [`Boundary`] after that round, and
 /// the rest of the day after it (meaningless after [`Boundary::End`]). Two rounds of any
 /// horizons with the same boundaries still to come share an id, and so share their nodes.
-type RestOfDay = u32;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct RestOfDay(u32);
+
+impl RestOfDay {
+    fn index(self) -> usize {
+        usize::try_from(self.0).expect("a rest-of-day id fits a usize")
+    }
+}
 
 struct Tracer<'a> {
     shape: &'a KitShape,
@@ -267,13 +274,13 @@ impl Tracer<'_> {
     /// The id of the rest of `day` from its first round: built from its last round back.
     fn rest_of(&mut self, day: &AdventuringDayModel) -> RestOfDay {
         // What follows the last round's End is never read; 0 stands in for it.
-        let mut rest = 0;
+        let mut rest = RestOfDay(0);
         for round in (0..day.rounds().get()).rev() {
             let key = (Boundary::after(day, round), rest);
             let rests = &mut self.rests;
             rest = *self.rest_ids.entry(key).or_insert_with(|| {
                 rests.push(key);
-                u32_of(rests.len() - 1)
+                RestOfDay(u32_of(rests.len() - 1))
             });
         }
         rest
@@ -282,7 +289,7 @@ impl Tracer<'_> {
     /// The node of `state` with `rest` of the day still to come, tracing it and what
     /// follows it the first time it is reached.
     fn node(&mut self, rest: RestOfDay, state: TurnState) -> NodeIx {
-        let (boundary, after) = self.rests[usize::try_from(rest).expect("an id fits a usize")];
+        let (boundary, after) = self.rests[rest.index()];
         if state.ended()
             && let Some(next) = boundary.cross(self.shape, state)
         {

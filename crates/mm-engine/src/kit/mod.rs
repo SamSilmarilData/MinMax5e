@@ -55,6 +55,19 @@ impl KitLabels {
 }
 
 impl CombatKit {
+    /// This kit with its shape supporting `horizons` in place of its own: the same Kit
+    /// Params and Kit Labels, and a `ShapeKey` that covers the new horizons.
+    #[must_use]
+    pub fn with_horizons(&self, horizons: Horizons) -> CombatKit {
+        CombatKit {
+            shape: KitShape {
+                horizons,
+                ..self.shape.clone()
+            },
+            ..self.clone()
+        }
+    }
+
     /// Every Ruling the kit read, shape and params together, each with its option.
     pub fn rulings_read(&self) -> RulingSet {
         let both = self

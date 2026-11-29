@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-30 ([#92](https://github.com/SamSilmarilData/MinMax5e/issues/92#issuecomment-7264546455)):* the `ShapeKey` also covers the Kit Shape's horizons, the Nova range and the Adventuring Day Model its Tape has roots for, since two shapes that differ only in these trace different Tapes. `compile` gives every shape the default horizons. `evaluate` grows a shape to an off-grid Assumption Set's horizons before tracing, so the `ShapeKey` an Evaluation reports is the grown shape's.
+
 > *Amended 2026-11-29 (#22):* "a rider that changes which attacks exist" now also covers a rider that changes which steps are legal. A damage rider that is optional, limited or costly is applied as a turn step of its own, so the Rulings its predicate reads enter the `ShapeKey`, as do those read by a rider that grants advantage on the next attack. Only a rider whose damage folds into a row's numbers sends its Rulings to the `ParamsFp` alone.
 
 > *Amended 2026-11-28 (#21):* each key covers the Rulings read while building its own half of the kit. A Ruling read to decide a rider that changes which attacks exist enters the `ShapeKey`; one read to decide a rider's numbers enters the `ParamsFp` alone, so flipping it re-scores the kit on its existing shape (and, from step 4, its Tape) instead of tracing again. `KitKey = (ShapeKey, ParamsFp)` still covers every Ruling read. `All` and `Any` stop once their answer is known, so a Ruling behind a part that settles the predicate is not read. Flipping `R-TST-HEW-BONUS` changes the level-5 warrior's `ParamsFp` and keeps its `ShapeKey`.

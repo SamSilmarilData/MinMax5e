@@ -48,13 +48,6 @@ fn horizon_sets() -> Vec<Horizons> {
     ]
 }
 
-/// `kit` with its shape set to support `horizons`.
-fn with_horizons(kit: &CombatKit, horizons: &Horizons) -> CombatKit {
-    let mut kit = kit.clone();
-    kit.shape.horizons = horizons.clone();
-    kit
-}
-
 /// Walks every path of `tape` from `node`, in step with the turn state machine from
 /// `state` in round `round` (from 0) of `day`, and checks that each node offers exactly
 /// what `legal_steps` and `apply` allow there, and that a leaf is the day's last turn.
@@ -107,7 +100,7 @@ fn walk(
 fn every_node_under_every_root_offers_exactly_the_steps_the_turn_state_machine_allows() {
     for (build, kit) in fixture_kits() {
         for horizons in horizon_sets() {
-            let kit = with_horizons(&kit, &horizons);
+            let kit = kit.with_horizons(horizons.clone());
             let tape = tape::trace(&kit.shape);
             let start = TurnState::start(&kit.shape);
             for day in horizons.days() {
@@ -132,7 +125,7 @@ fn a_tape_has_one_root_per_horizon_its_shape_supports_and_none_for_another() {
         nova: n(3),
         ..Horizons::default()
     };
-    let tape = tape::trace(&with_horizons(&kit, &horizons).shape);
+    let tape = tape::trace(&kit.with_horizons(horizons.clone()).shape);
     // Nova over rounds 1–1, 1–2 and 1–3, and the default day of four encounters of three
     // rounds.
     let days = horizons.days();
@@ -168,7 +161,7 @@ fn assumptions_for(day: &AdventuringDayModel) -> AssumptionSet {
 fn the_moments_algebra_at_each_root_gives_the_interpreters_e_over_that_horizon_bit_for_bit() {
     for (build, kit) in fixture_kits() {
         for horizons in horizon_sets() {
-            let kit = with_horizons(&kit, &horizons);
+            let kit = kit.with_horizons(horizons.clone());
             let tape = tape::trace(&kit.shape);
             let values = tape.backward(&tape::Moments::new(&kit.params));
             for day in horizons.days() {
@@ -312,7 +305,7 @@ fn differential_kits() -> Vec<(String, CombatKit)> {
             for (i, horizons) in horizon_sets().iter().enumerate() {
                 kits.push((
                     format!("{name}, {option}, horizons {i}"),
-                    with_horizons(&kit, horizons),
+                    kit.with_horizons(horizons.clone()),
                 ));
             }
         }
