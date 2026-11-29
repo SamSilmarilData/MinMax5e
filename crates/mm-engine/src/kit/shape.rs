@@ -51,14 +51,6 @@ impl Default for Horizons {
 }
 
 impl Horizons {
-    /// Exactly the horizons `assumptions` asks for: its Nova horizon and its day.
-    pub fn of(assumptions: &AssumptionSet) -> Horizons {
-        Horizons {
-            nova: assumptions.nova_rounds,
-            day: assumptions.adventuring_day.clone(),
-        }
-    }
-
     /// These horizons grown to support `assumptions`: Nova up to the longer of the two,
     /// and `assumptions`' day. Unchanged if they already support both.
     #[must_use]

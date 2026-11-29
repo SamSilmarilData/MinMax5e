@@ -1,6 +1,5 @@
 ---
 source: crates/mm-cli/tests/evaluate.rs
-assertion_line: 260
 expression: keys
 ---
 {

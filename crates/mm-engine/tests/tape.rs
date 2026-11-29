@@ -44,7 +44,7 @@ fn horizon_sets() -> Vec<Horizons> {
             nova: n(3),
             ..Horizons::default()
         },
-        Horizons::of(&hand_count),
+        Horizons::default().covering(&hand_count),
     ]
 }
 
@@ -151,8 +151,8 @@ fn a_tape_has_one_root_per_horizon_its_shape_supports_and_none_for_another() {
     assert_eq!(tape.root(&AdventuringDayModel::nova(n(4))), None);
 }
 
-/// The interpreter's assumptions for `day` against AC 16: a Nova over `day` if it is one
-/// encounter without rests, and `day` as the Adventuring Day Model either way.
+/// Assumptions against AC 16 with `day` as the Adventuring Day Model, and a Nova as long
+/// as the day. The tests read only Sustained, the interpreter's run over `day`.
 fn assumptions_for(day: &AdventuringDayModel) -> AssumptionSet {
     AssumptionSet {
         nova_rounds: day.rounds(),
