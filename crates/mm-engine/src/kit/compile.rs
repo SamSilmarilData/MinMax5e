@@ -1,5 +1,4 @@
-//! Compiling a Build into a Combat Kit, split into Kit Shape and Kit Params, with Kit Labels
-//! beside them (ADR-0047).
+//! Compiling a Build into a Combat Kit.
 //!
 //! Compile reads the active Rulings through a recorder (ADR-0052). Each half of the kit
 //! keeps the Rulings read while deciding it, with the option each had, and its fingerprint
@@ -9,171 +8,21 @@
 //! one read to decide a rider whose numbers fold into a row's damage enters the
 //! `ParamsFp`.
 
-use mm_core::effect::{Cost, Fact, Grant, Limit, Op, Pred, Rider, Spellcasting, Stage};
+use mm_core::effect::{Cost, Fact, Grant, Op, Pred, Rider, Spellcasting, Stage};
 use mm_core::kind::{self, Kind};
 use mm_core::records::{DiceTerm, WeaponRecord};
 use mm_core::{
-    AbilityScores, Build, BuildError, ContentId, Fp, FpHasher, Refresh, ResourceDecl, Ruleset,
-    RulingError, RulingId, RulingOptionId, RulingSet,
+    AbilityScores, Build, BuildError, ContentId, ResourceDecl, Ruleset, RulingError, RulingId,
+    RulingOptionId, RulingSet,
 };
 use mm_dice::Pmf;
 use mm_load::{FeaturesKind, Pack};
 
+use super::{
+    AttackSource, CombatKit, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
+    RiderShape, RowParams, RowShape, SlotShape,
+};
 use crate::turn::{MAX_RIDERS, MAX_SLOT_LEVEL};
-
-/// A Build compiled for evaluation: its structure and its numbers, with names to show
-/// them by.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CombatKit {
-    pub shape: KitShape,
-    pub params: KitParams,
-    pub labels: KitLabels,
-}
-
-/// What to call the rows and riders of a [`KitShape`] when showing a Turn Plan. Neither
-/// fingerprint covers them: they change no result (ADR-0047 amendment).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct KitLabels {
-    /// One per row of the shape: how its attack is made.
-    pub rows: Vec<String>,
-    /// One per rider of the shape: the feature that grants it.
-    pub riders: Vec<String>,
-}
-
-impl KitLabels {
-    /// The name of row `row`, or its index if it has none.
-    pub fn row(&self, row: u8) -> String {
-        self.rows
-            .get(usize::from(row))
-            .cloned()
-            .unwrap_or_else(|| format!("row {row}"))
-    }
-
-    /// The name of rider `rider`, or its index if it has none.
-    pub fn rider(&self, rider: u8) -> String {
-        self.riders
-            .get(usize::from(rider))
-            .cloned()
-            .unwrap_or_else(|| format!("rider {rider}"))
-    }
-}
-
-/// What decides which turn states exist and which steps are legal (architecture §2.1).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KitShape {
-    /// Attacks one Attack action grants (at least 1).
-    pub attacks_per_action: u8,
-    /// The ways the character can attack, one row each.
-    pub rows: Vec<RowShape>,
-    /// The riders applied as steps of their own after a roll resolves, because applying
-    /// them is a choice, is limited or has a cost. Rows name the ones their rolls trigger.
-    pub riders: Vec<RiderShape>,
-    pub slots: SlotShape,
-    /// The Rulings read while deciding the shape, each with the option it had.
-    pub rulings: RulingSet,
-}
-
-/// One attack row's structure.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RowShape {
-    pub source: AttackSource,
-    /// The row a crit with this row offers immediately after it, if any.
-    pub crit_offers: Option<u8>,
-    /// The riders of the [`KitShape`], by index, that this row's rolls can trigger.
-    pub riders: Vec<u8>,
-    /// Whether a hit with this row grants advantage on the next attack roll, this turn or
-    /// the next (a Vex-like mastery property).
-    pub hit_grants_advantage: bool,
-}
-
-/// A rider applied as a step of its own: when it is triggered, and what limits and costs
-/// it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RiderShape {
-    /// The outcome that triggers it: a hit (crits included), a crit or a miss.
-    pub on: Stage,
-    /// Whether applying it is the Policy's choice. One that is not must be applied to
-    /// every roll it is triggered by, while its limit allows.
-    pub optional: bool,
-    pub limit: Option<Limit>,
-    pub costs: Vec<Cost>,
-}
-
-/// The spell slots the kit can spend.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SlotShape {
-    /// Slots at each level when the fight starts: entry `level − 1`, up to level
-    /// [`MAX_SLOT_LEVEL`].
-    pub per_level: Vec<u8>,
-    /// The most slots one turn may spend: the Ruleset's spend cap (1 under the 2024
-    /// one-slot rule).
-    pub spend_cap_per_turn: u8,
-    /// The rest that restores spent slots: the Ruleset's refresh point (a long rest for
-    /// 2024 spell slots). Sustained mode restores them at the Adventuring Day Model's
-    /// short rests only if it is [`Refresh::ShortRest`].
-    pub refresh: Refresh,
-}
-
-/// No slots. Their refresh point is then moot, so it is a long rest.
-impl Default for SlotShape {
-    fn default() -> SlotShape {
-        SlotShape {
-            per_level: Vec::new(),
-            spend_cap_per_turn: 0,
-            refresh: Refresh::LongRest,
-        }
-    }
-}
-
-/// What lets an attack be made (ADR-0012).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AttackSource {
-    /// An attack made as part of the Attack action.
-    AttackAction,
-    /// A Bonus Action attack a crit offers, taken immediately after it or not at all.
-    BonusActionAfterCrit,
-}
-
-/// The numbers evaluated over a Kit Shape: one entry per row of the shape.
-#[derive(Debug, Clone, PartialEq)]
-pub struct KitParams {
-    pub rows: Vec<RowParams>,
-    /// One entry per rider of the shape.
-    pub riders: Vec<RiderParams>,
-    /// The Rulings read while working out the numbers, each with the option it had.
-    pub rulings: RulingSet,
-}
-
-/// One attack row's numbers (ADR-0047): the roll, and each outcome's Damage Distribution.
-/// The backward pass reads their moments; the forward pass, the distributions themselves.
-#[derive(Debug, Clone, PartialEq)]
-pub struct RowParams {
-    pub to_hit: i32,
-    /// The lowest natural roll that crits.
-    pub crit_on: i32,
-    /// The damage of a miss, such as Graze damage.
-    pub miss: Pmf,
-    /// The damage of a hit that is not a crit.
-    pub hit: Pmf,
-    /// The damage of a crit.
-    pub crit: Pmf,
-}
-
-/// The damage one rider of the shape adds.
-#[derive(Debug, Clone, PartialEq)]
-pub struct RiderParams {
-    /// Entry 0 for a rider that spends no spell slot; otherwise entry `level − 1` for a
-    /// slot of that level, one per level the kit's slots have.
-    pub by_level: Vec<OutcomeDamage>,
-}
-
-/// Damage by the outcome of the roll it is applied to.
-#[derive(Debug, Clone, PartialEq)]
-pub struct OutcomeDamage {
-    pub miss: Pmf,
-    pub hit: Pmf,
-    pub crit: Pmf,
-}
 
 /// Why a Build does not compile.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -796,119 +645,4 @@ struct FlatDamage {
     miss: i32,
     hit: i32,
     crit: i32,
-}
-
-impl CombatKit {
-    /// Every Ruling the kit read, shape and params together, each with its option.
-    pub fn rulings_read(&self) -> RulingSet {
-        let both = self
-            .shape
-            .rulings
-            .chosen
-            .iter()
-            .chain(&self.params.rulings.chosen);
-        RulingSet {
-            chosen: both
-                .map(|(id, option)| (id.clone(), option.clone()))
-                .collect(),
-        }
-    }
-}
-
-impl KitShape {
-    /// The `ShapeKey`: a fingerprint of everything in the shape, the Rulings it read
-    /// included. Equal shapes give equal keys.
-    pub fn key(&self) -> Fp {
-        let mut h = FpHasher::new("mm-engine/ShapeKey/5");
-        hash_rulings(&mut h, &self.rulings);
-        h.u64(u64::from(self.attacks_per_action))
-            .u64(self.rows.len() as u64);
-        for row in &self.rows {
-            h.str(match row.source {
-                AttackSource::AttackAction => "attack-action",
-                AttackSource::BonusActionAfterCrit => "bonus-action-after-crit",
-            });
-            // 0 for no offer, else the offered row plus one.
-            h.u64(row.crit_offers.map_or(0, |offered| u64::from(offered) + 1));
-            h.u64(row.riders.len() as u64);
-            for &rider in &row.riders {
-                h.u64(rider.into());
-            }
-            h.u64(row.hit_grants_advantage.into());
-        }
-        h.u64(self.riders.len() as u64);
-        for rider in &self.riders {
-            h.str(match rider.on {
-                Stage::AttackHit => "hit",
-                Stage::AttackCrit => "crit",
-                Stage::AttackMiss => "miss",
-            })
-            .u64(rider.optional.into())
-            .str(match rider.limit {
-                None => "no-limit",
-                Some(Limit::OncePerTurn) => "once-per-turn",
-            })
-            .u64(rider.costs.len() as u64);
-            for cost in &rider.costs {
-                h.str(match cost {
-                    Cost::BonusAction => "bonus-action",
-                    Cost::SpellSlot => "spell-slot",
-                });
-            }
-        }
-        h.u64(self.slots.per_level.len() as u64);
-        for &slots in &self.slots.per_level {
-            h.u64(slots.into());
-        }
-        h.u64(self.slots.spend_cap_per_turn.into());
-        h.str(match self.slots.refresh {
-            Refresh::ShortRest => "short-rest",
-            Refresh::LongRest => "long-rest",
-        });
-        h.finish()
-    }
-}
-
-impl KitParams {
-    /// The `ParamsFp`: a fingerprint of every number in the params, floats by their bits,
-    /// and of the Rulings they read. Equal params give equal fingerprints: each damage term
-    /// enters as its support and the mass at every total in it.
-    pub fn fp(&self) -> Fp {
-        let mut h = FpHasher::new("mm-engine/ParamsFp/5");
-        hash_rulings(&mut h, &self.rulings);
-        h.u64(self.rows.len() as u64);
-        for row in &self.rows {
-            h.i64(row.to_hit.into()).i64(row.crit_on.into());
-            for damage in [&row.miss, &row.hit, &row.crit] {
-                hash_pmf(&mut h, damage);
-            }
-        }
-        h.u64(self.riders.len() as u64);
-        for rider in &self.riders {
-            h.u64(rider.by_level.len() as u64);
-            for damage in &rider.by_level {
-                for pmf in [&damage.miss, &damage.hit, &damage.crit] {
-                    hash_pmf(&mut h, pmf);
-                }
-            }
-        }
-        h.finish()
-    }
-}
-
-/// Hashes a damage term: its support and the mass at every total in it.
-fn hash_pmf(h: &mut FpHasher, damage: &Pmf) {
-    let (lo, hi) = damage.support();
-    h.i64(lo.into()).i64(hi.into());
-    for total in lo..=hi {
-        h.u64(damage.prob(total).to_bits());
-    }
-}
-
-/// Hashes the Rulings read, in id order, each with its option.
-fn hash_rulings(h: &mut FpHasher, rulings: &RulingSet) {
-    h.u64(rulings.chosen.len() as u64);
-    for (id, option) in &rulings.chosen {
-        h.str(id.as_str()).str(option.as_str());
-    }
 }
