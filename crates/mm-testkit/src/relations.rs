@@ -22,11 +22,12 @@
 //!   pays the same on any crit, and once used it forces nothing. One that costs the Bonus
 //!   Action, limited or not, still leaves a crit worth at least a hit or a miss. The Bonus
 //!   Action either of those keeps can go only to a rider on that roll or a later hit or
-//!   crit, since a crit's offered attack waits behind the mandatory rider. With one
-//!   Attack-action row, the crit's own row triggers that rider, so the crit can pay for it
-//!   now, for at least as much. Searches over kits whose riders deal less on a crit found
-//!   no counterexample, but the declaration is not claimed outside those two things.
-//!   Enabling a rider on a row is never worse unless it is mandatory and limited or costly.
+//!   crit (a miss rider declares neither relation, so is not in the kit), since a crit's
+//!   offered attack waits behind the mandatory rider. With one Attack-action row, the
+//!   crit's own row triggers that rider, so the crit can pay for it now, for at least as
+//!   much. Searches over kits whose riders deal less on a crit found no counterexample, but
+//!   the declaration is not claimed outside those two things. Enabling a rider on a row is
+//!   never worse unless it is mandatory and limited or costly.
 //!
 //!   "Mandatory" means the engine can force it. The turn state machine never makes a rider
 //!   spend a spell slot, so a rider that costs one is the Policy's choice, whatever its
