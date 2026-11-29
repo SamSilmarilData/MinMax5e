@@ -540,7 +540,7 @@ const OUTLASTS_A_TURN: [Relation; 5] = [
 
 /// The rider kinds the rider table crosses with each [`Stage`], by what limits and costs
 /// them.
-fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 7] {
+fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 8] {
     let rider = |optional, limit, costs| RiderShape {
         on,
         optional,
@@ -561,6 +561,10 @@ fn rider_kinds(on: Stage) -> [(&'static str, RiderShape); 7] {
             rider(false, None, vec![Cost::BonusAction]),
         ),
         (
+            "mandatory, limited, costs a Bonus Action",
+            rider(false, once, vec![Cost::BonusAction]),
+        ),
+        (
             "mandatory, costs a slot",
             rider(false, None, vec![Cost::SpellSlot]),
         ),
@@ -577,10 +581,11 @@ fn each_rider_declares_what_its_rules_guarantee() {
     // more of its own damage. It declares a better roll never worse (AC + 1, to-hit + 1)
     // unless a miss triggers it (it pays for missing), or it is mandatory, triggered by a
     // hit, and costly or limited (it must take the first hit). A mandatory crit rider
-    // declares it, costly or limited: a crit could spend the Bonus Action on whatever a
-    // later hit would, for as much. Enabling it is never worse unless it is mandatory and
-    // limited or costly. A rider that costs a slot is never forced, so declares as an
-    // optional one does, and an optional rider declares all a rider of its stage can.
+    // declares it: if limited, it pays the same on any crit; if costly, the crit can pay
+    // now for whatever a miss would keep the Bonus Action for, for as much. Enabling it is
+    // never worse unless it is mandatory and limited or costly. A rider that costs a slot
+    // is never forced, so declares as an optional one does, and an optional rider declares
+    // all a rider of its stage can.
     const ALWAYS: [Relation; 5] = [
         ExtraSlot,
         ExtraRound,
@@ -603,17 +608,36 @@ fn each_rider_declares_what_its_rules_guarantee() {
                 &enable,
                 &only_always,
                 &only_always,
+                &only_always,
                 &enable,
                 &enable,
             ],
         ),
         (
             Stage::AttackHit,
-            [&all, &all, &all, &only_always, &only_always, &all, &all],
+            [
+                &all,
+                &all,
+                &all,
+                &only_always,
+                &only_always,
+                &only_always,
+                &all,
+                &all,
+            ],
         ),
         (
             Stage::AttackCrit,
-            [&all, &all, &all, &better_roll, &better_roll, &all, &all],
+            [
+                &all,
+                &all,
+                &all,
+                &better_roll,
+                &better_roll,
+                &better_roll,
+                &all,
+                &all,
+            ],
         ),
     ];
     for (on, expected) in table {
