@@ -230,12 +230,26 @@ fn row_params(to_hit: i32, damage: i32) -> RowParams {
     }
 }
 
-fn row_shape(source: AttackSource, crit_offers: Option<u8>, riders: Vec<u8>) -> RowShape {
+fn row_shape(
+    source: AttackSource,
+    crit_offers: Option<u8>,
+    riders: Vec<u8>,
+    hit_grants_advantage: bool,
+) -> RowShape {
     RowShape {
         source,
         crit_offers,
         riders,
-        hit_grants_advantage: false,
+        hit_grants_advantage,
+    }
+}
+
+/// The spell slots `per_level` (entry `level − 1`), one spent a turn, back on a long rest.
+fn long_rest_slots(per_level: Vec<u8>) -> SlotShape {
+    SlotShape {
+        per_level,
+        spend_cap_per_turn: 1,
+        refresh: Refresh::LongRest,
     }
 }
 
@@ -305,7 +319,7 @@ fn a_mandatory_once_per_turn_rider_can_make_one_more_ac_raise_e() {
     let kit = kit(
         2,
         vec![(
-            row_shape(AttackSource::AttackAction, None, vec![0]),
+            row_shape(AttackSource::AttackAction, None, vec![0], false),
             row_params(0, 0),
         )],
         mandatory(Some(Limit::OncePerTurn), Vec::new(), 0, 100),
@@ -327,11 +341,11 @@ fn enabling_a_mandatory_rider_that_costs_a_bonus_action_can_lower_e() {
             1,
             vec![
                 (
-                    row_shape(AttackSource::AttackAction, Some(1), riders),
+                    row_shape(AttackSource::AttackAction, Some(1), riders, false),
                     row_params(100, 0),
                 ),
                 (
-                    row_shape(AttackSource::BonusActionAfterCrit, None, Vec::new()),
+                    row_shape(AttackSource::BonusActionAfterCrit, None, Vec::new(), false),
                     row_params(100, 100),
                 ),
             ],
@@ -405,20 +419,16 @@ fn a_slot_that_outlasts_a_turn_makes_sustained_dpr_differ_from_one_round() {
     let kit = kit_with(
         1,
         vec![(
-            row_shape(AttackSource::AttackAction, None, vec![0]),
+            row_shape(AttackSource::AttackAction, None, vec![0], false),
             row_params(100, 0),
         )],
         vec![slot_rider(20)],
-        SlotShape {
-            per_level: vec![1],
-            spend_cap_per_turn: 1,
-            refresh: Refresh::LongRest,
-        },
+        long_rest_slots(vec![1]),
     );
     assert!(!relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
     for (day, round) in sustained(&kit).iter().zip(&nova(&kit, 1)) {
         assert_close(round.dpr, 19.0);
-        assert_close(day.dpr, 20.0 * (1.0 - 1.0 / 160_000.0) / 4.0);
+        assert_close(day.dpr, 4.999_968_75);
     }
 }
 
@@ -429,8 +439,7 @@ fn advantage_that_outlasts_a_turn_makes_sustained_dpr_differ_from_one_round() {
     // has 2 rounds, and round 2 has advantage if round 1 hit: it hits
     // 19/20 · 399/400 + 1/20 · 19/20 = 7961/8000, so E = 19.9025. Advantage lapses at the
     // end of an encounter, so each encounter averages (19 + 19.9025) / 2 = 19.45125.
-    let mut row = row_shape(AttackSource::AttackAction, None, Vec::new());
-    row.hit_grants_advantage = true;
+    let row = row_shape(AttackSource::AttackAction, None, Vec::new(), true);
     let kit = kit_with(
         1,
         vec![(row, row_params(100, 20))],
@@ -528,24 +537,34 @@ fn each_rider_declares_what_its_rules_guarantee() {
     // mandatory limited crit rider pays the same on any crit, so still declares it.
     // Enabling it is never worse unless it is mandatory and limited or costly. So an
     // optional rider declares all a rider of its stage can, whatever its limit or cost.
-    const ANY: [Relation; 5] = [
+    const ALWAYS: [Relation; 5] = [
         ExtraSlot,
         ExtraRound,
         ShortRestRefresh,
         SustainedIsOneRound,
         MoreRiderDamage,
     ];
-    let with = |extra: &[Relation]| [&ANY[..], extra].concat();
+    let with = |extra: &[Relation]| [&ALWAYS[..], extra].concat();
     let all = with(&[AcPlusOne, ToHitPlusOne, EnableRider]);
     let enable = with(&[EnableRider]);
-    let none = with(&[]);
+    let only_always = with(&[]);
     // In the order of `rider_kinds`.
     let table = [
         (
             Stage::AttackMiss,
-            [&enable, &enable, &enable, &none, &none, &none],
+            [
+                &enable,
+                &enable,
+                &enable,
+                &only_always,
+                &only_always,
+                &only_always,
+            ],
         ),
-        (Stage::AttackHit, [&all, &all, &all, &none, &none, &none]),
+        (
+            Stage::AttackHit,
+            [&all, &all, &all, &only_always, &only_always, &only_always],
+        ),
         (
             Stage::AttackCrit,
             [
@@ -553,8 +572,8 @@ fn each_rider_declares_what_its_rules_guarantee() {
                 &all,
                 &all,
                 &with(&[AcPlusOne, ToHitPlusOne]),
-                &none,
-                &none,
+                &only_always,
+                &only_always,
             ],
         ),
     ];
@@ -571,12 +590,8 @@ fn each_row_declares_what_its_rules_guarantee() {
     // Module doc, "Rows": a row declares every kit-wide relation, except that one whose
     // hit grants advantage does not declare `SustainedIsOneRound`; a crit-gated Bonus
     // Action row also declares that enabling it is never worse.
-    let row = |source, hit_grants_advantage| RowShape {
-        source,
-        crit_offers: None,
-        riders: Vec::new(),
-        hit_grants_advantage,
-    };
+    let row =
+        |source, hit_grants_advantage| row_shape(source, None, Vec::new(), hit_grants_advantage);
     let offered = [&ALL_KIT_WIDE[..], &[EnableOfferedAttack]].concat();
     let offered_with_advantage = [&OUTLASTS_A_TURN[..], &[EnableOfferedAttack]].concat();
     let cases = [
@@ -610,22 +625,21 @@ fn each_row_declares_what_its_rules_guarantee() {
 fn spell_slots_declare_what_their_rules_guarantee() {
     // Module doc, "The spell-slot resource": the slots declare every kit-wide relation,
     // but outlast a turn, and so do not declare `SustainedIsOneRound`, if there are any.
-    let slots = |per_level: Vec<u8>| SlotShape {
-        per_level,
-        spend_cap_per_turn: 1,
-        refresh: Refresh::LongRest,
-    };
     let cases = [
-        ("no levels", slots(vec![]), ALL_KIT_WIDE.to_vec()),
+        ("no levels", long_rest_slots(vec![]), ALL_KIT_WIDE.to_vec()),
         (
             "every level empty",
-            slots(vec![0, 0]),
+            long_rest_slots(vec![0, 0]),
             ALL_KIT_WIDE.to_vec(),
         ),
-        ("one slot", slots(vec![1]), OUTLASTS_A_TURN.to_vec()),
+        (
+            "one slot",
+            long_rest_slots(vec![1]),
+            OUTLASTS_A_TURN.to_vec(),
+        ),
         (
             "an empty level and a slot",
-            slots(vec![0, 1]),
+            long_rest_slots(vec![0, 1]),
             OUTLASTS_A_TURN.to_vec(),
         ),
     ];
@@ -638,11 +652,13 @@ fn spell_slots_declare_what_their_rules_guarantee() {
 fn a_kit_declares_what_every_kind_in_it_declares() {
     // Module doc, last paragraph: a kit-wide relation runs only if every row, every rider
     // some row triggers and the slots declare it. A rider no row triggers is never applied.
-    let row = |riders, hit_grants_advantage| RowShape {
-        source: AttackSource::AttackAction,
-        crit_offers: None,
-        riders,
-        hit_grants_advantage,
+    let row = |riders, hit_grants_advantage| {
+        row_shape(
+            AttackSource::AttackAction,
+            None,
+            riders,
+            hit_grants_advantage,
+        )
     };
     let shape = |rows, slots| KitShape {
         attacks_per_action: 1,
@@ -651,11 +667,6 @@ fn a_kit_declares_what_every_kind_in_it_declares() {
         riders: vec![mandatory(Some(Limit::OncePerTurn), Vec::new(), 0, 0).0],
         slots,
         rulings: RulingSet::default(),
-    };
-    let one_slot = SlotShape {
-        per_level: vec![1],
-        spend_cap_per_turn: 1,
-        refresh: Refresh::LongRest,
     };
     let cases = [
         (
@@ -678,7 +689,7 @@ fn a_kit_declares_what_every_kind_in_it_declares() {
         ),
         (
             "slots",
-            shape(vec![row(vec![], false)], one_slot),
+            shape(vec![row(vec![], false)], long_rest_slots(vec![1])),
             OUTLASTS_A_TURN.to_vec(),
         ),
     ];
