@@ -11,12 +11,12 @@ A personal build solver for 5th-edition TTRPG characters (Rust, egui). It runs a
 
 ## Working on a ticket
 
-- **One session per ticket and per working tree:** `/clear` between tickets, `git worktree` for a second session (#17's changed settings mid-review). `/retro` runs before `/clear`, as it reads the session; its changes are a new ticket. Near 150k tokens, `/compact` at the next phase boundary, before quality drops.
+- **One session per ticket and per working tree:** `/clear` between tickets; a second session uses `git worktree`, since one changed `.claude/settings.json` under #17's review. `/retro` runs before `/clear`, as it reads the session; its changes are a new ticket and session (#18's retro ran nine rounds in one). Near 150k tokens, `/compact` at the next phase boundary, before quality drops.
 - **Each ticket gets its own branch** (`<issue>-<slug>`), pushed early so CI runs on it.
-- **Before moving or renaming a `pub` item,** run LSP `findReferences` on it, to see the blast radius.
+- **Before moving or renaming a `pub` item,** run the LSP tool's `findReferences` on it directly, not via a rust-skills wrapper (#76), to see the blast radius.
 - **Before review:** `git grep` the old wording and code forms of each concept the diff moved, fix every hit and list the searches in the PR body (stale text reached six reviews); `cargo xtask check` (the fast guards, not one by one); re-read each amendment against the final diff (#21's missed its fixes); run `rust-skills:m15-anti-pattern` once and fix or note its findings, as reviewers don't run it.
 - **Reviews:** read `docs/agents/review.md` before each round; it sizes the round.
-- **Close-out,** after a clean round: post the ticket summary first, as merging closes the issue (#14's was lost); `gh pr checks <n> --watch --fail-fast && gh pr merge <n> --merge --delete-branch`, never `;` (retro-19 merged on red); report done only on green branch CI (`gh run list --branch <b>`; #24 and #26 didn't); tick the spec's gate and post heads-ups.
+- **Close-out,** after a clean round: post the ticket summary (`docs/agents/issue-tracker.md`); `gh pr checks <n> --watch --fail-fast && gh pr merge <n> --merge --delete-branch`, never `;` (retro-19 merged on red); report done only on green branch CI (`gh run list --branch <b>`; #24 and #26 didn't); then tick the spec's gate and post heads-ups, so status lives in issue bodies.
 
 ## Agent skills
 
