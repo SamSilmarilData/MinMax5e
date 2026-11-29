@@ -4,11 +4,11 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
+- **Create an issue**: `gh issue create --title "..." --body-file -` with a quoted heredoc, as in **Bookkeeping** below.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`. A parent spec is long: read it with `--json body` alone and search it for the sections the ticket names, then read its comments only if needed.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
-- **Comment on an issue**: `gh issue comment <number> --body "..."`
+- **Comment on an issue**: `gh issue comment <number> --body-file -` with a quoted heredoc; **Bookkeeping** has the templates.
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
 
@@ -88,7 +88,7 @@ EOF
 
 ### Heads-up
 
-When a ticket's work changes what another open ticket has to do, it amends that ticket: post the amendment there, naming the source, and edit that ticket's Current criteria to link it. Don't post a standalone note for its implementer to reconcile.
+When a ticket's work changes what another open ticket has to do, it amends that ticket: post the amendment there, naming the source, and edit that ticket's Current criteria to link it. Don't post a standalone note for its implementer to reconcile. A heads-up is linked from the other ticket's Current criteria and from the source ticket's summary, since it may be posted after the source's PR has merged.
 
 ```sh
 gh issue comment <other> --body-file - <<'EOF'
@@ -103,8 +103,8 @@ EOF
 - **Before merge,** edit your own comment instead of posting a correction. Find its id, then patch it:
 
   ```sh
-  gh api repos/SamSilmarilData/MinMax5e/issues/<n>/comments --jq '.[] | {id, body: .body[:80]}'
-  gh api --method PATCH repos/SamSilmarilData/MinMax5e/issues/comments/<id> -F body=@"$SCRATCH/comment.md"
+  gh api 'repos/{owner}/{repo}/issues/<n>/comments' --jq '.[] | {id, body: .body[:80]}'
+  gh api --method PATCH 'repos/{owner}/{repo}/issues/comments/<id>' -F body=@"$SCRATCH/comment.md"
   ```
 
 - **After merge,** the comment is part of the record: post a new dated comment that links the one it corrects, starting `*Corrected YYYY-MM-DD:*`.
