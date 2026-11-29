@@ -39,7 +39,7 @@ use mm_core::{
 };
 use mm_engine::turn::{self, Outcome, Step, TurnState};
 use mm_engine::{
-    AttackSource, CombatKit, CompileError, Evaluation, KillOdds, Mode, ModeResult, TurnPlan,
+    AttackSource, CombatKit, CompileError, Engine, Evaluation, KillOdds, Mode, ModeResult, TurnPlan,
 };
 use mm_load::Pack;
 use mm_rules_2024::Rules2024;
@@ -104,6 +104,10 @@ struct EvaluateArgs {
     /// The output format.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
+    /// Which evaluator computes the numbers: the interpreter, or the plain Tape (Nova E
+    /// and SD only; the rest falls back to the interpreter). For comparing the two.
+    #[arg(long, value_enum, default_value_t = EngineArg::Interp, hide = true)]
+    engine: EngineArg,
 }
 
 #[derive(Debug, clap::Args)]
@@ -126,6 +130,24 @@ impl From<ModeArg> for Mode {
             ModeArg::Nova => Mode::Nova,
             ModeArg::Sustained => Mode::Sustained,
             ModeArg::Both => Mode::Both,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum EngineArg {
+    Interp,
+    Tape,
+}
+
+impl From<EngineArg> for Engine {
+    fn from(engine: EngineArg) -> Engine {
+        match engine {
+            EngineArg::Interp => Engine::Interp,
+            EngineArg::Tape => Engine::Tape {
+                canonical: false,
+                reduced: false,
+            },
         }
     }
 }
@@ -196,7 +218,7 @@ fn evaluate_in<R: Ruleset>(
         }
         (kit, _) => kit?,
     };
-    let evaluation = mm_engine::evaluate(&kit, assumptions, args.mode.into());
+    let evaluation = mm_engine::evaluate(&kit, assumptions, args.mode.into(), args.engine.into());
     Ok((kit, evaluation))
 }
 

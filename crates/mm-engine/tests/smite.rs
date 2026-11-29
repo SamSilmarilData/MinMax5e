@@ -12,8 +12,8 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitLabels, KitParams, KitShape, Mode, OutcomeDamage, RiderParams,
-    RiderShape, RowParams, RowShape, SlotShape,
+    AttackSource, CombatKit, Engine, KitLabels, KitParams, KitShape, Mode, OutcomeDamage,
+    RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::tolerance::assert_close;
 
@@ -102,7 +102,7 @@ fn total(kit: &CombatKit, rounds: u32) -> f64 {
             target_hp: NonZeroU32::MIN,
         })
     };
-    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova)
+    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova, Engine::default())
         .nova
         .expect("Nova mode");
     let lane = nova

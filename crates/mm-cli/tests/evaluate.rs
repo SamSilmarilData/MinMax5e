@@ -197,15 +197,20 @@ fn evaluate_prints_nova_dpr_and_sd_across_ac_with_the_target_highlighted() {
     }
 }
 
-/// Every evaluate golden in `--format ron`, as `(name, output)`: each fixture Build against
-/// the default target, then the assumptions-file and flipped-Ruling cases.
-fn ron_goldens() -> Vec<(String, String)> {
+/// The path of every fixture Build, sorted.
+fn fixture_builds() -> Vec<PathBuf> {
     let mut builds: Vec<PathBuf> = std::fs::read_dir(fixture("builds"))
         .expect("the builds directory")
         .map(|entry| entry.expect("a directory entry").path())
         .collect();
     builds.sort();
-    let mut goldens: Vec<(String, String)> = builds
+    builds
+}
+
+/// Every evaluate golden in `--format ron`, as `(name, output)`: each fixture Build against
+/// the default target, then the assumptions-file and flipped-Ruling cases.
+fn ron_goldens() -> Vec<(String, String)> {
+    let mut goldens: Vec<(String, String)> = fixture_builds()
         .iter()
         .map(|build| {
             let name = build.file_stem().expect("a file name").to_string_lossy();
@@ -259,6 +264,21 @@ fn every_ron_golden_is_snapshotted_with_its_fingerprints_in_the_keys_snapshot() 
         keys.insert(name, evaluation_of(&ron).keys());
     }
     insta::assert_ron_snapshot!("keys", keys);
+}
+
+// The hidden `--engine` flag (spec #89, seam 2). RON prints every float in full, so equal
+// output is equal bits. Only Nova E and SD come from the Tape yet; the rest falls back.
+#[test]
+fn on_the_tape_every_fixture_build_prints_what_the_interpreter_prints() {
+    for build in fixture_builds() {
+        for mode in ["nova", "both"] {
+            let on = |engine| {
+                let args = ["--mode", mode, "--engine", engine, "--format", "ron"];
+                stdout_of(&evaluate_with(&build, &fixture("pack"), &args))
+            };
+            assert_eq!(on("tape"), on("interp"), "{}, {mode}", build.display());
+        }
+    }
 }
 
 /// The AC 16 lane of `build` evaluated over Nova round 1 alone: a single round's DPR

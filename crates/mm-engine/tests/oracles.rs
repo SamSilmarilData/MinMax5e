@@ -6,7 +6,7 @@
 use std::num::NonZeroU32;
 
 use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh};
-use mm_engine::{CombatKit, Mode};
+use mm_engine::{CombatKit, Engine, Mode};
 use mm_testkit::monte_carlo::{self, Summary};
 use mm_testkit::{fixtures, replay, tolerance};
 
@@ -82,7 +82,7 @@ fn the_monte_carlo_mean_and_sd_agree_with_the_interpreter() {
             mm_engine::explore(&kit, &sustained_day),
         ];
         for ac in ACS {
-            let evaluation = mm_engine::evaluate(&kit, &against(ac), Mode::Both);
+            let evaluation = mm_engine::evaluate(&kit, &against(ac), Mode::Both, Engine::default());
             let results = [evaluation.nova, evaluation.sustained];
             for ((mode, day), (exploration, result)) in
                 days().iter().zip(explorations.iter().zip(results))

@@ -129,8 +129,8 @@ fn each_domain_type_path_suggests_m05() {
         "crates/mm-rules-2024/src/lib.rs",
         "crates/mm-load/src/lib.rs",
         "crates/mm-engine/src/kit.rs",
-        "crates/mm-engine/src/trace.rs",
-        "crates/mm-engine/src/trace/node.rs",
+        "crates/mm-engine/src/tape.rs",
+        "crates/mm-engine/src/tape/moments.rs",
     ]
     .into_iter()
     .enumerate()

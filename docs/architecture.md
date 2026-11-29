@@ -442,6 +442,8 @@ Each port is owned by its lowest consumer (revision 5, ADR-0034 amendment): `Sto
 
 ## 8. Crate map
 
+> *Amended 2026-11-30 ([#91](https://github.com/SamSilmarilData/MinMax5e/issues/91)):* `mm-engine`'s `trace ★` and `algebra ★` below are one public module, `tape`, with each algebra a submodule of it (ADR-0034's amendment of that date).
+
 This is ADR-0034's workspace with module boundaries filled in. New items are marked ★.
 
 ```

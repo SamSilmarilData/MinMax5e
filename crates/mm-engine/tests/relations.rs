@@ -18,8 +18,8 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, KitLabels, KitParams, KitShape, LaneResult, Mode, OutcomeDamage,
-    RiderParams, RiderShape, RowParams, RowShape, SlotShape,
+    AttackSource, CombatKit, Engine, KitLabels, KitParams, KitShape, LaneResult, Mode,
+    OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::fixtures;
 use mm_testkit::relations::{self, Relation};
@@ -49,7 +49,7 @@ fn assumptions(nova_rounds: u32) -> AssumptionSet {
 
 /// Nova lanes of `kit` over `rounds` rounds.
 fn nova(kit: &CombatKit, rounds: u32) -> Vec<LaneResult> {
-    mm_engine::evaluate(kit, &assumptions(rounds), Mode::Nova)
+    mm_engine::evaluate(kit, &assumptions(rounds), Mode::Nova, Engine::default())
         .nova
         .expect("Nova mode")
         .lanes
@@ -57,7 +57,7 @@ fn nova(kit: &CombatKit, rounds: u32) -> Vec<LaneResult> {
 
 /// Sustained lanes of `kit` over the day of [`assumptions`].
 fn sustained(kit: &CombatKit) -> Vec<LaneResult> {
-    mm_engine::evaluate(kit, &assumptions(1), Mode::Sustained)
+    mm_engine::evaluate(kit, &assumptions(1), Mode::Sustained, Engine::default())
         .sustained
         .expect("Sustained mode")
         .lanes

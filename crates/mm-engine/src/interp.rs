@@ -21,12 +21,13 @@
 //! a short rest refreshes. [`Dp::after`] is that one rule, for both passes.
 
 use mm_core::AdventuringDayModel;
-use mm_dice::{AcLanes, AttackRoll, LANE_ACS, Moments, OutcomeOdds, Pmf, RollMode};
+use mm_dice::{AcLanes, LANE_ACS, Moments, OutcomeOdds, Pmf};
 use rustc_hash::FxHashMap;
 
 use crate::explore::Explored;
-use crate::kit::{KitParams, KitShape, OutcomeDamage, RowParams};
+use crate::kit::{KitParams, KitShape};
 use crate::plan::{Branch, TurnPlan};
+use crate::tables::{self, by_outcome, dealt, level_index, outcome_index, weights};
 use crate::turn::{self, Outcome, Step, TurnState};
 
 /// What one evaluation of a kit over a horizon gives at one AC lane: totals, and one round.
@@ -81,25 +82,6 @@ pub(crate) fn explore(
 /// the step it chose per lane.
 pub(crate) type PolicyRecord = FxHashMap<(u32, TurnState), AcLanes<Step>>;
 
-/// A row's damage by outcome, in `Outcome::ALL` order.
-fn dealt(row: &RowParams) -> [&Pmf; 3] {
-    [&row.miss, &row.hit, &row.crit]
-}
-
-/// A rider's damage by outcome, in `Outcome::ALL` order.
-fn by_outcome(damage: &OutcomeDamage) -> [&Pmf; 3] {
-    [&damage.miss, &damage.hit, &damage.crit]
-}
-
-/// The index of `outcome` in `Outcome::ALL`.
-fn outcome_index(outcome: Outcome) -> usize {
-    match outcome {
-        Outcome::Miss => 0,
-        Outcome::Hit => 1,
-        Outcome::Crit => 2,
-    }
-}
-
 /// Where to find the damage a rider step deals.
 struct RiderDamage {
     rider: usize,
@@ -118,17 +100,12 @@ fn rider_damage(state: TurnState, step: Step) -> Option<RiderDamage> {
                 .expect("a rider applies to a resolved roll");
             Some(RiderDamage {
                 rider: usize::from(rider),
-                level: slot.map_or(0, |level| usize::from(level) - 1),
+                level: level_index(slot),
                 outcome: outcome_index(outcome),
             })
         }
         Step::Attack { .. } | Step::Roll(_) | Step::EndTurn => None,
     }
-}
-
-/// An outcome's odds, in `Outcome::ALL` order.
-fn weights(odds: OutcomeOdds) -> [f64; 3] {
-    [odds.miss, odds.hit, odds.crit]
 }
 
 struct Dp<'a> {
@@ -157,43 +134,12 @@ struct Dp<'a> {
 
 impl<'a> Dp<'a> {
     fn new(shape: &'a KitShape, params: &'a KitParams, day: &AdventuringDayModel) -> Dp<'a> {
-        let odds = params
-            .rows
-            .iter()
-            .map(|row| {
-                [RollMode::Normal, RollMode::Advantage].map(|mode| {
-                    AcLanes::from_fn(|ac| {
-                        AttackRoll {
-                            bonus: row.to_hit,
-                            ac,
-                            crit_on: row.crit_on,
-                            mode,
-                        }
-                        .odds()
-                    })
-                })
-            })
-            .collect();
         Dp {
             shape,
             params,
-            moments: params
-                .rows
-                .iter()
-                .map(|row| dealt(row).map(Pmf::moments))
-                .collect(),
-            rider_moments: params
-                .riders
-                .iter()
-                .map(|rider| {
-                    rider
-                        .by_level
-                        .iter()
-                        .map(|damage| by_outcome(damage).map(Pmf::moments))
-                        .collect()
-                })
-                .collect(),
-            odds,
+            moments: tables::row_moments(params),
+            rider_moments: tables::rider_moments(params),
+            odds: tables::row_odds(params),
             rounds: day.rounds().get(),
             rounds_per_encounter: day.rounds_per_encounter().get(),
             short_rests_after: day.short_rests_after().iter().map(|e| e.get()).collect(),
