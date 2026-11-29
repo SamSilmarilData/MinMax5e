@@ -12,10 +12,8 @@
 #   error_enum - the file defines an enum whose name ends in `Error`, before or after the edit
 # `why` is shown to Claude with the suggestion.
 #
-# Loaded without the hook (CLAUDE.md says when):
-#   m15-anti-pattern - once per ticket, before review (#64); not in review rounds (#62)
-#   m01-ownership, m03-mutability, m04-zero-cost - after the same compile error survives two
-#     fix attempts; they help only when stuck (#23 fixed its E0716 unaided)
+# Loaded without the hook, when CLAUDE.md says: m15-anti-pattern, m01-ownership,
+# m03-mutability, m04-zero-cost.
 #
 # A loaded skill's "Trace Up/Down" links name other skills: follow one only to a skill named
 # above. `[[skip]]`: permission rules `.claude/settings.json` denies, with the reason.

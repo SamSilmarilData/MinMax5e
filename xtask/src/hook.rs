@@ -17,13 +17,13 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use clap::Subcommand;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// The hooks, each a subcommand of `cargo xtask hook`.
 #[derive(Debug, Subcommand)]
 pub enum Hook {
-    /// `PreToolUse` on Bash: deny a `gh pr merge` chained after `;` or a newline, or whose
-    /// required checks are not all passing.
+    /// `PreToolUse` on Bash: deny a `gh pr merge` that follows anything but `&&`, or whose
+    /// required checks are failing, unreported, or pending with no `--watch` gating it.
     MergeGuard,
     /// `PreToolUse` on Edit and Write: name the rust-skills whose area the file is in, once
     /// per session, as `xtask/rust-skills.toml` maps them.
@@ -68,24 +68,23 @@ pub fn run(hook: Hook, repo_root: &Path) -> Result<()> {
             .as_deref()
             .and_then(merge_guard::decide)
             .map(|reason| {
-                json!({ "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "deny",
-                    "permissionDecisionReason": reason,
-                }})
+                json!({ "permissionDecision": "deny", "permissionDecisionReason": reason })
             }),
         Hook::RustSkills { root } => {
             let root = root.as_deref().unwrap_or(repo_root);
-            rust_skills::suggest(root, &call.session_id, &call.tool_input)?.map(|context| {
-                json!({ "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "additionalContext": context,
-                }})
-            })
+            rust_skills::suggest(root, &call.session_id, &call.tool_input)?
+                .map(|context| json!({ "additionalContext": context }))
         }
     };
-    if let Some(answer) = answer {
-        println!("{answer}");
+    if let Some(fields) = answer {
+        println!("{}", pre_tool_use_output(fields));
     }
     Ok(())
+}
+
+/// Claude Code's `PreToolUse` answer: `fields` inside `hookSpecificOutput`, beside the event
+/// name.
+fn pre_tool_use_output(mut fields: Value) -> Value {
+    fields["hookEventName"] = json!("PreToolUse");
+    json!({ "hookSpecificOutput": fields })
 }

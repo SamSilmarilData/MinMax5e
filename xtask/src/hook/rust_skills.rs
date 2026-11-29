@@ -1,4 +1,4 @@
-//! `hook rust-skills`: name the rust-skills whose area a file is in, before it is edited (#76).
+//! `hook rust-skills`: name the rust-skills whose area a file is in, on its first edit (#76).
 //!
 //! A `PreToolUse` hook on Edit and Write. `xtask/rust-skills.toml` maps each suggested skill to
 //! its triggers and says why it passed. The hook adds context naming each skill that matches
