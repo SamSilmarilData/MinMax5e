@@ -30,7 +30,7 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Run the fast guards in the pre-commit hook's order, stopping at the first failure.
+    /// Run the fast guards in the README guard table's order, stopping at the first failure.
     Check {
         /// The git working tree to check; defaults to this repository.
         #[arg(long)]

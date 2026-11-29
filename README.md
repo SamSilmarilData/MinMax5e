@@ -78,7 +78,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 
 | Command | Runs in | Checks |
 |---|---|---|
-| `cargo xtask check` | hook; local only | Runs the guards marked _check_, in the table's order, stopping at the first failure and naming it. `wasm` runs only when a staged change touches a manifest, `Cargo.lock`, `.cargo/` or `rust-toolchain.toml` |
+| `cargo xtask check` | hook; local only | Runs the guards marked _check_, in the table's order, stopping at the first failure and naming it. `wasm` runs only when a staged change touches the build configuration (`touches_build_configuration` in `xtask/src/wasm.rs`) |
 | `cargo fmt --all --check` | check, CI | Formatting |
 | `cargo xtask leak-scan` | check, CI | No upstream rules data in tracked files ([ADR-0028](docs/adr/0028-no-upstream-bytes-in-public-repo.md)). Exemptions, each with a reason, live in `xtask/leak-allow.toml`. Reads staged contents |
 | `cargo xtask comment-width` | check, CI | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments. Reads staged contents |

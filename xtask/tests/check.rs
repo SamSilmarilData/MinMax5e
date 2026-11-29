@@ -7,7 +7,7 @@
 
 mod common;
 
-use common::{MEMBER_FIELDS, TempTree, package_manifest, xtask};
+use common::{MEMBER_FIELDS, TempTree, package_manifest, repo_root, xtask};
 
 const GLOSSARY: &str = "# Glossary\n\n**Content ID**:\nAn identity.\n_Avoid_: content key\n";
 
@@ -47,21 +47,36 @@ fn check(tree: &TempTree) -> common::XtaskRun {
     xtask(&["check", "--root", tree.path().to_str().unwrap()])
 }
 
+/// The `xtask` guards the README's guard table marks as run by `check`, in its order.
+fn readme_check_guards() -> Vec<String> {
+    let readme = std::fs::read_to_string(repo_root().join("README.md")).unwrap();
+    readme
+        .lines()
+        .filter_map(|line| {
+            let mut cells = line.split('|').map(str::trim).skip(1);
+            let name = cells
+                .next()?
+                .strip_prefix("`cargo xtask ")?
+                .strip_suffix('`')?;
+            cells.next()?.starts_with("check").then(|| name.to_owned())
+        })
+        .collect()
+}
+
 #[test]
-fn a_clean_workspace_passes_every_fast_guard() {
+fn a_clean_workspace_passes_every_fast_guard_in_the_readme_order() {
     let tree = workspace();
     let run = check(&tree);
     run.assert_ok();
     let out = run.stdout();
-    for guard in [
-        "leak-scan:",
-        "comment-width:",
-        "glossary:",
-        "adr-check:",
-        "deps:",
-    ] {
-        assert!(out.contains(guard), "no {guard} line\n{out}");
-    }
+    let reported: Vec<&str> = out
+        .lines()
+        .filter_map(|line| line.split_once(':').map(|(name, _)| name))
+        .filter(|name| *name != "check")
+        .collect();
+    let expected = readme_check_guards();
+    assert!(expected.len() >= 6, "{expected:?}");
+    assert_eq!(reported, expected, "\n{out}");
 }
 
 #[test]

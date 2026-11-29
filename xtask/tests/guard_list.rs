@@ -35,15 +35,23 @@ fn readme_row(readme: &str, name: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Whether `ci` runs `cargo xtask <name>`, as a whole word.
+/// Whether `ci` runs `cargo xtask <name>`, as a whole word, on a line that is neither a YAML
+/// comment nor a step's `name:`.
 fn in_ci(ci: &str, name: &str) -> bool {
     let step = format!("cargo xtask {name}");
-    ci.match_indices(&step).any(|(at, _)| {
-        ci[at + step.len()..]
-            .chars()
-            .next()
-            .is_none_or(|c| !(c.is_alphanumeric() || c == '-' || c == '_'))
-    })
+    ci.lines()
+        .map(str::trim_start)
+        .filter(|line| {
+            !line.starts_with('#') && !line.trim_start_matches("- ").starts_with("name:")
+        })
+        .any(|line| {
+            line.match_indices(&step).any(|(at, _)| {
+                line[at + step.len()..]
+                    .chars()
+                    .next()
+                    .is_none_or(|c| !(c.is_alphanumeric() || c == '-' || c == '_'))
+            })
+        })
 }
 
 #[test]
@@ -78,4 +86,6 @@ fn every_subcommand_has_a_readme_row_and_a_ci_step_unless_local_only() {
 fn a_ci_step_matches_only_the_whole_subcommand() {
     assert!(in_ci("run: cargo xtask adr-check --base x", "adr-check"));
     assert!(!in_ci("run: cargo xtask adr-check", "adr"));
+    assert!(!in_ci("# cargo xtask deps runs below", "deps"));
+    assert!(!in_ci("- name: cargo xtask deps", "deps"));
 }
