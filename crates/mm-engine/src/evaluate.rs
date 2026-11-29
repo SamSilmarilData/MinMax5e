@@ -6,8 +6,6 @@
 //! with resources spent across the whole day and restored at its short rests only where
 //! they refresh on a short rest.
 
-use std::num::NonZeroU32;
-
 use mm_core::{AdventuringDayModel, AssumptionSet, Fp, RulingSet};
 use mm_dice::{AcLanes, Moments, Pmf};
 use serde::Serialize;
@@ -45,7 +43,7 @@ pub enum Mode {
 /// Which evaluator computes the numbers (spec #89, seam 2). The interpreter stays as the
 /// Tape's differential reference (ADR-0056).
 ///
-/// Only the plain Tape exists yet, and it gives only Nova E and SD: Sustained, the
+/// Only the plain Tape exists yet, and it gives only E and SD, Nova and Sustained: the
 /// Reliability Band, Time-to-kill and the Turn Plan still come from the interpreter on
 /// either engine. The Tape becomes the default once it is canonical and reduced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -128,6 +126,12 @@ const P90: f64 = 0.9;
 
 /// Evaluates `kit` in `mode` under `assumptions`, on `engine`.
 ///
+/// The Assumption Set's horizons select roots of the Tape of `kit`'s shape: its Nova
+/// horizon one of the Nova roots, and its Adventuring Day Model the day's. A shape that
+/// does not support them is first grown to cover them
+/// ([`Horizons::covering`](crate::Horizons::covering)), so the reported `ShapeKey` is that
+/// of the shape the Tape is traced for, on either engine.
+///
 /// # Panics
 /// If `engine` is a canonical or reduced Tape, which does not exist yet.
 pub fn evaluate(
@@ -147,15 +151,33 @@ pub fn evaluate(
             panic!("only the plain Tape exists yet: canonical and reduced Tapes come later")
         }
     };
-    let nova = || {
-        let day = nova_day(assumptions.nova_rounds);
-        let totals = on_tape.then(|| {
-            tape::trace(&kit.shape, assumptions.nova_rounds)
-                .backward(&tape::Moments::new(&kit.params))
-        });
-        over_day(kit, &day, assumptions, totals.as_ref())
+    let horizons = kit.shape.horizons.covering(assumptions);
+    let grown;
+    let kit = if horizons == kit.shape.horizons {
+        kit
+    } else {
+        let mut shape = kit.shape.clone();
+        shape.horizons = horizons;
+        grown = CombatKit {
+            shape,
+            ..kit.clone()
+        };
+        &grown
     };
-    let sustained = || over_day(kit, &assumptions.adventuring_day, assumptions, None);
+    let nova_day = AdventuringDayModel::nova(assumptions.nova_rounds);
+    let day = &assumptions.adventuring_day;
+    // One trace serves both modes: each reads its own root.
+    let tape = on_tape.then(|| tape::trace(&kit.shape));
+    let values = tape
+        .as_ref()
+        .map(|tape| tape.backward(&tape::Moments::new(&kit.params)));
+    let totals = |horizon: &AdventuringDayModel| {
+        let (tape, values) = tape.as_ref().zip(values.as_ref())?;
+        let root = tape.root(horizon).expect("the shape covers the horizons");
+        Some(values[root])
+    };
+    let nova = || over_day(kit, &nova_day, assumptions, totals(&nova_day).as_ref());
+    let sustained = || over_day(kit, day, assumptions, totals(day).as_ref());
     let (nova, sustained) = match mode {
         Mode::Nova => (Some(nova()), None),
         Mode::Sustained => (None, Some(sustained())),
@@ -170,12 +192,6 @@ pub fn evaluate(
         nova,
         sustained,
     }
-}
-
-/// The Nova horizon as a day: one encounter of `rounds` rounds, with no rest.
-fn nova_day(rounds: NonZeroU32) -> AdventuringDayModel {
-    AdventuringDayModel::new(NonZeroU32::MIN, rounds, Vec::new())
-        .expect("one encounter has no rests to misplace, and its rounds fit")
 }
 
 /// One mode's results: `kit` over every round of `day`, against the target of

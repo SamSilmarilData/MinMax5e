@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::{stderr_of_failure, stdout_of};
+use mm_testkit::keys::Keys;
 use mm_testkit::tolerance::{assert_close, assert_rounds_to};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 fn fixture(path: &str) -> PathBuf {
     mm_testkit::fixtures::dir().join(path)
@@ -240,13 +241,6 @@ fn ron_goldens() -> Vec<(String, String)> {
 /// A quoted fingerprint after its field name: an `Fp` serializes as 32 hex digits.
 const FINGERPRINT: &str = r#"(\w+): "[0-9a-f]{32}""#;
 
-/// The fingerprints of one evaluation, as the keys snapshot records them.
-#[derive(Debug, PartialEq, Serialize)]
-struct Keys {
-    shape_key: String,
-    params_fp: String,
-}
-
 // The goldens redact the fingerprints and the keys snapshot holds them, so a fingerprint
 // bump changes only the keys snapshot and a changed number shows in a golden (#70).
 #[test]
@@ -267,16 +261,30 @@ fn every_ron_golden_is_snapshotted_with_its_fingerprints_in_the_keys_snapshot() 
 }
 
 // The hidden `--engine` flag (spec #89, seam 2). RON prints every float in full, so equal
-// output is equal bits. Only Nova E and SD come from the Tape yet; the rest falls back.
+// output is equal bits. Only E and SD come from the Tape yet, Nova and Sustained; the rest
+// falls back.
 #[test]
 fn on_the_tape_every_fixture_build_prints_what_the_interpreter_prints() {
+    let hand_count = fixture(HAND_COUNT);
+    let hand_count = hand_count.to_str().expect("a UTF-8 path");
     for build in fixture_builds() {
-        for mode in ["nova", "both"] {
-            let on = |engine| {
-                let args = ["--mode", mode, "--engine", engine, "--format", "ron"];
-                stdout_of(&evaluate_with(&build, &fixture("pack"), &args))
-            };
-            assert_eq!(on("tape"), on("interp"), "{}, {mode}", build.display());
+        for mode in ["nova", "sustained", "both"] {
+            for assumptions in [&[][..], &["--assumptions", hand_count]] {
+                let on = |engine| {
+                    let flags = ["--mode", mode, "--engine", engine, "--format", "ron"];
+                    let flags: Vec<&str> = flags
+                        .into_iter()
+                        .chain(assumptions.iter().copied())
+                        .collect();
+                    stdout_of(&evaluate_with(&build, &fixture("pack"), &flags))
+                };
+                assert_eq!(
+                    on("tape"),
+                    on("interp"),
+                    "{}, {mode}, {assumptions:?}",
+                    build.display()
+                );
+            }
         }
     }
 }

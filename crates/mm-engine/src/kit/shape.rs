@@ -2,7 +2,11 @@
 //! (architecture §2.1), and its `ShapeKey`.
 
 use mm_core::effect::{Cost, Limit, Stage};
-use mm_core::{Fp, FpHasher, Refresh, RulingSet};
+use std::num::NonZeroU32;
+
+use mm_core::{
+    AdventuringDayModel, AssumptionSet, DEFAULT_NOVA_ROUNDS, Fp, FpHasher, Refresh, RulingSet,
+};
 
 use super::hash_rulings;
 
@@ -19,6 +23,64 @@ pub struct KitShape {
     pub slots: SlotShape,
     /// The Rulings read while deciding the shape, each with the option it had.
     pub rulings: RulingSet,
+    /// The horizons the shape is traced over, one Tape root each (architecture §2.3).
+    pub horizons: Horizons,
+}
+
+/// The horizons a Kit Shape supports: every Nova horizon up to `nova` rounds, and one
+/// Adventuring Day Model. Each is a day: a Nova is one encounter with no rest
+/// ([`AdventuringDayModel::nova`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Horizons {
+    /// The longest Nova horizon: Nova over rounds 1 to `n` is supported for each `n` up
+    /// to this.
+    pub nova: NonZeroU32,
+    /// The Adventuring Day Model Sustained mode runs over.
+    pub day: AdventuringDayModel,
+}
+
+/// The default Nova horizon of rounds 1–2 and the default Adventuring Day Model: what an
+/// Assumption Set holds by default, and what `compile` gives a shape.
+impl Default for Horizons {
+    fn default() -> Horizons {
+        Horizons {
+            nova: DEFAULT_NOVA_ROUNDS,
+            day: AdventuringDayModel::default(),
+        }
+    }
+}
+
+impl Horizons {
+    /// Exactly the horizons `assumptions` asks for: its Nova horizon and its day.
+    pub fn of(assumptions: &AssumptionSet) -> Horizons {
+        Horizons {
+            nova: assumptions.nova_rounds,
+            day: assumptions.adventuring_day.clone(),
+        }
+    }
+
+    /// These horizons grown to support `assumptions`: Nova up to the longer of the two,
+    /// and `assumptions`' day. Unchanged if they already support both.
+    #[must_use]
+    pub fn covering(&self, assumptions: &AssumptionSet) -> Horizons {
+        Horizons {
+            nova: self.nova.max(assumptions.nova_rounds),
+            day: assumptions.adventuring_day.clone(),
+        }
+    }
+
+    /// Every horizon as a day, one per Tape root: Nova over rounds 1 to each `n` up to
+    /// `nova`, in increasing `n`, then the day unless it is one of those.
+    pub fn days(&self) -> Vec<AdventuringDayModel> {
+        let mut days: Vec<AdventuringDayModel> = (1..=self.nova.get())
+            .filter_map(NonZeroU32::new)
+            .map(AdventuringDayModel::nova)
+            .collect();
+        if !days.contains(&self.day) {
+            days.push(self.day.clone());
+        }
+        days
+    }
 }
 
 /// One attack row's structure.
@@ -86,7 +148,7 @@ impl KitShape {
     /// The `ShapeKey`: a fingerprint of everything in the shape, the Rulings it read
     /// included. Equal shapes give equal keys.
     pub fn key(&self) -> Fp {
-        let mut h = FpHasher::new("mm-engine/ShapeKey/5");
+        let mut h = FpHasher::new("mm-engine/ShapeKey/6");
         hash_rulings(&mut h, &self.rulings);
         h.u64(u64::from(self.attacks_per_action))
             .u64(self.rows.len() as u64);
@@ -132,6 +194,14 @@ impl KitShape {
             Refresh::ShortRest => "short-rest",
             Refresh::LongRest => "long-rest",
         });
+        let day = &self.horizons.day;
+        h.u64(self.horizons.nova.get().into())
+            .u64(day.encounters().get().into())
+            .u64(day.rounds_per_encounter().get().into())
+            .u64(day.short_rests_after().len() as u64);
+        for after in day.short_rests_after() {
+            h.u64(after.get().into());
+        }
         h.finish()
     }
 }

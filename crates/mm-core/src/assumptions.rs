@@ -184,6 +184,16 @@ impl AdventuringDayModel {
         })
     }
 
+    /// The Nova horizon of `rounds` rounds as a day: one encounter of `rounds` rounds, with
+    /// no rest.
+    pub fn nova(rounds: NonZeroU32) -> AdventuringDayModel {
+        AdventuringDayModel {
+            encounters: NonZeroU32::MIN,
+            rounds_per_encounter: rounds,
+            short_rests_after: Vec::new(),
+        }
+    }
+
     pub fn encounters(&self) -> NonZeroU32 {
         self.encounters
     }

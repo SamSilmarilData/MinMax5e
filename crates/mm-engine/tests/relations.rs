@@ -18,7 +18,7 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh};
 use mm_dice::Pmf;
 use mm_engine::{
-    AttackSource, CombatKit, Engine, KitLabels, KitParams, KitShape, LaneResult, Mode,
+    AttackSource, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, LaneResult, Mode,
     OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
 use mm_testkit::fixtures;
@@ -347,6 +347,7 @@ fn kit_with(
             riders: rider_shapes,
             slots,
             rulings: RulingSet::default(),
+            horizons: Horizons::default(),
         },
         params: KitParams {
             rows: row_params,
@@ -759,6 +760,7 @@ fn a_kit_declares_what_every_kind_in_it_declares() {
         riders: vec![mandatory(Some(Limit::OncePerTurn), Vec::new(), 0, 0).0],
         slots,
         rulings: RulingSet::default(),
+        horizons: Horizons::default(),
     };
     let cases = [
         (

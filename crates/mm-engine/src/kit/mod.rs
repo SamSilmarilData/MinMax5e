@@ -15,7 +15,7 @@ use mm_core::{FpHasher, RulingSet};
 
 pub use compile::{CompileError, compile};
 pub use params::{KitParams, OutcomeDamage, RiderParams, RowParams};
-pub use shape::{AttackSource, KitShape, RiderShape, RowShape, SlotShape};
+pub use shape::{AttackSource, Horizons, KitShape, RiderShape, RowShape, SlotShape};
 
 /// A Build compiled for evaluation: its structure and its numbers, with names to show
 /// them by.

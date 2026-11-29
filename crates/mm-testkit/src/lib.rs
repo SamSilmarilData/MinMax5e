@@ -12,7 +12,10 @@
 //! - [`day`]: the Adventuring Day Model's boundaries, as both oracles cross them.
 //! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028), and each
 //!   fixture Build compiled on the fixture pack under the 2024 Ruleset, or mirrored under
-//!   another Ruleset's prefix ([`fixtures::kit_under`]).
+//!   another Ruleset's prefix ([`fixtures::kit_under`]), with any Ruling Set
+//!   ([`fixtures::kit_with`], [`fixtures::kit_ruled`]).
+//! - [`keys`]: a kit's or an evaluation's `ShapeKey` and `ParamsFp`, as the tests compare and
+//!   snapshot them.
 //! - [`test_rules`]: `TestRules`, a second Ruleset (prefix `test`) whose spend cap is 2,
 //!   so the engine is tested for hidden 2024 assumptions (ADR-0008).
 //! - `strategy`: proptest strategies for Kit Shapes, resource declarations and Kit Params,
@@ -43,6 +46,7 @@
 
 pub mod day;
 pub mod fixtures;
+pub mod keys;
 pub mod monte_carlo;
 pub mod rational;
 pub mod relations;

@@ -12,8 +12,8 @@ use mm_core::{AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::turn::{Illegal, Outcome, Step};
 use mm_engine::{
-    AttackSource, Branch, CombatKit, Engine, KitLabels, KitParams, KitShape, Mode, OutcomeDamage,
-    RiderParams, RiderShape, RowParams, RowShape, SlotShape, TurnPlan,
+    AttackSource, Branch, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, Mode,
+    OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape, TurnPlan,
 };
 
 const ATTACK: Step = Step::Attack { row: 0 };
@@ -64,6 +64,7 @@ fn kit() -> CombatKit {
                 refresh: Refresh::LongRest,
             },
             rulings: RulingSet::default(),
+            horizons: Horizons::default(),
         },
         params: KitParams {
             rows: vec![row_params(5), row_params(5)],

@@ -10,7 +10,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mm_core::{Build, Ruleset, RulingSet, Source, SourceRole, Sources};
+use mm_core::{AssumptionSet, Build, Ruleset, RulingSet, Source, SourceRole, Sources};
 use mm_engine::CombatKit;
 use mm_load::Pack;
 use mm_rules_2024::Rules2024;
@@ -75,6 +75,15 @@ pub fn kit(name: &str) -> CombatKit {
     kit_under::<Rules2024>(name)
 }
 
+/// The fixture Build `name`, compiled on the fixture pack under the 2024 Ruleset with the
+/// options `rulings` chooses: the kit `mm-cli evaluate --rulings` compiles for it.
+///
+/// # Panics
+/// If the Build or the pack does not read, load or compile.
+pub fn kit_with(name: &str, rulings: &RulingSet) -> CombatKit {
+    kit_ruled::<Rules2024>(name, rulings)
+}
+
 /// The fixture Build `name`, compiled on the fixture pack under Ruleset `R` with every
 /// Ruling at its default. A shared Build and the shared pack are mirrored under `R`'s
 /// prefix; `name` may also be a Build only `R` has.
@@ -82,7 +91,16 @@ pub fn kit(name: &str) -> CombatKit {
 /// # Panics
 /// If the Build or the pack does not read, load or compile.
 pub fn kit_under<R: Ruleset>(name: &str) -> CombatKit {
-    mm_engine::compile(&pack::<R>(), &build::<R>(name), &RulingSet::default())
+    kit_ruled::<R>(name, &RulingSet::default())
+}
+
+/// The fixture Build `name`, compiled on the fixture pack under Ruleset `R` with the
+/// options `rulings` chooses and the defaults for the rest.
+///
+/// # Panics
+/// If the Build or the pack does not read, load or compile.
+pub fn kit_ruled<R: Ruleset>(name: &str, rulings: &RulingSet) -> CombatKit {
+    mm_engine::compile(&pack::<R>(), &build::<R>(name), rulings)
         .expect("the fixture Build compiles")
 }
 
@@ -130,6 +148,17 @@ pub fn ruling_set(name: &str) -> RulingSet {
     ron::Options::default()
         .from_str(&text)
         .expect("the fixture Ruling Set parses")
+}
+
+/// The fixture Assumption Set `name` (under `assumptions/`).
+///
+/// # Panics
+/// If it does not read or parse.
+pub fn assumptions(name: &str) -> AssumptionSet {
+    let text = read(&dir().join("assumptions").join(format!("{name}.ron")));
+    ron::Options::default()
+        .from_str(&text)
+        .expect("the fixture Assumption Set parses")
 }
 
 /// `text` with every Content ID's 2024 prefix replaced by `R`'s. A Content ID always opens

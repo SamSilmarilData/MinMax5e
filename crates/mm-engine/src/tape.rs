@@ -2,30 +2,42 @@
 //! algebras (ADR-0047, architecture §2.2–2.4).
 //!
 //! [`trace`] runs the turn state machine, [`turn::legal_steps`] and [`turn::apply`], from
-//! the start of round 1 to the horizon and records every state it reaches as a node: a
-//! [`NodeKind::Chance`] where a roll is pending, a [`NodeKind::Decide`] where the turn
-//! takes a step, and a [`NodeKind::Leaf`] where the last round's turn has ended. It does
-//! not decide legality itself, so the state machine stays the single authority (ADR-0012).
-//! An ended turn before the horizon is not a node: the edge that ends it leads to the
-//! next turn's start.
+//! the start of round 1 to the end of each horizon of the shape, and records every state
+//! it reaches as a node: a [`NodeKind::Chance`] where a roll is pending, a
+//! [`NodeKind::Decide`] where the turn takes a step, and a [`NodeKind::Leaf`] where the
+//! horizon's last turn has ended. It does not decide legality itself, so the state machine
+//! stays the single authority (ADR-0012).
+//!
+//! Every horizon is a day ([`Horizons::days`](crate::Horizons::days)), and the day's
+//! structure is Tape structure: an ended turn before the day's end is not a node, and the
+//! edge that ends it leads to the next turn's start across the [`Boundary`] after its
+//! round, the next turn, the next encounter or a short rest, by the one rule the
+//! interpreter crosses too.
+//!
+//! There is one root per horizon (architecture §2.3), found by [`Tape::root`]. A node is a
+//! state together with the rest of the day after it, the boundaries still to come, so the
+//! roots share every sub-DAG whose rest of the day is the same: the Nova of two rounds
+//! reaches the Nova of one in its second round, and the day's last encounter reaches a
+//! Nova as long.
 //!
 //! Each [`Edge`] records the [`Step`] it takes and the damage [`Term`]s it deals, read
 //! from the Kit Params by an algebra, so the Tape holds no numbers. Its paths are the
-//! walks from [`Tape::root`] along [`Tape::edges`]. Nodes are in post-order, children
-//! before parents, so a backward pass is one sweep in index order ([`Tape::backward`]).
+//! walks from a root along [`Tape::edges`]. Nodes are in post-order, children before
+//! parents, so a backward pass is one sweep in index order ([`Tape::backward`]).
 //!
-//! This Tape is plain: one root, the Nova horizon only, neither canonicalised (ADR-0048)
-//! nor reduced, with a value held for every node. The trace and the fold port `trace` and
-//! `eval_tape` from the tape spike (`spikes/tape-spike/src/main.rs`).
+//! This Tape is plain: neither canonicalised (ADR-0048) nor reduced, with a value held for
+//! every node. The trace and the fold port `trace` and `eval_tape` from the tape spike
+//! (`spikes/tape-spike/src/main.rs`).
 
 mod moments;
 
-use std::num::NonZeroU32;
+use std::ops::Index;
 
+use mm_core::AdventuringDayModel;
 use rustc_hash::FxHashMap;
 
 use crate::kit::KitShape;
-use crate::turn::{self, Outcome, Step, TurnState};
+use crate::turn::{self, Boundary, Outcome, Step, TurnState};
 
 pub use moments::Moments;
 
@@ -42,7 +54,7 @@ impl NodeIx {
 /// What a node of a [`Tape`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeKind {
-    /// The last round's turn has ended: no damage is left to come.
+    /// The horizon's last turn has ended: no damage is left to come.
     Leaf,
     /// The roll of attack row `row` is pending, with advantage or without. Its edges are
     /// the outcomes, in `Outcome::ALL` order; their odds are the Lane's.
@@ -84,29 +96,33 @@ impl Edge {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Node {
     kind: NodeKind,
     /// The node's edges, as a range of `Tape::edges`.
     edges: (u32, u32),
 }
 
-/// The rotation state graph of one Kit Shape over one horizon. Nodes are in post-order:
-/// children before parents, the root last.
-#[derive(Debug, Clone)]
+/// The rotation state graph of one Kit Shape over each of its horizons. Nodes are in
+/// post-order: children before parents. Two Tapes are equal when they record the same
+/// nodes, edges and terms in the same order, with the same roots.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tape {
     nodes: Vec<Node>,
     edges: Vec<Edge>,
     terms: Vec<Term>,
+    /// One root per horizon, in [`Horizons::days`](crate::Horizons::days) order.
+    roots: Vec<(AdventuringDayModel, NodeIx)>,
 }
 
 impl Tape {
-    /// The start of round 1, with every resource of the shape.
-    ///
-    /// # Panics
-    /// Never: a traced Tape has at least its root.
-    pub fn root(&self) -> NodeIx {
-        NodeIx(u32_of(self.nodes.len() - 1))
+    /// The start of round 1 of `horizon`, with every resource of the shape: the root the
+    /// horizon selects. None if the shape does not support it.
+    pub fn root(&self, horizon: &AdventuringDayModel) -> Option<NodeIx> {
+        self.roots
+            .iter()
+            .find(|(day, _)| day == horizon)
+            .map(|&(_, root)| root)
     }
 
     /// How many nodes the Tape holds.
@@ -145,12 +161,9 @@ impl Tape {
         &self.terms[range(start, end)]
     }
 
-    /// The root's value in `algebra`: one sweep over the nodes in post-order, each node's
-    /// value made from its edges' values.
-    ///
-    /// # Panics
-    /// Never: a traced Tape has at least its root.
-    pub fn backward<A: Algebra>(&self, algebra: &A) -> A::Value {
+    /// Every node's value in `algebra`, a root's among them: one sweep over the nodes in
+    /// post-order, each node's value made from its edges' values.
+    pub fn backward<A: Algebra>(&self, algebra: &A) -> Values<A::Value> {
         let mut values: Vec<A::Value> = Vec::with_capacity(self.nodes.len());
         for node in &self.nodes {
             let (start, end) = node.edges;
@@ -166,7 +179,21 @@ impl Tape {
             };
             values.push(value);
         }
-        values.pop().expect("a traced Tape has its root")
+        Values(values)
+    }
+}
+
+/// The value of every node of a [`Tape`] from a backward pass, indexed by node.
+#[derive(Debug, Clone)]
+pub struct Values<V>(Vec<V>);
+
+impl<V> Index<NodeIx> for Values<V> {
+    type Output = V;
+
+    /// # Panics
+    /// If `node` is not a node of the Tape the values are of.
+    fn index(&self, node: NodeIx) -> &V {
+        &self.0[node.index()]
     }
 }
 
@@ -192,42 +219,76 @@ pub trait Algebra {
     fn decide(&self, options: Vec<Self::Value>) -> Self::Value;
 }
 
-/// Records the rotation state graph of `shape` over a Nova horizon of `rounds` rounds:
-/// one encounter, with every resource at the start and nothing refreshed.
+/// Records the rotation state graph of `shape` over every horizon it supports, one root
+/// each, in [`Horizons::days`](crate::Horizons::days) order.
 ///
 /// # Panics
 /// If the Tape outgrows `u32` indices, or as [`turn::legal_steps`] does.
-pub fn trace(shape: &KitShape, rounds: NonZeroU32) -> Tape {
+pub fn trace(shape: &KitShape) -> Tape {
     let mut tracer = Tracer {
         shape,
-        rounds: rounds.get(),
+        rests: Vec::new(),
+        rest_ids: FxHashMap::default(),
         ids: FxHashMap::default(),
         tape: Tape {
             nodes: Vec::new(),
             edges: Vec::new(),
             terms: Vec::new(),
+            roots: Vec::new(),
         },
     };
-    tracer.node(0, TurnState::start(shape));
+    let start = TurnState::start(shape);
+    for day in shape.horizons.days() {
+        let rest = tracer.rest_of(&day);
+        let root = tracer.node(rest, start);
+        tracer.tape.roots.push((day, root));
+    }
     tracer.tape
 }
 
+/// The rest of a day from some round on, by its id: the [`Boundary`] after that round, and
+/// the rest of the day after it (meaningless after [`Boundary::End`]). Two rounds of any
+/// horizons with the same boundaries still to come share an id, and so share their nodes.
+type RestOfDay = u32;
+
 struct Tracer<'a> {
     shape: &'a KitShape,
-    rounds: u32,
-    /// The node of each state traced, by round (from 0) and state. Only looked up.
-    ids: FxHashMap<(u32, TurnState), NodeIx>,
+    /// Each rest of the day traced, by id: its first boundary and the rest after it.
+    rests: Vec<(Boundary, RestOfDay)>,
+    /// The id of each rest of the day, by its first boundary and the rest after it. Only
+    /// looked up.
+    rest_ids: FxHashMap<(Boundary, RestOfDay), RestOfDay>,
+    /// The node of each state traced, by the rest of the day and state. Only looked up.
+    ids: FxHashMap<(RestOfDay, TurnState), NodeIx>,
     tape: Tape,
 }
 
 impl Tracer<'_> {
-    /// The node of `state` in round `round` (from 0), tracing it and what follows it the
-    /// first time it is reached.
-    fn node(&mut self, round: u32, state: TurnState) -> NodeIx {
-        if state.ended() && round + 1 < self.rounds {
-            return self.node(round + 1, state.next_turn());
+    /// The id of the rest of `day` from its first round: built from its last round back.
+    fn rest_of(&mut self, day: &AdventuringDayModel) -> RestOfDay {
+        // What follows the last round's End is never read; 0 stands in for it.
+        let mut rest = 0;
+        for round in (0..day.rounds().get()).rev() {
+            let key = (Boundary::after(day, round), rest);
+            let rests = &mut self.rests;
+            rest = *self.rest_ids.entry(key).or_insert_with(|| {
+                rests.push(key);
+                u32_of(rests.len() - 1)
+            });
         }
-        if let Some(&id) = self.ids.get(&(round, state)) {
+        rest
+    }
+
+    /// The node of `state` with `rest` of the day still to come, tracing it and what
+    /// follows it the first time it is reached.
+    fn node(&mut self, rest: RestOfDay, state: TurnState) -> NodeIx {
+        let (boundary, after) = self.rests[usize::try_from(rest).expect("an id fits a usize")];
+        if state.ended()
+            && let Some(next) = boundary.cross(self.shape, state)
+        {
+            return self.node(after, next);
+        }
+        if let Some(&id) = self.ids.get(&(rest, state)) {
             return id;
         }
         let (kind, steps) = if state.ended() {
@@ -245,7 +306,7 @@ impl Tracer<'_> {
             .into_iter()
             .map(|step| {
                 let next = turn::apply(self.shape, state, step).expect("legal_steps are legal");
-                (step, self.node(round, next))
+                (step, self.node(rest, next))
             })
             .collect();
         // Post-order: the children are recorded, so this node's edges go in one run.
@@ -259,7 +320,7 @@ impl Tracer<'_> {
         let edges = (first_edge, u32_of(self.tape.edges.len()));
         let id = NodeIx(u32_of(self.tape.nodes.len()));
         self.tape.nodes.push(Node { kind, edges });
-        self.ids.insert((round, state), id);
+        self.ids.insert((rest, state), id);
         id
     }
 }

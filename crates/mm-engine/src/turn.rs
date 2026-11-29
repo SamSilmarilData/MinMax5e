@@ -15,8 +15,8 @@
 //! from it, and [`TurnState::next_encounter`] the first turn of the next encounter, against
 //! a fresh target. [`TurnState::short_rest`] restores what a short rest refreshes.
 
-use mm_core::Refresh;
 use mm_core::effect::{Cost, Limit, Stage};
+use mm_core::{AdventuringDayModel, Refresh};
 use serde::Serialize;
 
 use crate::kit::{AttackSource, KitShape};
@@ -221,6 +221,59 @@ impl TurnState {
 
     pub fn ended(self) -> bool {
         self.ended
+    }
+}
+
+/// What follows a round of an Adventuring Day Model: the day's structure, as the Tape
+/// records it and the interpreter crosses it. This is the one rule for both (#92).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Boundary {
+    /// The next round of the same encounter: the next turn starts.
+    Turn,
+    /// The end of an encounter with no rest after it: the next encounter's first turn
+    /// starts, against a fresh target.
+    Encounter,
+    /// The end of an encounter with a short rest after it: as [`Boundary::Encounter`],
+    /// and the short rest restores what refreshes on one.
+    ShortRest,
+    /// The end of the day: nothing follows.
+    End,
+}
+
+impl Boundary {
+    /// What follows round `round` (from 0) of `day`.
+    pub fn after(day: &AdventuringDayModel, round: u32) -> Boundary {
+        let played = round + 1;
+        if played >= day.rounds().get() {
+            return Boundary::End;
+        }
+        let per_encounter = day.rounds_per_encounter().get();
+        if !played.is_multiple_of(per_encounter) {
+            return Boundary::Turn;
+        }
+        let encounters_done = played / per_encounter;
+        if day
+            .short_rests_after()
+            .iter()
+            .any(|after| after.get() == encounters_done)
+        {
+            Boundary::ShortRest
+        } else {
+            Boundary::Encounter
+        }
+    }
+
+    /// The start of the turn after `ended`, across this boundary; None at the day's end.
+    ///
+    /// # Panics
+    /// If `shape` has slots above level [`MAX_SLOT_LEVEL`].
+    pub fn cross(self, shape: &KitShape, ended: TurnState) -> Option<TurnState> {
+        match self {
+            Boundary::Turn => Some(ended.next_turn()),
+            Boundary::Encounter => Some(ended.next_encounter()),
+            Boundary::ShortRest => Some(ended.next_encounter().short_rest(shape)),
+            Boundary::End => None,
+        }
     }
 }
 

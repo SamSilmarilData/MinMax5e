@@ -19,7 +19,7 @@ use mm_dice::Pmf;
 use mm_load::{FeaturesKind, Pack};
 
 use super::{
-    AttackSource, CombatKit, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
+    AttackSource, CombatKit, Horizons, KitLabels, KitParams, KitShape, OutcomeDamage, RiderParams,
     RiderShape, RowParams, RowShape, SlotShape,
 };
 use crate::turn::{MAX_RIDERS, MAX_SLOT_LEVEL};
@@ -163,6 +163,7 @@ pub fn compile<R: Ruleset>(
                 .collect(),
             slots,
             rulings: recorder.shape,
+            horizons: Horizons::default(),
         },
         params: KitParams {
             rows: param_rows,
