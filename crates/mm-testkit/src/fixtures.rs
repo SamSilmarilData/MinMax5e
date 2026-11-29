@@ -32,7 +32,26 @@ fn own_dir<R: Ruleset>() -> PathBuf {
 /// # Panics
 /// If `builds/` cannot be read.
 pub fn builds() -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(dir().join("builds"))
+    build_names(&dir().join("builds"))
+}
+
+/// The name of every fixture Build under Ruleset `R`, sorted: the shared ones, and then
+/// those only `R` has.
+///
+/// # Panics
+/// If a builds directory exists but cannot be read.
+pub fn builds_under<R: Ruleset>() -> Vec<String> {
+    let mut names = builds();
+    let own = own_dir::<R>().join("builds");
+    if own.is_dir() {
+        names.extend(build_names(&own));
+    }
+    names
+}
+
+/// The name of every Build file in `dir`, without `.ron`, sorted.
+fn build_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
         .expect("the fixture builds directory reads")
         .map(|entry| entry.expect("a directory entry reads").path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))

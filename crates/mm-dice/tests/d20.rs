@@ -75,3 +75,48 @@ fn one_more_to_hit_equals_one_less_ac_bit_for_bit() {
         }
     }
 }
+
+/// Asserts that `better` makes a miss no likelier and a crit no less likely than `worse`.
+/// Each probability is correctly rounded and rounding is monotone, so the exact fractions'
+/// order holds between the floats.
+fn assert_dominates(what: &str, better: OutcomeOdds, worse: OutcomeOdds) {
+    assert!(
+        better.miss <= worse.miss && better.crit >= worse.crit,
+        "{what}: {better:?} against {worse:?}"
+    );
+}
+
+#[test]
+fn a_better_roll_never_makes_a_miss_likelier_or_a_crit_less_likely() {
+    // Premise 1 of `mm_testkit::relations`' module doc: one more to-hit, and each step up
+    // from disadvantage to a normal roll to advantage, at every gap between bonus and AC
+    // past both clamps and every crit range a d20 has.
+    let modes = [
+        RollMode::Disadvantage,
+        RollMode::Normal,
+        RollMode::Advantage,
+    ];
+    for bonus in -5..=20 {
+        for ac in 5..=35 {
+            for crit_on in 2..=20 {
+                for mode in modes {
+                    assert_dominates(
+                        &format!("+1 to-hit, bonus {bonus}, AC {ac}, crit on {crit_on}, {mode:?}"),
+                        odds(bonus + 1, ac, crit_on, mode),
+                        odds(bonus, ac, crit_on, mode),
+                    );
+                }
+                for pair in modes.windows(2) {
+                    assert_dominates(
+                        &format!(
+                            "{:?} over {:?}, bonus {bonus}, AC {ac}, crit on {crit_on}",
+                            pair[1], pair[0]
+                        ),
+                        odds(bonus, ac, crit_on, pair[1]),
+                        odds(bonus, ac, crit_on, pair[0]),
+                    );
+                }
+            }
+        }
+    }
+}
