@@ -2,7 +2,8 @@
 //!
 //! Enough of the shell for the merge guard to find `gh pr merge` and what runs it:
 //! single and double quotes, backslash escapes, line continuations, `#` comments, and the
-//! operators `&&`, `||`, `;`, `|`, `&` and newline. A newline straight after an operator
+//! operators `&&`, `||`, `;`, `|`, `&` and newline. The `&` of an unquoted redirection
+//! (`2>&1`, `>&2`, `&>f`) stays in its word. A newline straight after an operator
 //! continues the line, as in Bash. Anything else, including `$(…)`, backticks, `( … )`,
 //! here-documents and `bash -c`, is left as word text, so a command inside it is not seen.
 
@@ -90,6 +91,16 @@ pub fn split(line: &str) -> Vec<Simple> {
                     chars.next();
                 }
             }
+            // A redirection's `&` (`2>&1`, `>&2`, `&>f`) is part of its word, not an
+            // operator.
+            '>' => {
+                lexer.push('>');
+                if chars.peek() == Some(&'&') {
+                    chars.next();
+                    lexer.push('&');
+                }
+            }
+            '&' if chars.peek() == Some(&'>') => lexer.push('&'),
             '&' if chars.peek() == Some(&'&') => {
                 chars.next();
                 lexer.op(Op::And);
@@ -214,6 +225,26 @@ mod tests {
                 None,
                 words(&["git", "commit", "-m", r#"a; b "c""#, "d && e", "f;g"])
             )]
+        );
+    }
+
+    #[test]
+    fn a_redirection_with_an_ampersand_stays_one_word() {
+        assert_eq!(
+            shape("a > f 2>&1 && b &> f && c >&2 &>>f"),
+            [
+                (None, words(&["a", ">", "f", "2>&1"])),
+                (Some(Op::And), words(&["b", "&>", "f"])),
+                (Some(Op::And), words(&["c", ">&2", "&>>f"])),
+            ]
+        );
+        // A quoted `>` is no redirection, so the `&` after it still backgrounds.
+        assert_eq!(
+            shape("a \">\"& b"),
+            [
+                (None, words(&["a", ">"])),
+                (Some(Op::Background), words(&["b"]))
+            ]
         );
     }
 

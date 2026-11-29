@@ -92,8 +92,8 @@ fn gh_pr<'a>(simple: &'a Simple, sub: &str, value_flags: &[&str]) -> Option<Targ
     };
     let mut args = words[3..].iter();
     while let Some(arg) = args.next() {
-        if let Some(takes_target) = redirection(arg) {
-            if takes_target {
+        if let Some(redirect) = redirection(arg) {
+            if redirect == Redirection::TargetFollows {
                 args.next();
             }
             continue;
@@ -117,13 +117,27 @@ fn gh_pr<'a>(simple: &'a Simple, sub: &str, value_flags: &[&str]) -> Option<Targ
     Some(target)
 }
 
-/// Whether `word` is a redirection, such as `> /dev/null`, `>/dev/null` or `2> log`, which
-/// the shell takes off the command, and if so whether its target is the next word.
-fn redirection(word: &str) -> Option<bool> {
-    let operator = word.trim_start_matches(|c: char| c.is_ascii_digit());
-    operator
-        .starts_with(['>', '<'])
-        .then_some(matches!(operator, ">" | ">>" | "<"))
+/// A redirection among a command's words, which the shell takes off the command.
+#[derive(Debug, PartialEq, Eq)]
+enum Redirection {
+    /// Its target is the next word: `> /dev/null`, `&> log`.
+    TargetFollows,
+    /// Its target is in the same word: `>/dev/null`, `2>&1`.
+    TargetAttached,
+}
+
+/// `word` as a redirection, if it is one.
+fn redirection(word: &str) -> Option<Redirection> {
+    let digits = word.trim_start_matches(|c: char| c.is_ascii_digit());
+    let operator = digits.strip_prefix('&').unwrap_or(digits);
+    if !operator.starts_with(['>', '<']) {
+        return None;
+    }
+    Some(if matches!(operator, ">" | ">>" | "<") {
+        Redirection::TargetFollows
+    } else {
+        Redirection::TargetAttached
+    })
 }
 
 /// Whether a `gh pr checks --watch` of the same pull request comes before the merge,
@@ -243,6 +257,9 @@ mod tests {
         assert!(gated("gh pr checks --watch >/dev/null 44 &&"));
         assert!(gated("gh pr checks --watch >> log 44 &&"));
         assert!(gated("gh pr checks --watch 2> log 44 &&"));
+        assert!(gated("gh pr checks 44 --watch > /dev/null 2>&1 &&"));
+        assert!(gated("gh pr checks --watch &> /dev/null 44 &&"));
+        assert!(gated("gh pr checks --watch &>/dev/null 44 &&"));
     }
 
     #[test]
