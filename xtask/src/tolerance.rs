@@ -7,9 +7,9 @@
 //! anywhere in it, such as #15's `(got - expected).abs() < 0.0005` or `x.abs() <= 2.0 * eps`.
 //!
 //! Test code is every tracked Rust file under a crate's `tests/` directory, and, in the
-//! crates' other Rust files, every item marked `#[test]` or `#[cfg(…)]` with `test` in its
-//! predicate other than inside `not(…)`. `crates/mm-testkit/src/tolerance.rs`, where the
-//! stated bounds live, is not scanned.
+//! crates' other Rust files, every item, in a module, impl or trait, marked `#[test]` or
+//! `#[cfg(…)]` with `test` in its predicate other than inside `not(…)`.
+//! `crates/mm-testkit/src/tolerance.rs`, where the stated bounds live, is not scanned.
 //!
 //! Files are parsed with `syn`. The arguments of `assert!`, `debug_assert!` and
 //! `prop_assert!` are parsed as expressions; an assert whose arguments do not parse fails as
@@ -23,6 +23,8 @@
 //!   block, such as `vec![(a - b).abs() < 0.5]` or a `println!` argument.
 //! - A bound held in a name: a `const` outside the tolerance module, or a `let`. A named
 //!   `const` is a judgement call for review.
+//! - A statement marked as test code inside a function that is not, such as a
+//!   `#[cfg(test)] let`.
 //! - A bound compared without `abs`, such as `d < 0.5 && d > -0.5` or `d * d < 0.5`.
 
 use std::path::Path;
@@ -108,7 +110,7 @@ const TOLERANCE_MODULE: &str = "crates/mm-testkit/src/tolerance.rs";
 enum Scope {
     /// All of it: the file is under a crate's `tests/` directory.
     TestFile,
-    /// The items marked `#[test]` or `#[cfg(test)]`, and what they hold.
+    /// The items, in a module, impl or trait, that [`marks_test`] marks, and what they hold.
     TestItems,
 }
 
@@ -154,14 +156,29 @@ struct Scan {
 
 impl<'ast> Visit<'ast> for Scan {
     fn visit_item(&mut self, item: &'ast syn::Item) {
-        if self.in_test || !marks_test(attrs(item)) {
-            syn::visit::visit_item(self, item);
-            return;
-        }
-        self.test_items += 1;
-        self.in_test = true;
-        syn::visit::visit_item(self, item);
-        self.in_test = false;
+        self.enter(attrs(item), |scan| syn::visit::visit_item(scan, item));
+    }
+
+    fn visit_impl_item(&mut self, item: &'ast syn::ImplItem) {
+        let attrs: &[syn::Attribute] = match item {
+            syn::ImplItem::Const(i) => &i.attrs,
+            syn::ImplItem::Fn(i) => &i.attrs,
+            syn::ImplItem::Macro(i) => &i.attrs,
+            syn::ImplItem::Type(i) => &i.attrs,
+            _ => &[],
+        };
+        self.enter(attrs, |scan| syn::visit::visit_impl_item(scan, item));
+    }
+
+    fn visit_trait_item(&mut self, item: &'ast syn::TraitItem) {
+        let attrs: &[syn::Attribute] = match item {
+            syn::TraitItem::Const(i) => &i.attrs,
+            syn::TraitItem::Fn(i) => &i.attrs,
+            syn::TraitItem::Macro(i) => &i.attrs,
+            syn::TraitItem::Type(i) => &i.attrs,
+            _ => &[],
+        };
+        self.enter(attrs, |scan| syn::visit::visit_trait_item(scan, item));
     }
 
     fn visit_expr_binary(&mut self, expr: &'ast syn::ExprBinary) {
@@ -193,6 +210,18 @@ impl<'ast> Visit<'ast> for Scan {
 }
 
 impl Scan {
+    /// Visits an item with `attrs` through `visit`, as test code if `attrs` mark it so.
+    fn enter(&mut self, attrs: &[syn::Attribute], visit: impl FnOnce(&mut Self)) {
+        if self.in_test || !marks_test(attrs) {
+            visit(self);
+            return;
+        }
+        self.test_items += 1;
+        self.in_test = true;
+        visit(self);
+        self.in_test = false;
+    }
+
     /// Visits each brace group in `tokens` that parses as a block, such as a `proptest!` test's
     /// body, and looks inside each group that does not.
     fn visit_blocks_in(&mut self, tokens: proc_macro2::TokenStream) {

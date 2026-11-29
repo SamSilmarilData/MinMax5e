@@ -65,7 +65,7 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
-    /// Check that no test code in a tracked Rust file, as staged, compares an `.abs()` with a
+    /// Check that no test code in a tracked Rust file, as staged, compares an `abs` call with a
     /// float literal: bounds live in `mm_testkit::tolerance`.
     Tolerance {
         /// The git working tree to check; defaults to this repository.

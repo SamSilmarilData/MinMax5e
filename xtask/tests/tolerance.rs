@@ -62,6 +62,18 @@ fn a_test_function_in_src_is_scanned() {
 }
 
 #[test]
+fn a_test_function_in_an_impl_or_trait_is_scanned() {
+    for (open, close) in [("impl Pmf {", "}"), ("trait Close {", "}")] {
+        let tree = TempTree::git();
+        tree.track(
+            "crates/mm-dice/src/lib.rs",
+            format!("{open}\n#[cfg(test)]\n{BOUND}{close}\n"),
+        );
+        check(&tree).assert_fails_with(&["lib.rs:4", "[inline-bound]"]);
+    }
+}
+
+#[test]
 fn code_outside_tests_and_the_tolerance_module_are_not_scanned() {
     let tree = TempTree::git();
     tree.track("crates/mm-dice/src/lib.rs", BOUND);
@@ -166,4 +178,14 @@ fn the_repository_passes_and_its_test_files_are_read() {
         .and_then(|n| n.parse().ok())
         .unwrap_or_else(|| panic!("the summary has no file count:\n{stdout}"));
     assert!(files >= 15, "{stdout}");
+}
+
+#[test]
+fn limit_a_test_only_statement_in_other_code_is_not_scanned() {
+    let tree = TempTree::git();
+    tree.track(
+        "crates/mm-dice/src/lib.rs",
+        "pub fn mean() {\n    #[cfg(test)]\n    let _ = (got - expected).abs() < 0.0005;\n}\n",
+    );
+    check(&tree).assert_ok();
 }
