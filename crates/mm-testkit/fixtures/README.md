@@ -4,6 +4,10 @@ Invented content for tests and the CLI (ADR-0028). Every RON file starts with th
 `// fixture: synthetic` marker line and every Content ID uses source `tst`;
 `cargo xtask leak-scan` checks both.
 
+This README names, in backticks, each directory below and each entry of `malformed/`,
+`builds/` and `test-only/`; it does not list every encoding file. Every fixture name and
+feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both ways.
+
 - `pack/`: a pack directory (`mm-cli --pack-dir`). Files under `records/` are resolved
   records, the shape `mm-import` will produce; files under `rulings/` declare Rulings
   (ADR-0006); every other `.ron` file is an encoding, our mechanics for those records in
@@ -21,12 +25,16 @@ Invented content for tests and the CLI (ADR-0028). Every RON file starts with th
   `R-TST-HEW-BONUS`, whether the heavy-weapon feat's +PB reaches its crit-gated attack,
   which `test-heavy-hitter` reads for that attack alone.
 - `malformed/`: one pack directory per mistake, each loaded alongside `pack/` by
-  `mm-cli validate-packs`: an unknown Content ID, a wrong Ruleset prefix, a misspelled
-  DSL variant, a missing citation, a record with no encoding, a weapon naming an
-  unknown mastery property, an encoding reading a Ruling the pack lacks or an option its
-  Ruling lacks, and Rulings that are malformed: a default that is not one of the options,
-  a single option, an option offered twice, an option id of the wrong form, no citation,
-  and a Ruling declared twice.
+  `mm-cli validate-packs`: `unknown-content-id`, an encoding for a class no record
+  defines; `wrong-ruleset-prefix`, an encoding under the 2014 prefix;
+  `misspelled-dsl-variant`, a misspelled DSL variant; `missing-citation`, a feature with
+  no citation; `unencoded`, a record with no encoding; `unknown-mastery-property`, a
+  weapon naming an unknown mastery property; `unknown-ruling` and
+  `unknown-ruling-option`, an encoding reading a Ruling the pack lacks or an option its
+  Ruling lacks; and Rulings that are malformed: `ruling-default-not-an-option`,
+  `ruling-with-one-option`, `ruling-option-offered-twice`, `malformed-ruling-option-id`
+  (an option id of the wrong form), `ruling-without-citation` and
+  `ruling-declared-twice`.
 - `assumptions/`: Assumption Set files (`mm-cli evaluate --assumptions`). `hand-count`
   is the target of the CLI tests' hand count for `warrior-1` (AC 16, 6 HP), with an
   Adventuring Day Model other than the default.
@@ -40,14 +48,14 @@ Invented content for tests and the CLI (ADR-0028). Every RON file starts with th
   and a rider that costs only a slot (no Bonus Action, no limit) for 10 on a hit and 20
   on a crit, and the blank weapon, whose attacks deal nothing of their own; `builds/`
   holds `striker-1`, the hand count for the spend cap. `mm-cli` runs the 2024 Ruleset
-  only, so these Builds are not in `xtask/xhash.toml`.
+  only, so these Builds are exempt in `xtask/xhash.toml`, not hashed.
 - `builds/`: Build files. `warrior-1` is #15's level-1 warrior, wielding the plainblade,
   and `warrior-1-sideblade` the same warrior with the sideblade, the hand count for its
-  Vex-like advantage. `warrior-5` is research 03 §7.2's level-5 warrior, and each
-  `warrior-5-no-*` drops one component for the note's variant table. `crusader-1` has one
-  slot and one attack, a hand count for the smite; `crusader-5` adds the heavy-weapon
-  feat, whose crit-gated attack competes with the smite for the Bonus Action, and
-  `crusader-5-sideblade` is the spike's smite model with its vex flag. Each Build is
-  listed in `xtask/xhash.toml`, the set `cargo xtask xhash` checks for
-  native/WebAssembly bit identity (ADR-0050); a test fails until a new Build is added
-  there.
+  Vex-like advantage. `warrior-5` is research 03 §7.2's level-5 warrior, and
+  `warrior-5-no-hew`, `warrior-5-no-graze` and `warrior-5-no-style` each drop one
+  component for the note's variant table. `crusader-1` has one slot and one attack, a
+  hand count for the smite; `crusader-5` adds the heavy-weapon feat, whose crit-gated
+  attack competes with the smite for the Bonus Action, and `crusader-5-sideblade` is the
+  spike's smite model with its vex flag. Each Build is listed in `xtask/xhash.toml`, the set `cargo xtask xhash` checks for
+  native/WebAssembly bit identity (ADR-0050); a test fails until a new Build, here or
+  under `test-only/`, is added there, as a hashed Build or an exempt one.

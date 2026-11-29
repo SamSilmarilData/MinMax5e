@@ -1,8 +1,10 @@
 # The fixture Builds `cargo xtask xhash` evaluates natively and under wasmtime, then
 # hashes (ADR-0050). The result must hash alike on both targets.
 #
-# Every Build in crates/mm-testkit/fixtures/builds/ must be listed here; the xtask test
-# `every_fixture_build_is_in_the_hashed_set` fails otherwise. To add one, append an entry:
+# Every Build under crates/mm-testkit/fixtures/ (every .ron file in a builds/ directory,
+# test-only/builds/ included) must be listed here, as a [[build]] or as an [[exempt]]
+# with its reason; the xtask test `every_fixture_build_is_in_the_hashed_set` fails
+# otherwise. To add one, append an entry:
 #
 #   [[build]]
 #   path = "crates/mm-testkit/fixtures/builds/<name>.ron"  # relative to the repo root
@@ -54,3 +56,10 @@ path = "crates/mm-testkit/fixtures/builds/crusader-5-sideblade.ron"
 
 [[build]]
 path = "crates/mm-testkit/fixtures/builds/warrior-1-sideblade.ron"
+
+# Builds left out of the hash. `xhash` skips them.
+
+[[exempt]]
+path = "crates/mm-testkit/fixtures/test-only/builds/striker-1.ron"
+reason = """TestRules-only content, and xhash evaluates through mm-cli, which loads the 2024 \
+Ruleset; #74 records the missing hash route."""

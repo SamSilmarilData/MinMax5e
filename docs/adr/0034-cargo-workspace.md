@@ -10,6 +10,8 @@ status: accepted
 
 > *Amended 2026-11-29 (one home for the guard list, #63):* **The README's guard table is the one list of the repo guards,** and says where each runs. Other docs point to it, and a test in `xtask/tests/guard_list.rs` fails when an `xtask` subcommand has no row, or no CI step unless its row is marked local only. **`cargo xtask check`** runs the fast guards in the table's order and stops at the first failure; the pre-commit hook calls it, and the rule for when it runs `wasm` moved from the hook into `xtask/src/wasm.rs`. A later amendment that adds or changes a guard names the guard and links its module doc, rather than restating its scope. The list had been restated in about ten files, and retro-20 and retro-26 spent most of their fix commits keeping the copies in step.
 
+> *Amended 2026-11-29 (exempt Builds, #69):* **The xtask test covers every fixture Build again, `fixtures/test-only/builds/` included.** A Build outside the hash is listed in an `[[exempt]]` table in `xtask/xhash.toml`, with its reason (ADR-0050's amendment of the same date). This replaces #27's narrowing below.
+
 > *Amended 2026-11-29 (TestRules, #27):* **"Every fixture Build is in the cross-target hash" now means every shared one, under `fixtures/builds/`.** Builds only `TestRules` has live in `fixtures/test-only/builds/`. `mm-cli`, which `xtask xhash` runs, has no `TestRules`, so they stay outside the hash, and the xtask test that compares `builds/` with `xtask/xhash.toml` is unchanged (ADR-0050's amendment of the same date).
 
 > *Amended 2026-11-29 (retro after #26):*
