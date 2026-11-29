@@ -9,9 +9,11 @@
 //!
 //! 1. **A better roll only moves chance up.** One more to-hit, one less AC, and the
 //!    advantage that more hits grant only move chance up from miss to hit to crit: a miss
-//!    never grows likelier and a crit never less likely. Pinned by
-//!    `a_better_roll_never_makes_a_miss_likelier_or_a_crit_less_likely` in
-//!    `crates/mm-dice/tests/d20.rs`, over to-hit, crit range and roll mode.
+//!    never grows likelier and a crit never less likely. Pinned in
+//!    `crates/mm-dice/tests/d20.rs` by
+//!    `a_better_roll_never_makes_a_miss_likelier_or_a_crit_less_likely`, over to-hit, crit
+//!    range and roll mode, and carried to one less AC by
+//!    `one_more_to_hit_equals_one_less_ac_bit_for_bit`.
 //! 2. **A crit pays at least a hit.** Every row and rider deals at least as much on a crit
 //!    as on a hit, in E (crits double dice).
 //! 3. **One Attack-action row.** A kit has exactly one row whose source is the Attack
