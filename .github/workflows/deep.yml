@@ -9,6 +9,9 @@ on:
     # Mondays, 04:00 UTC.
     - cron: "0 4 * * 1"
   workflow_dispatch:
+  # TEMPORARY (#73): one run on the branch before merge; removed before review.
+  push:
+    branches: [73-deep-runs]
 
 permissions:
   contents: read
