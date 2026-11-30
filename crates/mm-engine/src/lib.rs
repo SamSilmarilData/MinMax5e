@@ -43,6 +43,7 @@ mod kit;
 mod plan;
 mod tables;
 pub mod tape;
+mod totals;
 pub mod turn;
 
 pub use evaluate::{

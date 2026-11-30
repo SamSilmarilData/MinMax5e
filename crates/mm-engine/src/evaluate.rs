@@ -15,6 +15,7 @@ use crate::interp;
 use crate::kit::{CombatKit, KitParams, KitShape};
 use crate::plan::TurnPlan;
 use crate::tape;
+use crate::totals::LaneTotals;
 
 /// The result of evaluating one kit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -288,9 +289,8 @@ enum Source<'a> {
 ///
 /// E and SD come from the Tape the engine names, and the Reliability Band, Time-to-kill,
 /// Kill probability and Round 1 Turn Plan from the plain, unreduced Tape under its
-/// recorded Policy. That is the Tape whose nodes are the interpreter's states, so its
-/// forward pass adds the same distributions in the same order and gives the same bits; on
-/// a canonical or reduced Tape merged nodes reorder the sums (#95).
+/// recorded Policy: the one Tape the Pmf pass gives the interpreter's bits on
+/// ([`tape::Pmf`]).
 struct OnTape<'a> {
     params: &'a KitParams,
     /// The Tape E and SD come from, and its roots' values.
@@ -348,19 +348,6 @@ impl<'a> OnTape<'a> {
             .then(|| self.policy.turn_plan(self.plain, start, plan_ac));
         (lanes, plan)
     }
-}
-
-/// What one evaluation of a kit over a horizon gives at one AC lane, on either engine.
-pub(crate) struct LaneTotals {
-    /// The moments of total damage over the horizon, from the backward pass.
-    pub moments: Moments,
-    /// For each encounter, and each of its rounds, the Damage Distribution of the total
-    /// from the encounter's start to the round's end, from the forward pass under the same
-    /// Policy.
-    pub by_encounter: Vec<Vec<Pmf>>,
-    /// The Damage Distribution of one round of the horizon, each equally likely: the
-    /// mixture of every round's own damage.
-    pub one_round: Pmf,
 }
 
 /// One mode's results over every round of `day`, against the target of `assumptions`,

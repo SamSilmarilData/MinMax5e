@@ -14,9 +14,7 @@
 //! [`NodeKind::Boundary`] node, whose one edge leads to the next turn's start across the
 //! [`Boundary`] after its round, the next turn, the next encounter or a short rest, by the
 //! one rule the interpreter crosses too. So an algebra sees where each round and encounter
-//! ends ([`Algebra::cross`]), as the Pmf algebra's forward pass needs to; and since the
-//! ended turn is a node, as it is a state to the interpreter, a forward pass on the plain
-//! Tape adds what reaches it in the interpreter's order (#95).
+//! ends ([`Algebra::cross`]), as the [`Pmf`] algebra's forward pass needs to.
 //!
 //! There is one root per horizon (architecture §2.3), found by [`Tape::root`]. A node is a
 //! state together with the rest of the day after it, the boundaries still to come, so the

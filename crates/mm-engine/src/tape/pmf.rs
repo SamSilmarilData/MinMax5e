@@ -9,13 +9,19 @@
 //!
 //! The pass is the interpreter's forward pass (`interp::Dp::forward`) step for step: the
 //! same rounds played twice, the same layers, the same order of entries, the same
-//! skipped outcomes. On a plain, unreduced Tape a node is the interpreter's state, so the
-//! two add the same distributions in the same order and give the same bits.
+//! skipped outcomes. On a plain, unreduced Tape a node is the interpreter's state, the
+//! ended turn included (a [`NodeKind::Boundary`] or [`NodeKind::Leaf`], where the
+//! interpreter merges the paths that end a turn alike before crossing), so the two add the
+//! same distributions in the same order and give the same bits.
+//!
+//! So `evaluate` runs it on that Tape alone. On a canonical or reduced Tape, merged nodes
+//! add the same masses in another order: a one-off probe in #95 found the Floor and Kill
+//! probability off by up to 2e-15 relative, and no test pins that figure.
 
 use mm_dice::{AcLanes, OutcomeOdds};
 use rustc_hash::FxHashMap;
 
-use super::{Edge, NodeIx, NodeKind, Policy, Tape, Term};
+use super::{NodeIx, NodeKind, Policy, Tape, Term};
 use crate::kit::KitParams;
 use crate::tables::{self, by_outcome, dealt, level_index, outcome_index, weights};
 use crate::turn::Boundary;
@@ -115,7 +121,12 @@ impl<'a> Pmf<'a> {
                             }
                             next.add(
                                 edge.to,
-                                scaled(weight, &self.along_from(tape, edge, &so_far)),
+                                scaled(
+                                    weight,
+                                    &self
+                                        .along(tape.terms(edge), &so_far)
+                                        .unwrap_or_else(|| so_far.clone()),
+                                ),
                             );
                         }
                     }
@@ -124,7 +135,8 @@ impl<'a> Pmf<'a> {
                             .choice(node, ac)
                             .expect("the Policy chose at every Decide node");
                         let edge = &edges[choice];
-                        next.add(edge.to, self.along(tape, edge, so_far));
+                        let after = self.along(tape.terms(edge), &so_far).unwrap_or(so_far);
+                        next.add(edge.to, after);
                     }
                 }
             }
@@ -133,24 +145,16 @@ impl<'a> Pmf<'a> {
         ended
     }
 
-    /// `so_far` with the damage of `edge`'s terms added, in order.
-    fn along(&self, tape: &Tape, edge: &Edge, so_far: mm_dice::Pmf) -> mm_dice::Pmf {
-        tape.terms(edge)
-            .iter()
-            .fold(so_far, |so_far, &term| so_far.convolve(self.term(term)))
-    }
-
-    /// As [`Pmf::along`], from a borrowed `so_far`, for an edge of several from one node:
-    /// the first term's convolution makes the copy.
-    fn along_from(&self, tape: &Tape, edge: &Edge, so_far: &mm_dice::Pmf) -> mm_dice::Pmf {
-        match tape.terms(edge).split_first() {
-            Some((&first, rest)) => rest
-                .iter()
+    /// `so_far` with the damage of `terms` added, in order; None if there are none, so a
+    /// caller that owns `so_far` can pass it on uncopied.
+    fn along(&self, terms: &[Term], so_far: &mm_dice::Pmf) -> Option<mm_dice::Pmf> {
+        let (&first, rest) = terms.split_first()?;
+        Some(
+            rest.iter()
                 .fold(so_far.convolve(self.term(first)), |so_far, &term| {
                     so_far.convolve(self.term(term))
                 }),
-            None => so_far.clone(),
-        }
+        )
     }
 
     fn term(&self, term: Term) -> &mm_dice::Pmf {

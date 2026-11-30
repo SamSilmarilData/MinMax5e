@@ -25,11 +25,11 @@ use mm_core::AdventuringDayModel;
 use mm_dice::{AcLanes, LANE_ACS, Moments, OutcomeOdds, Pmf};
 use rustc_hash::FxHashMap;
 
-use crate::evaluate::LaneTotals;
 use crate::explore::Explored;
 use crate::kit::{KitParams, KitShape};
 use crate::plan::{Branch, TurnPlan};
 use crate::tables::{self, by_outcome, dealt, level_index, outcome_index, weights};
+use crate::totals::LaneTotals;
 use crate::turn::{self, Boundary, Outcome, Step, TurnState};
 
 /// Evaluates the kit over every round of `day`: the backward pass, then the forward pass.
