@@ -5,6 +5,7 @@
 //! pre-commit hook in `.githooks` does before every commit.
 
 mod adr;
+mod amendments;
 mod check;
 mod comment_width;
 mod content_id;
@@ -123,6 +124,23 @@ enum Command {
         #[arg(required = true)]
         phrases: Vec<String>,
     },
+    /// Check that every amendment on the branch's ticket is linked from a commit message on
+    /// the branch, through `gh`.
+    Amendments {
+        /// The git working tree to check; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// The ticket; defaults to the number the branch name starts with.
+        #[arg(long)]
+        issue: Option<u32>,
+        /// Read the ticket's comments from this file, as `gh issue view --json comments`
+        /// prints them, in place of `gh`. For tests.
+        #[arg(long, hide = true)]
+        issue_json: Option<PathBuf>,
+        /// Look at the commits since the merge base of this revision and HEAD.
+        #[arg(long, default_value = "main")]
+        base: String,
+    },
     /// Check that the staged changes touch no proptest seed file the commit message does not
     /// name: the `commit-msg` hook's guard.
     ProptestSeeds {
@@ -185,6 +203,17 @@ fn main() -> ExitCode {
             };
             stale::run(&root.unwrap_or_else(repo_root), &phrases, issues.as_ref())
         }
+        Command::Amendments {
+            root,
+            issue,
+            issue_json,
+            base,
+        } => amendments::run(
+            &root.unwrap_or_else(repo_root),
+            &base,
+            issue,
+            issue_json.as_ref(),
+        ),
         Command::ProptestSeeds { root, message_file } => {
             proptest_seeds::run(&root.unwrap_or_else(repo_root), &message_file)
         }
