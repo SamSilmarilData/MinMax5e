@@ -129,28 +129,12 @@ pub fn run(root: &Path) -> Result<Outcome> {
 
     let state = root.join(STATE_DIR);
     let tree = state.join("tree");
-    let target = state.join("target");
     check_out(root, &tree, &commit)?;
-    let short = &commit[..12];
-    for step in STEPS {
-        let shown = format!("cargo {}", step.join(" "));
-        eprintln!("{NAME}: {shown} at {short}");
-        let status = Command::new("cargo")
-            .args(step)
-            .current_dir(&tree)
-            .env("CARGO_TARGET_DIR", &target)
-            // The commit's rust-toolchain.toml chooses the toolchain, not the one xtask runs on.
-            .env_remove("RUSTUP_TOOLCHAIN")
-            .env_remove("CARGO")
-            .status()
-            .with_context(|| format!("running {shown}"))?;
-        if !status.success() {
-            eprintln!("{NAME}: {shown} failed with {status}");
-            if let Err(err) = post(root, &commit, "failure", &format!("{shown} failed")) {
-                eprintln!("{NAME}: posting the failure status failed too: {err:#}");
-            }
-            return Ok(Outcome::Violations);
+    if let Some(failed) = first_failure(&tree, &state.join("target"))? {
+        if let Err(err) = post(root, &commit, "failure", &format!("{failed} failed")) {
+            eprintln!("{NAME}: posting the failure status failed too: {err:#}");
         }
+        return Ok(Outcome::Violations);
     }
     post(
         root,
@@ -160,6 +144,29 @@ pub fn run(root: &Path) -> Result<Outcome> {
     )?;
     eprintln!("{NAME}: passed; posted `{CONTEXT}` success to {commit}");
     Ok(Outcome::Clean)
+}
+
+/// Runs [`STEPS`] in the worktree at `tree`, building into `target`, and returns the first
+/// that fails, as its command line, or `None` when all pass.
+fn first_failure(tree: &Path, target: &Path) -> Result<Option<String>> {
+    for step in STEPS {
+        let shown = format!("cargo {}", step.join(" "));
+        eprintln!("{NAME}: {shown}");
+        let status = Command::new("cargo")
+            .args(step)
+            .current_dir(tree)
+            .env("CARGO_TARGET_DIR", target)
+            // The commit's rust-toolchain.toml chooses the toolchain, not the one xtask runs on.
+            .env_remove("RUSTUP_TOOLCHAIN")
+            .env_remove("CARGO")
+            .status()
+            .with_context(|| format!("running {shown}"))?;
+        if !status.success() {
+            eprintln!("{NAME}: {shown} failed with {status}");
+            return Ok(Some(shown));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether `commit` is on a branch of `origin`, after fetching it.
