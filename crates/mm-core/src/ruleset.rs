@@ -28,7 +28,10 @@ pub struct ResourceDecl {
     pub name: &'static str,
     /// How many units may be spent in one turn (1 for 2024 spell slots: the one-slot rule).
     pub spend_cap_per_turn: u8,
-    /// Whether units are ordered by level, as spell slots are, so which unit is spent matters.
+    /// Whether units are ordered: a higher unit is never worse for any use, as upcasting
+    /// makes a higher spell slot. The canonical Tape keeps the highest units of an ordered
+    /// resource when it drops those the turns left cannot spend (ADR-0048), so a wrong
+    /// `true` changes results; the canonical == plain differential catches it.
     pub ordered: bool,
     /// When spent units come back.
     pub refresh: Refresh,

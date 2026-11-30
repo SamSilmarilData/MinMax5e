@@ -2,7 +2,7 @@
 //! `mm_engine::tape`; seam 2: the engine selector of `mm_engine::evaluate`). The
 //! interpreter is the Tape's reference (ADR-0056), and `legal_steps`/`apply`, with the
 //! day's `Boundary`, are its legality authority (ADR-0012). The plain Tape is the canonical
-//! one's (ADR-0048).
+//! one's reference (ADR-0048).
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
