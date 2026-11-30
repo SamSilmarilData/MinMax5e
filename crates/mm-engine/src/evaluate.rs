@@ -43,17 +43,17 @@ pub enum Mode {
 /// Which evaluator computes the numbers (spec #89, seam 2). The interpreter stays as the
 /// Tape's differential reference (ADR-0056).
 ///
-/// Only the plain Tape exists yet, and it gives only E and SD, Nova and Sustained: the
-/// Reliability Band, Time-to-kill and the Turn Plan still come from the interpreter on
-/// either engine. The Tape becomes the default once it is canonical and reduced.
+/// The Tape is plain or canonical, not yet reduced, and it gives only E and SD, Nova and
+/// Sustained: the Reliability Band, Time-to-kill and the Turn Plan still come from the
+/// interpreter on either engine. The Tape becomes the default once it is canonical and
+/// reduced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Engine {
     /// The interpreter: a hash-map DP over turn states.
     #[default]
     Interp,
     /// The Tape, traced once per Kit Shape and read by the Moments algebra; canonicalised
-    /// (ADR-0048) and reduced (ADR-0047) or not. Only `canonical: false, reduced: false`
-    /// is supported.
+    /// (ADR-0048) and reduced (ADR-0047) or not. Only `reduced: false` is supported.
     #[doc(hidden)]
     Tape { canonical: bool, reduced: bool },
 }
@@ -133,7 +133,7 @@ const P90: f64 = 0.9;
 /// of the shape the Tape is traced for, on either engine.
 ///
 /// # Panics
-/// If `engine` is a canonical or reduced Tape, which does not exist yet.
+/// If `engine` is a reduced Tape, which does not exist yet.
 pub fn evaluate(
     kit: &CombatKit,
     assumptions: &AssumptionSet,
@@ -141,14 +141,14 @@ pub fn evaluate(
     engine: Engine,
 ) -> Evaluation {
     let target_hp = assumptions.encounter_profile.target_hp.get();
-    let on_tape = match engine {
-        Engine::Interp => false,
+    let canonical = match engine {
+        Engine::Interp => None,
         Engine::Tape {
-            canonical: false,
+            canonical,
             reduced: false,
-        } => true,
-        Engine::Tape { .. } => {
-            panic!("only the plain Tape exists yet: canonical and reduced Tapes come later")
+        } => Some(canonical),
+        Engine::Tape { reduced: true, .. } => {
+            panic!("the reduced Tape does not exist yet: it comes later")
         }
     };
     let horizons = kit.shape.horizons.covering(assumptions);
@@ -162,7 +162,13 @@ pub fn evaluate(
     let nova_day = AdventuringDayModel::nova(assumptions.nova_rounds);
     let day = &assumptions.adventuring_day;
     // One trace serves both modes: each reads its own root.
-    let tape = on_tape.then(|| tape::trace(&kit.shape));
+    let tape = canonical.map(|canonical| {
+        if canonical {
+            tape::trace_canonical(&kit.shape)
+        } else {
+            tape::trace(&kit.shape)
+        }
+    });
     let values = tape
         .as_ref()
         .map(|tape| tape.backward(&tape::Moments::new(&kit.params)));

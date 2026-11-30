@@ -61,6 +61,7 @@ fn kit() -> CombatKit {
             slots: SlotShape {
                 per_level: vec![2],
                 spend_cap_per_turn: 1,
+                ordered: true,
                 refresh: Refresh::LongRest,
             },
             rulings: RulingSet::default(),

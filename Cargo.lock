@@ -477,6 +477,7 @@ dependencies = [
 name = "mm-engine"
 version = "0.0.0"
 dependencies = [
+ "insta",
  "mm-core",
  "mm-dice",
  "mm-load",

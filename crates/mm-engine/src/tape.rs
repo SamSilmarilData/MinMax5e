@@ -25,7 +25,11 @@
 //! walks from a root along [`Tape::edges`]. Nodes are in post-order, children before
 //! parents, so a backward pass is one sweep in index order ([`Tape::backward`]).
 //!
-//! This Tape is plain: neither canonicalised (ADR-0048) nor reduced, with a value held for
+//! [`trace`] records the plain Tape; [`trace_canonical`] the canonical one (ADR-0048),
+//! which clamps the spell slots at the start of every turn to what the turns left in the
+//! day can spend ([`TurnState::clamp_slots`]), so states that differ only in slots that
+//! can never be spent become one node. Turns left is the length of the rest of the day,
+//! which every root sharing a node shares. Neither is reduced, and a value is held for
 //! every node. The trace and the fold port `trace` and `eval_tape` from the tape spike
 //! (`spikes/tape-spike/src/main.rs`).
 
@@ -220,13 +224,28 @@ pub trait Algebra {
 }
 
 /// Records the rotation state graph of `shape` over every horizon it supports, one root
-/// each, in [`Horizons::days`](crate::Horizons::days) order.
+/// each, in [`Horizons::days`](crate::Horizons::days) order: the plain Tape.
 ///
 /// # Panics
 /// If the Tape outgrows `u32` indices, or as [`turn::legal_steps`] does.
 pub fn trace(shape: &KitShape) -> Tape {
+    trace_with(shape, false)
+}
+
+/// As [`trace`], but canonical: each turn starts with its slots clamped to what the rest
+/// of the day can spend (ADR-0048). Its values equal the plain Tape's bit for bit only if
+/// the shape's `SlotShape` declares its resource truly.
+///
+/// # Panics
+/// As [`trace`] does.
+pub fn trace_canonical(shape: &KitShape) -> Tape {
+    trace_with(shape, true)
+}
+
+fn trace_with(shape: &KitShape, canonical: bool) -> Tape {
     let mut tracer = Tracer {
         shape,
+        canonical,
         rests: Vec::new(),
         rest_ids: FxHashMap::default(),
         ids: FxHashMap::default(),
@@ -240,14 +259,16 @@ pub fn trace(shape: &KitShape) -> Tape {
     let start = TurnState::start(shape);
     for day in shape.horizons.days() {
         let rest = tracer.rest_of(&day);
+        let start = tracer.turn_start(rest, start);
         let root = tracer.node(rest, start);
         tracer.tape.roots.push((day, root));
     }
     tracer.tape
 }
 
-/// The rest of a day from some round on, by its id: the [`Boundary`] after that round, and
-/// the rest of the day after it (meaningless after [`Boundary::End`]). Two rounds of any
+/// The rest of a day from some round on, by its id: the [`Boundary`] after that round, the
+/// rest of the day after it (meaningless after [`Boundary::End`]), and how many rounds it
+/// holds. Two rounds of any
 /// horizons with the same boundaries still to come share an id, and so share their nodes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct RestOfDay(u32);
@@ -260,8 +281,11 @@ impl RestOfDay {
 
 struct Tracer<'a> {
     shape: &'a KitShape,
-    /// Each rest of the day traced, by id: its first boundary and the rest after it.
-    rests: Vec<(Boundary, RestOfDay)>,
+    /// Whether each turn starts with its slots clamped (ADR-0048).
+    canonical: bool,
+    /// Each rest of the day traced, by id: its first boundary, the rest after it, and the
+    /// rounds it holds, this one included.
+    rests: Vec<(Boundary, RestOfDay, u32)>,
     /// The id of each rest of the day, by its first boundary and the rest after it. Only
     /// looked up.
     rest_ids: FxHashMap<(Boundary, RestOfDay), RestOfDay>,
@@ -276,23 +300,39 @@ impl Tracer<'_> {
         // What follows the last round's End is never read; 0 stands in for it.
         let mut rest = RestOfDay(0);
         for round in (0..day.rounds().get()).rev() {
-            let key = (Boundary::after(day, round), rest);
+            let boundary = Boundary::after(day, round);
+            let key = (boundary, rest);
             let rests = &mut self.rests;
             rest = *self.rest_ids.entry(key).or_insert_with(|| {
-                rests.push(key);
+                let rounds = match boundary {
+                    Boundary::End => 1,
+                    _ => rests[rest.index()].2 + 1,
+                };
+                rests.push((boundary, rest, rounds));
                 RestOfDay(u32_of(rests.len() - 1))
             });
         }
         rest
     }
 
+    /// `state`, the start of a turn with `rest` of the day still to come, as the Tape
+    /// records it: clamped on the canonical Tape, unchanged on the plain one.
+    fn turn_start(&self, rest: RestOfDay, state: TurnState) -> TurnState {
+        if self.canonical {
+            state.clamp_slots(self.shape, self.rests[rest.index()].2)
+        } else {
+            state
+        }
+    }
+
     /// The node of `state` with `rest` of the day still to come, tracing it and what
     /// follows it the first time it is reached.
     fn node(&mut self, rest: RestOfDay, state: TurnState) -> NodeIx {
-        let (boundary, after) = self.rests[rest.index()];
+        let (boundary, after, _) = self.rests[rest.index()];
         if state.ended()
             && let Some(next) = boundary.cross(self.shape, state)
         {
+            let next = self.turn_start(after, next);
             return self.node(after, next);
         }
         if let Some(&id) = self.ids.get(&(rest, state)) {

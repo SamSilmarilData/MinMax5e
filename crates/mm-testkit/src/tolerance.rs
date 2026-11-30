@@ -33,6 +33,22 @@ pub fn assert_rounds_to(what: &str, got: f64, expected: f64, unit: f64) {
     );
 }
 
+/// The bound spec #12 sets on the engine's agreement with the tape spike on the spike's
+/// own smite model, relative (research 13 §6).
+pub const SPIKE_PARITY: f64 = 1e-9;
+
+/// `what`, `got`, is within `SPIKE_PARITY` of the tape spike's `expected`.
+///
+/// # Panics
+/// If it is not.
+#[track_caller]
+pub fn assert_spike_parity(what: &str, got: f64, expected: f64) {
+    assert!(
+        (got - expected).abs() <= SPIKE_PARITY * expected.abs(),
+        "{what}: got {got}, the spike gave {expected}"
+    );
+}
+
 /// The bound spec #12 sets on the Monte Carlo mean: within four of its standard errors.
 pub const MONTE_CARLO_Z: f64 = 4.0;
 

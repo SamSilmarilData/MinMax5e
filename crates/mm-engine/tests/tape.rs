@@ -1,18 +1,28 @@
-//! The Tape and the Moments algebra (spec #89, seam 3: `mm_engine::tape`; seam 2: the
-//! engine selector of `mm_engine::evaluate`). The interpreter is the Tape's reference
-//! (ADR-0056), and `legal_steps`/`apply`, with the day's `Boundary`, are its legality
-//! authority (ADR-0012).
+//! The Tape, plain and canonical, and the Moments algebra (spec #89, seam 3:
+//! `mm_engine::tape`; seam 2: the engine selector of `mm_engine::evaluate`). The
+//! interpreter is the Tape's reference (ADR-0056), and `legal_steps`/`apply`, with the
+//! day's `Boundary`, are its legality authority (ADR-0012). The plain Tape is the canonical
+//! one's (ADR-0048).
 
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
-use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, RulingSet};
+use mm_core::effect::{Cost, Limit, Stage};
+use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh, RulingSet};
+use mm_dice::Pmf;
 use mm_engine::tape::{self, NodeIx, NodeKind, Tape};
 use mm_engine::turn::{self, Boundary, Outcome, Step, TurnState};
-use mm_engine::{CombatKit, Engine, Evaluation, Horizons, KitShape, LaneResult, Mode};
+use mm_engine::{
+    AttackSource, CombatKit, Engine, Evaluation, Horizons, KitLabels, KitParams, KitShape,
+    LaneResult, Mode, OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape,
+};
 use mm_testkit::fixtures;
 use mm_testkit::keys::Keys;
+use mm_testkit::strategy;
 use mm_testkit::test_rules::TestRules;
+use mm_testkit::tolerance::assert_spike_parity;
+use proptest::prelude::*;
 
 fn n(n: u32) -> NonZeroU32 {
     NonZeroU32::new(n).expect("not zero")
@@ -48,13 +58,45 @@ fn horizon_sets() -> Vec<Horizons> {
     ]
 }
 
-/// Walks every path of `tape` from `node`, in step with the turn state machine from
-/// `state` in round `round` (from 0) of `day`, and checks that each node offers exactly
-/// what `legal_steps` and `apply` allow there, and that a leaf is the day's last turn.
-/// `seen` holds what has been walked already, so each node is walked once per way in.
+/// How a Tape was traced: plain, or canonical, each turn starting with its slots clamped.
+#[derive(Debug, Clone, Copy)]
+enum Traced {
+    Plain,
+    Canonical,
+}
+
+impl Traced {
+    const BOTH: [Traced; 2] = [Traced::Plain, Traced::Canonical];
+
+    fn trace(self, shape: &KitShape) -> Tape {
+        match self {
+            Traced::Plain => tape::trace(shape),
+            Traced::Canonical => tape::trace_canonical(shape),
+        }
+    }
+
+    /// `state`, the start of round `round` (from 0) of `day`, as this Tape records it.
+    fn turn_start(
+        self,
+        shape: &KitShape,
+        day: &AdventuringDayModel,
+        round: u32,
+        state: TurnState,
+    ) -> TurnState {
+        match self {
+            Traced::Plain => state,
+            Traced::Canonical => state.clamp_slots(shape, day.rounds().get() - round),
+        }
+    }
+}
+
+/// Walks every path of `tape`, traced as `traced`, from `node`, in step with the turn
+/// state machine from `state` in round `round` (from 0) of `day`, and checks that each
+/// node offers exactly what `legal_steps` and `apply` allow there, and that a leaf is the
+/// day's last turn. `seen` holds what has been walked already, so each node is walked
+/// once per way in.
 fn walk(
-    shape: &KitShape,
-    tape: &Tape,
+    (shape, tape, traced): (&KitShape, &Tape, Traced),
     day: &AdventuringDayModel,
     (node, round, state): (NodeIx, u32, TurnState),
     seen: &mut HashSet<(NodeIx, u32, TurnState)>,
@@ -89,10 +131,12 @@ fn walk(
         // An ended turn before the day's end leads to the next one's start, which is the
         // node the edge points to.
         let (round, next) = match Boundary::after(day, round).cross(shape, next) {
-            Some(crossed) if next.ended() => (round + 1, crossed),
+            Some(crossed) if next.ended() => {
+                (round + 1, traced.turn_start(shape, day, round + 1, crossed))
+            }
             _ => (round, next),
         };
-        walk(shape, tape, day, (edge.to(), round, next), seen);
+        walk((shape, tape, traced), day, (edge.to(), round, next), seen);
     }
 }
 
@@ -101,19 +145,21 @@ fn every_node_under_every_root_offers_exactly_the_steps_the_turn_state_machine_a
     for (build, kit) in fixture_kits() {
         for horizons in horizon_sets() {
             let kit = kit.with_horizons(horizons.clone());
-            let tape = tape::trace(&kit.shape);
-            let start = TurnState::start(&kit.shape);
-            for day in horizons.days() {
-                let root = tape.root(&day).expect("a root per horizon");
-                walk(
-                    &kit.shape,
-                    &tape,
-                    &day,
-                    (root, 0, start),
-                    &mut HashSet::new(),
-                );
+            for traced in Traced::BOTH {
+                let tape = traced.trace(&kit.shape);
+                for day in horizons.days() {
+                    let root = tape.root(&day).expect("a root per horizon");
+                    let start =
+                        traced.turn_start(&kit.shape, &day, 0, TurnState::start(&kit.shape));
+                    walk(
+                        (&kit.shape, &tape, traced),
+                        &day,
+                        (root, 0, start),
+                        &mut HashSet::new(),
+                    );
+                }
+                assert!(!tape.is_empty(), "{build}");
             }
-            assert!(!tape.is_empty(), "{build}");
         }
     }
 }
@@ -191,9 +237,15 @@ fn the_moments_algebra_at_each_root_gives_the_interpreters_e_over_that_horizon_b
     }
 }
 
-/// The Tape engine this ticket supports: plain, neither canonical nor reduced.
+/// The plain Tape engine, neither canonical nor reduced.
 const PLAIN: Engine = Engine::Tape {
     canonical: false,
+    reduced: false,
+};
+
+/// The canonical Tape engine (ADR-0048), not reduced.
+const CANONICAL: Engine = Engine::Tape {
+    canonical: true,
     reduced: false,
 };
 
@@ -259,9 +311,175 @@ fn what_is_not_yet_on_the_tape_falls_back_to_the_interpreter() {
     for (build, kit) in fixture_kits() {
         for (name, assumptions) in assumption_sets() {
             let on = |engine| mm_engine::evaluate(&kit, &assumptions, Mode::Both, engine);
-            assert_eq!(on(PLAIN), on(Engine::Interp), "{build}, {name}");
+            let interp = on(Engine::Interp);
+            assert_eq!(on(PLAIN), interp, "{build}, {name}");
+            assert_eq!(on(CANONICAL), interp, "{build}, {name}, canonical");
         }
     }
+}
+
+/// Where the canonical Tape of `kit`'s shape values a root differently from the plain
+/// one: the first root and Lane whose E or E² differ in any bit, or None if every root of
+/// every horizon the shape supports agrees. Equal E and E² give equal SD.
+fn canonical_mismatch(kit: &CombatKit) -> Option<String> {
+    let algebra = tape::Moments::new(&kit.params);
+    let plain = tape::trace(&kit.shape);
+    let canonical = tape::trace_canonical(&kit.shape);
+    let plain_values = plain.backward(&algebra);
+    let canonical_values = canonical.backward(&algebra);
+    for day in kit.shape.horizons.days() {
+        let root = |tape: &Tape| tape.root(&day).expect("a root per horizon");
+        let plain_root = &plain_values[root(&plain)];
+        let canonical_root = &canonical_values[root(&canonical)];
+        for ((ac, p), (_, c)) in plain_root.iter().zip(canonical_root.iter()) {
+            let bits = |m: &mm_dice::Moments| (m.mean().to_bits(), m.second().to_bits());
+            if bits(p) != bits(c) {
+                return Some(format!("{day:?}, AC {ac}: plain {p:?}, canonical {c:?}"));
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn the_canonical_tape_values_every_root_of_every_fixture_bit_for_bit_as_the_plain_one() {
+    for (build, kit) in fixture_kits() {
+        for horizons in horizon_sets() {
+            let kit = kit.with_horizons(horizons);
+            assert_eq!(canonical_mismatch(&kit), None, "{build}");
+        }
+    }
+}
+
+#[test]
+fn evaluate_on_the_canonical_tape_gives_the_plain_tapes_nova_and_sustained_e_and_sd() {
+    for (build, kit) in fixture_kits() {
+        for (name, assumptions) in assumption_sets() {
+            let on = |engine| mm_engine::evaluate(&kit, &assumptions, Mode::Both, engine);
+            assert_eq!(
+                both_rows(&on(CANONICAL)),
+                both_rows(&on(PLAIN)),
+                "{build}, {name}"
+            );
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_canonical_tape_values_every_root_of_a_generated_kit_as_the_plain_one(
+        kit in strategy::kits(),
+        horizons in 0..3_usize,
+    ) {
+        let kit = kit.with_horizons(horizon_sets()[horizons].clone());
+        let mismatch = canonical_mismatch(&kit);
+        prop_assert_eq!(mismatch, None, "{:?}", kit.shape);
+    }
+}
+
+/// A kit of one attack that always hits, with an optional smite costing a slot, once a
+/// turn, and one slot each of levels 1 and 2: the smite deals 10 with a level-1 slot and
+/// 5 with a level-2 one. A higher slot is worse, so declaring the slots `ordered` is
+/// wrong.
+fn kit_with_a_worse_higher_slot(ordered: bool) -> CombatKit {
+    let smite = |damage| OutcomeDamage {
+        miss: Pmf::point(0),
+        hit: Pmf::point(damage),
+        crit: Pmf::point(2 * damage),
+    };
+    CombatKit {
+        shape: KitShape {
+            attacks_per_action: 1,
+            rows: vec![RowShape {
+                source: AttackSource::AttackAction,
+                crit_offers: None,
+                riders: vec![0],
+                hit_grants_advantage: false,
+            }],
+            riders: vec![RiderShape {
+                on: Stage::AttackHit,
+                optional: true,
+                limit: Some(Limit::OncePerTurn),
+                costs: vec![Cost::SpellSlot],
+            }],
+            slots: SlotShape {
+                per_level: vec![1, 1],
+                spend_cap_per_turn: 1,
+                ordered,
+                refresh: Refresh::LongRest,
+            },
+            rulings: RulingSet::default(),
+            horizons: Horizons::default(),
+        },
+        params: KitParams {
+            rows: vec![RowParams {
+                to_hit: 100,
+                crit_on: 20,
+                miss: Pmf::point(0),
+                hit: Pmf::point(0),
+                crit: Pmf::point(0),
+            }],
+            riders: vec![RiderParams {
+                by_level: vec![smite(10), smite(5)],
+            }],
+            rulings: RulingSet::default(),
+        },
+        labels: KitLabels::default(),
+    }
+}
+
+#[test]
+fn a_wrong_ordered_declaration_fails_the_canonical_differential_and_a_true_one_passes() {
+    // In a one-round Nova the canonical Tape keeps only the highest slot, the level-2 one,
+    // and so loses the level-1 smite the plain Tape spends.
+    assert!(canonical_mismatch(&kit_with_a_worse_higher_slot(true)).is_some());
+    assert_eq!(
+        canonical_mismatch(&kit_with_a_worse_higher_slot(false)),
+        None
+    );
+}
+
+#[test]
+fn the_canonical_tape_matches_the_tape_spikes_smite_model() {
+    // Research 13 §6: the spike's smite model is crusader-5-sideblade's, over a Nova of
+    // two rounds. At AC 16 the spike and the engine both gave E 48.7642696 and SD
+    // 17.4635652627649 of the two-round total, to the digits the note shares.
+    let kit = fixtures::kit("crusader-5-sideblade");
+    let assumptions = AssumptionSet::against(EncounterProfile {
+        target_ac: 16,
+        target_hp: n(30),
+    });
+    let nova = mm_engine::evaluate(&kit, &assumptions, Mode::Nova, CANONICAL)
+        .nova
+        .expect("Nova mode");
+    assert_eq!(nova.rounds, 2);
+    let lane = nova
+        .lanes
+        .iter()
+        .find(|lane| lane.ac == 16)
+        .expect("an AC 16 lane");
+    let rounds = f64::from(nova.rounds);
+    assert_spike_parity("E", lane.dpr * rounds, 48.764_269_6);
+    assert_spike_parity("SD", lane.sd * rounds, 17.463_565_262_764_9);
+}
+
+#[test]
+fn node_counts_plain_and_canonical_per_fixture_build() {
+    let mut report = String::new();
+    for (build, kit) in fixture_kits() {
+        for (i, horizons) in horizon_sets().into_iter().enumerate() {
+            let shape = kit.with_horizons(horizons).shape;
+            let plain = tape::trace(&shape).len();
+            let canonical = tape::trace_canonical(&shape).len();
+            assert!(canonical <= plain, "{build}, horizons {i}");
+            writeln!(
+                report,
+                "{build}, horizons {i}: plain {plain}, canonical {canonical}"
+            )
+            .expect("writing to a String");
+        }
+    }
+    insta::assert_snapshot!(report);
 }
 
 #[test]

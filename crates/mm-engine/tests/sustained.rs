@@ -56,6 +56,7 @@ fn smite_kit(slots: u8, refresh: Refresh) -> CombatKit {
             slots: SlotShape {
                 per_level: vec![slots],
                 spend_cap_per_turn: 1,
+                ordered: true,
                 refresh,
             },
             rulings: RulingSet::default(),
