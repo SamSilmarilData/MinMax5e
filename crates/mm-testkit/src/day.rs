@@ -1,7 +1,8 @@
 //! The boundaries of an Adventuring Day Model, as the oracles cross them: written here from
 //! the model's definition (GLOSSARY.md, **Adventuring Day Model**), not taken from the
 //! interpreter or the tracer. Only the names of the boundaries are `mm-engine`'s
-//! ([`Boundary`]), so a Tape's boundary nodes can be compared with them.
+//! ([`Boundary`]), so a Tape's boundary nodes can be compared with them. `cargo xtask
+//! oracle-day` holds every oracle in this crate to it.
 
 use mm_core::AdventuringDayModel;
 use mm_engine::KitShape;
