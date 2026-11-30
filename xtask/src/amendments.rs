@@ -20,8 +20,8 @@ use anyhow::{Context as _, Result, bail};
 use regex::Regex;
 use serde::Deserialize;
 
-use crate::Outcome;
 use crate::report::{Check as _, Report};
+use crate::{Outcome, git};
 
 /// The command's name, as its subcommand and its report give it.
 pub const NAME: &str = "amendments";
@@ -67,8 +67,8 @@ pub fn run(
         None => branch_issue(root)?,
     };
     let comments = comments(root, issue, issue_json)?;
-    let merge_base = git(root, &["merge-base", base, "HEAD"])?;
-    let messages = git(
+    let merge_base = git::stdout(root, &["merge-base", base, "HEAD"])?;
+    let messages = git::stdout(
         root,
         &[
             "log",
@@ -100,7 +100,7 @@ pub fn run(
 
 /// The ticket the current branch at `root` is named for: the number before its first `-`.
 fn branch_issue(root: &Path) -> Result<u32> {
-    let branch = git(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let branch = git::stdout(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let branch = branch.trim();
     branch
         .split_once('-')
@@ -131,21 +131,4 @@ fn comments(root: &Path, issue: u32, issue_json: Option<&PathBuf>) -> Result<Vec
     let issue: Issue =
         serde_json::from_slice(&json).with_context(|| format!("{NAME}: reading #{issue}"))?;
     Ok(issue.comments)
-}
-
-/// What `git args` prints at `root`.
-fn git(root: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .output()
-        .with_context(|| format!("{NAME}: running git {}", args.join(" ")))?;
-    if !output.status.success() {
-        bail!(
-            "{NAME}: git {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    String::from_utf8(output.stdout).with_context(|| format!("{NAME}: git output is not UTF-8"))
 }

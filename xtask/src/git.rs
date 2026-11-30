@@ -138,6 +138,24 @@ fn ls_files(root: &Path, args: &[&str]) -> Result<Vec<String>> {
     Ok(nul_separated(&output.stdout))
 }
 
+/// What `git args` prints on stdout, run in `dir`; fails when git fails, naming its stderr.
+pub fn stdout(dir: &Path, args: &[&str]) -> Result<String> {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .with_context(|| format!("running git {}", args.join(" ")))?;
+    if !output.status.success() {
+        bail!(
+            "git {} failed in {}: {}",
+            args.join(" "),
+            dir.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    String::from_utf8(output.stdout).context("git's output is not UTF-8")
+}
+
 /// The paths a commit at `root` would change: those whose staged contents differ from HEAD.
 pub fn staged_paths(root: &Path) -> Result<Vec<String>> {
     let output = Command::new("git")

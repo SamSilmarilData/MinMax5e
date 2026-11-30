@@ -32,7 +32,7 @@ use anyhow::{Context, Result, bail};
 use regex::Regex;
 use serde::Deserialize;
 
-use crate::Outcome;
+use crate::{Outcome, git};
 
 /// What this subcommand reports itself as.
 pub const NAME: &str = "mac-gate";
@@ -250,6 +250,11 @@ fn pinned_wasmtime(root: &Path, commit: &str) -> Result<String> {
     }
 }
 
+/// What `git args` prints in `dir`, trimmed.
+fn git_stdout(dir: &Path, args: &[&str]) -> Result<String> {
+    Ok(git::stdout(dir, args)?.trim().to_owned())
+}
+
 /// Puts the worktree at `tree` on `commit`, detached and clean, adding it if it is missing.
 fn check_out(root: &Path, tree: &Path, commit: &str) -> Result<()> {
     let tree_arg = path_arg(tree)?;
@@ -296,24 +301,6 @@ fn post(root: &Path, commit: &str, state: &str, description: &str) -> Result<()>
         );
     }
     Ok(())
-}
-
-/// Runs git with `args` in `dir` and returns its trimmed stdout, failing when git fails.
-fn git_stdout(dir: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .context("running git")?;
-    if !output.status.success() {
-        bail!(
-            "git {} failed in {}: {}",
-            args.join(" "),
-            dir.display(),
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
 #[cfg(test)]
