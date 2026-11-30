@@ -83,12 +83,14 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo fmt --all --check` | check, CI | Formatting |
 | `cargo xtask leak-scan` | check, CI | No upstream rules data in tracked files ([ADR-0028](docs/adr/0028-no-upstream-bytes-in-public-repo.md)). Exemptions, each with a reason, live in `xtask/leak-allow.toml`. Reads staged contents |
 | `cargo xtask comment-width` | check, CI | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments. Reads staged contents |
+| `cargo xtask snapshot-header` | check, CI | No tracked insta snapshot's header records an `assertion_line`, which moves with the test's code when no number did. Reads staged contents |
 | `cargo xtask glossary` | check, CI | No content kind name (Content ID kind, `Kind::NAME`, `Record` or `Encoding` variant) is a term [`GLOSSARY.md`](GLOSSARY.md) says to avoid. Reads staged contents |
 | `cargo xtask tolerance` | check, CI | No test code compares an `abs` call with a float literal; bounds live in `mm_testkit::tolerance`. Its module doc names what it misses. Reads staged contents |
 | `cargo xtask adr-check` | check, CI | Accepted ADRs change only by dated amendment, compared with `main`, and [the ADR index](docs/adr/README.md) has a row for each ADR, under its title |
 | `cargo xtask deps` | check, CI | The crate dependency rules of [ADR-0034](docs/adr/0034-cargo-workspace.md), against `cargo metadata` |
 | `cargo xtask wasm` | check (on a build change), CI | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets |
 | `cargo clippy --workspace --all-targets` | CI | Lints, as `-D warnings` |
+| `cargo xtask stale` | local only | Not a guard: finds each phrase given in the tracked text files, even where a line or comment wraps it, and fails if any is found. For the old wording of a concept a diff changed (CLAUDE.md's "Before review") |
 | `cargo xtask xhash` | CI (macOS) | Evaluation gives the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH. The hashed fixture Builds are listed in `xtask/xhash.toml`, which says how to add one |
 | `cargo run -p mm-cli -- validate-packs` | CI | The 2024 Ruleset's embedded encodings load cleanly |
 | `cargo deny check` | CI | Advisories, licences and banned crates (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)) |
