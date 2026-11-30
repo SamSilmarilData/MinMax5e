@@ -172,9 +172,10 @@ fn one() -> Ratio {
 ///
 /// At a `Decide` node it takes the option with the highest exact E, ties going to the
 /// lowest index ([`Rational::new`]), or the option a recorded Policy takes
-/// ([`Rational::following`]). Options can tie in E exactly and differ in E² (the fixture
-/// crusader-5 has such nodes), where float rounding may pick either, so E² is compared
-/// under the float pass's own Policy, and E against the exact optimum too.
+/// ([`Rational::following`]). Options can tie in E exactly and differ in E², where float
+/// rounding may pick either, so E² is compared under the float pass's own Policy, and E
+/// against the exact optimum too. Such ties were seen once, unpinned, on crusader-5's
+/// Tapes at AC 11 and 13, where E² differed by about 1e-6 relative.
 #[derive(Debug)]
 pub struct Rational {
     terms: Terms,

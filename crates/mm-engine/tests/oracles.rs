@@ -149,7 +149,7 @@ fn assert_exact(what: &str, got: f64, exact: &Ratio) {
 #[test]
 fn tape_moments_at_every_root_is_exact_arithmetic_within_the_bound() {
     // E against the exact optimum; E and E² against exact arithmetic under the Policy the
-    // float pass chose, since options can tie in E exactly and differ in E² (`exact_tape`).
+    // float pass chose (why: `exact_tape::Rational`).
     for build in fixtures::builds() {
         let kit = fixtures::kit(&build);
         for (name, tape) in every_tape(&kit.shape) {
