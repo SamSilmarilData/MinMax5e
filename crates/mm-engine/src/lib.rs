@@ -20,16 +20,16 @@
 //!   it, the Policy it recorded as a lookup from round, [`turn::TurnState`] and AC to a
 //!   [`turn::Step`], and every state it [`Explored`] with the steps it took from it.
 //! - [`tape`]: `trace` records a [`KitShape`]'s rotation state graph as a [`tape::Tape`],
-//!   one root per horizon of its [`Horizons`], and the [`tape::Algebra`] trait reads it,
-//!   as the [`tape::Moments`] algebra does.
+//!   one root per horizon of its [`Horizons`], `reduce` reduces it, and the
+//!   [`tape::Algebra`] trait reads it, as the [`tape::Moments`] algebra does.
 //! - [`turn`]: the turn state machine, `legal_steps` and `apply`, and [`turn::Illegal`]: the
 //!   single legality authority (ADR-0012), public so the oracles share it; and
 //!   [`turn::Boundary`], what follows each round of a day, which the Tape and the
 //!   interpreter both cross.
 //!
 //! The interpreter is hidden, and is the default [`Engine`]. The Tape has a root
-//! per horizon, plain or canonicalised (ADR-0048) but not yet reduced, and it gives only E
-//! and SD, Nova and Sustained (build-order step 4, spec #89).
+//! per horizon, plain or canonicalised (ADR-0048), reduced (ADR-0047) or not, and it gives
+//! only E and SD, Nova and Sustained (build-order step 4, spec #89).
 
 mod evaluate;
 mod explore;

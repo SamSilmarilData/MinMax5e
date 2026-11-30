@@ -29,9 +29,13 @@
 //! which clamps the spell slots at the start of every turn to what the turns left in the
 //! day can spend ([`TurnState::clamp_slots`]), so states that differ only in slots that
 //! can never be spent become one node. Turns left is the length of the rest of the day,
-//! which every root sharing a node shares. Neither is reduced, and a value is held for
-//! every node. The trace and the fold port `trace` and `eval_tape` from the tape spike
-//! (`spikes/tape-spike/src/main.rs`).
+//! which every root sharing a node shares. The trace and the fold port `trace` and
+//! `eval_tape` from the tape spike (`spikes/tape-spike/src/main.rs`).
+//!
+//! [`reduce`] reduces either (ADR-0047): it merges nodes alike in structure and bypasses
+//! pass-through decisions, keeping every root's value bit for bit. Every Tape gives each
+//! node a value slot by liveness, so a backward pass holds only the values still to be
+//! read ([`Tape::peak_live_slots`]), and gives the roots' values alone.
 
 mod moments;
 
@@ -56,7 +60,7 @@ impl NodeIx {
 }
 
 /// What a node of a [`Tape`] is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NodeKind {
     /// The horizon's last turn has ended: no damage is left to come.
     Leaf,
@@ -68,7 +72,7 @@ pub enum NodeKind {
 }
 
 /// A damage term an edge deals, read from the Kit Params.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Term {
     /// Attack row `row`'s damage on `outcome`.
     Row { row: u8, outcome: Outcome },
@@ -117,9 +121,25 @@ pub struct Tape {
     terms: Vec<Term>,
     /// One root per horizon, in [`Horizons::days`](crate::Horizons::days) order.
     roots: Vec<(AdventuringDayModel, NodeIx)>,
+    /// Each node's value slot, by node index: see [`Tape::peak_live_slots`].
+    slots: Vec<u32>,
+    /// How many value slots a backward pass needs.
+    peak_live_slots: usize,
 }
 
 impl Tape {
+    /// A Tape with no nodes yet, for [`trace`] or [`reduce`] to fill.
+    fn empty() -> Tape {
+        Tape {
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            terms: Vec::new(),
+            roots: Vec::new(),
+            slots: Vec::new(),
+            peak_live_slots: 0,
+        }
+    }
+
     /// The start of round 1 of `horizon`, with every resource of the shape: the root the
     /// horizon selects. None if the shape does not support it.
     pub fn root(&self, horizon: &AdventuringDayModel) -> Option<NodeIx> {
@@ -165,14 +185,32 @@ impl Tape {
         &self.terms[range(start, end)]
     }
 
-    /// Every node's value in `algebra`, a root's among them: one sweep over the nodes in
-    /// post-order, each node's value made from its edges' values.
+    /// How many node values a backward pass holds at once, at most: the value slots it
+    /// needs. A node's value is held from when it is made until its last parent's is,
+    /// and a root's to the end of the pass.
+    pub fn peak_live_slots(&self) -> usize {
+        self.peak_live_slots
+    }
+
+    /// Every root's value in `algebra`: one sweep over the nodes in post-order, each
+    /// node's value made from its edges' values, in [`Tape::peak_live_slots`] slots.
+    ///
+    /// # Panics
+    /// Never on a Tape from [`trace`], [`trace_canonical`] or [`reduce`]: each holds a
+    /// node's value until its last parent's is made, and a root's to the end.
     pub fn backward<A: Algebra>(&self, algebra: &A) -> Values<A::Value> {
-        let mut values: Vec<A::Value> = Vec::with_capacity(self.nodes.len());
-        for node in &self.nodes {
+        let mut slots: Vec<Option<A::Value>> = Vec::new();
+        slots.resize_with(self.peak_live_slots, || None);
+        let slot = |node: NodeIx| index(self.slots[node.index()]);
+        for (i, node) in self.nodes.iter().enumerate() {
             let (start, end) = node.edges;
             let edges = &self.edges[range(start, end)];
-            let along = |edge: &Edge| algebra.edge(self.terms(edge), &values[edge.to.index()]);
+            let along = |edge: &Edge| {
+                let to = slots[slot(edge.to)]
+                    .as_ref()
+                    .expect("a child's value is held until its last parent's is made");
+                algebra.edge(self.terms(edge), to)
+            };
             let value = match node.kind {
                 NodeKind::Leaf => algebra.leaf(),
                 NodeKind::Chance { row, advantage } => {
@@ -181,23 +219,75 @@ impl Tape {
                 }
                 NodeKind::Decide => algebra.decide(edges.iter().map(along).collect()),
             };
-            values.push(value);
+            slots[slot(NodeIx(u32_of(i)))] = Some(value);
         }
-        Values(values)
+        let mut roots: Vec<(NodeIx, A::Value)> = Vec::with_capacity(self.roots.len());
+        for &(_, root) in &self.roots {
+            if roots.iter().all(|&(held, _)| held != root) {
+                let value = slots[slot(root)]
+                    .take()
+                    .expect("a root's value is held to the end");
+                roots.push((root, value));
+            }
+        }
+        Values(roots)
+    }
+
+    /// Gives each node a value slot by liveness (architecture §2): a node's slot is
+    /// freed once its last parent is valued, and a root's never is, so a backward pass
+    /// holds [`Tape::peak_live_slots`] values at most. Ported from `regalloc` in the tape
+    /// spike (`spikes/tape-spike/src/main.rs`).
+    fn allocate_slots(&mut self) {
+        let n = self.nodes.len();
+        // The last node in post-order that reads each node's value: its last parent, n for
+        // a root, and itself for a node nothing reads.
+        let mut last_use: Vec<usize> = (0..n).collect();
+        for (i, node) in self.nodes.iter().enumerate() {
+            let (start, end) = node.edges;
+            for edge in &self.edges[range(start, end)] {
+                let child = &mut last_use[edge.to.index()];
+                *child = (*child).max(i);
+            }
+        }
+        for &(_, root) in &self.roots {
+            last_use[root.index()] = n;
+        }
+        let mut dies_at: Vec<Vec<usize>> = vec![Vec::new(); n + 1];
+        for (node, &last) in last_use.iter().enumerate() {
+            dies_at[last].push(node);
+        }
+        let mut free: Vec<u32> = Vec::new();
+        let mut slots = vec![0; n];
+        let mut peak = 0;
+        for i in 0..n {
+            let slot = free.pop().unwrap_or_else(|| {
+                peak += 1;
+                peak - 1
+            });
+            slots[i] = slot;
+            // Freed after node i takes its slot, so it never shares one with a child.
+            free.extend(dies_at[i].iter().map(|&dead| slots[dead]));
+        }
+        self.slots = slots;
+        self.peak_live_slots = index(peak);
     }
 }
 
-/// The value of every node of a [`Tape`] from a backward pass, indexed by node.
+/// The value of each root of a [`Tape`] from a backward pass, indexed by node.
 #[derive(Debug, Clone)]
-pub struct Values<V>(Vec<V>);
+pub struct Values<V>(Vec<(NodeIx, V)>);
 
 impl<V> Index<NodeIx> for Values<V> {
     type Output = V;
 
     /// # Panics
-    /// If `node` is not a node of the Tape the values are of.
+    /// If `node` is not a root of the Tape the values are of.
     fn index(&self, node: NodeIx) -> &V {
-        &self.0[node.index()]
+        self.0
+            .iter()
+            .find(|&&(root, _)| root == node)
+            .map(|(_, value)| value)
+            .expect("values are held for the Tape's roots")
     }
 }
 
@@ -249,12 +339,7 @@ fn trace_with(shape: &KitShape, canonical: bool) -> Tape {
         rests: Vec::new(),
         rest_ids: FxHashMap::default(),
         ids: FxHashMap::default(),
-        tape: Tape {
-            nodes: Vec::new(),
-            edges: Vec::new(),
-            terms: Vec::new(),
-            roots: Vec::new(),
-        },
+        tape: Tape::empty(),
     };
     let start = TurnState::start(shape);
     for day in shape.horizons.days() {
@@ -263,7 +348,75 @@ fn trace_with(shape: &KitShape, canonical: bool) -> Tape {
         let root = tracer.node(rest, start);
         tracer.tape.roots.push((day, root));
     }
+    tracer.tape.allocate_slots();
     tracer.tape
+}
+
+/// What makes a node of a reduced Tape: its kind, and each edge's reduced child and terms,
+/// in order.
+type Signature = (NodeKind, Vec<(NodeIx, Vec<Term>)>);
+
+/// The reduced Tape of `tape` (ADR-0047): a unique-table pass in post-order, the two
+/// rules of a reduced BDD. A node whose edges have the same terms and lead to the same
+/// reduced children, in the same order, as an earlier node of its kind becomes that node;
+/// and a [`NodeKind::Decide`] with one edge and no terms, a pass-through, becomes the node
+/// it leads to. Every root's value is unchanged, bit for bit, in any algebra that values a
+/// node by its edges alone: a pass-through's one option is its value, and an edge with no
+/// terms adds nothing.
+///
+/// A merged node keeps the steps of the first node it stands for, and a pass-through's step
+/// is gone, so the reduced Tape is for valuing roots, not for reading a Policy's steps.
+/// Ported from `reduce` in the tape spike (`spikes/tape-spike/src/main.rs`).
+pub fn reduce(tape: &Tape) -> Tape {
+    let mut out = Tape::empty();
+    // The reduced node each node of `tape` became, by its index.
+    let mut became: Vec<NodeIx> = Vec::with_capacity(tape.nodes.len());
+    // Each reduced node, by its kind and its edges' (reduced child, terms). Only looked up.
+    let mut unique: FxHashMap<Signature, NodeIx> = FxHashMap::default();
+    for node in &tape.nodes {
+        let (start, end) = node.edges;
+        let edges = &tape.edges[range(start, end)];
+        if let ([edge], NodeKind::Decide) = (edges, node.kind)
+            && tape.terms(edge).is_empty()
+        {
+            became.push(became[edge.to.index()]);
+            continue;
+        }
+        let signature: Vec<(NodeIx, Vec<Term>)> = edges
+            .iter()
+            .map(|edge| (became[edge.to.index()], tape.terms(edge).to_vec()))
+            .collect();
+        let key = (node.kind, signature);
+        if let Some(&id) = unique.get(&key) {
+            became.push(id);
+            continue;
+        }
+        let first_edge = u32_of(out.edges.len());
+        for (edge, (to, terms)) in edges.iter().zip(&key.1) {
+            let first_term = u32_of(out.terms.len());
+            out.terms.extend_from_slice(terms);
+            let terms = (first_term, u32_of(out.terms.len()));
+            out.edges.push(Edge {
+                step: edge.step,
+                to: *to,
+                terms,
+            });
+        }
+        let id = NodeIx(u32_of(out.nodes.len()));
+        out.nodes.push(Node {
+            kind: node.kind,
+            edges: (first_edge, u32_of(out.edges.len())),
+        });
+        unique.insert(key, id);
+        became.push(id);
+    }
+    out.roots = tape
+        .roots
+        .iter()
+        .map(|(day, root)| (day.clone(), became[root.index()]))
+        .collect();
+    out.allocate_slots();
+    out
 }
 
 /// The rest of a day from some round on, by its id: the [`Boundary`] after that round, the
@@ -414,7 +567,10 @@ fn u32_of(n: usize) -> u32 {
     u32::try_from(n).expect("a Tape has under 2^32 nodes, edges and terms")
 }
 
+fn index(i: u32) -> usize {
+    usize::try_from(i).expect("an index fits a usize")
+}
+
 fn range(start: u32, end: u32) -> std::ops::Range<usize> {
-    let index = |i: u32| usize::try_from(i).expect("an index fits a usize");
     index(start)..index(end)
 }

@@ -43,17 +43,17 @@ pub enum Mode {
 /// Which evaluator computes the numbers (spec #89, seam 2). The interpreter stays as the
 /// Tape's differential reference (ADR-0056).
 ///
-/// The Tape is plain or canonical, not yet reduced, and it gives only E and SD, Nova and
+/// The Tape is plain or canonical, reduced or not, and it gives only E and SD, Nova and
 /// Sustained: the Reliability Band, Time-to-kill and the Turn Plan still come from the
-/// interpreter on either engine. The Tape becomes the default once it is canonical and
-/// reduced.
+/// interpreter on either engine. The canonical, reduced Tape becomes the default once it
+/// gives them too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Engine {
     /// The interpreter: a hash-map DP over turn states.
     #[default]
     Interp,
     /// The Tape, traced once per Kit Shape and read by the Moments algebra; canonicalised
-    /// (ADR-0048) and reduced (ADR-0047) or not. Only `reduced: false` is supported.
+    /// (ADR-0048) or not, and reduced (ADR-0047, [`tape::reduce`]) or not.
     #[doc(hidden)]
     Tape { canonical: bool, reduced: bool },
 }
@@ -133,7 +133,7 @@ const P90: f64 = 0.9;
 /// of the shape the Tape is traced for, on either engine.
 ///
 /// # Panics
-/// If `engine` is a reduced Tape, which does not exist yet.
+/// Never: the shape is grown to cover the horizons first, so its Tape has a root for each.
 pub fn evaluate(
     kit: &CombatKit,
     assumptions: &AssumptionSet,
@@ -141,15 +141,9 @@ pub fn evaluate(
     engine: Engine,
 ) -> Evaluation {
     let target_hp = assumptions.encounter_profile.target_hp.get();
-    let canonical = match engine {
+    let traced = match engine {
         Engine::Interp => None,
-        Engine::Tape {
-            canonical,
-            reduced: false,
-        } => Some(canonical),
-        Engine::Tape { reduced: true, .. } => {
-            panic!("the reduced Tape does not exist yet: it comes later")
-        }
+        Engine::Tape { canonical, reduced } => Some((canonical, reduced)),
     };
     let horizons = kit.shape.horizons.covering(assumptions);
     let grown;
@@ -162,12 +156,13 @@ pub fn evaluate(
     let nova_day = AdventuringDayModel::nova(assumptions.nova_rounds);
     let day = &assumptions.adventuring_day;
     // One trace serves both modes: each reads its own root.
-    let tape = canonical.map(|canonical| {
-        if canonical {
+    let tape = traced.map(|(canonical, reduced)| {
+        let tape = if canonical {
             tape::trace_canonical(&kit.shape)
         } else {
             tape::trace(&kit.shape)
-        }
+        };
+        if reduced { tape::reduce(&tape) } else { tape }
     });
     let values = tape
         .as_ref()

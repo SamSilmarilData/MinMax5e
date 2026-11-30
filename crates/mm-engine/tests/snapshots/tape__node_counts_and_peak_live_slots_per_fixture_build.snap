@@ -1,0 +1,34 @@
+---
+source: crates/mm-engine/tests/tape.rs
+expression: report
+---
+crusader-1, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 144 → reduced 71, canonical 144 → reduced 71; peak live slots plain 9 → 7, canonical 9 → 7
+crusader-1, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 144 → reduced 71, canonical 144 → reduced 71; peak live slots plain 10 → 8, canonical 10 → 8
+crusader-1, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 144 → reduced 71, canonical 144 → reduced 71; peak live slots plain 9 → 7, canonical 9 → 7
+crusader-5, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 4034 → reduced 1341, canonical 2985 → reduced 1209; peak live slots plain 36 → 41, canonical 36 → 45
+crusader-5, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 4034 → reduced 1341, canonical 2985 → reduced 1209; peak live slots plain 37 → 42, canonical 37 → 45
+crusader-5, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 4034 → reduced 1341, canonical 2985 → reduced 1209; peak live slots plain 36 → 41, canonical 36 → 45
+crusader-5-sideblade, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 2768 → reduced 1376, canonical 1985 → reduced 1243; peak live slots plain 51 → 43, canonical 51 → 43
+crusader-5-sideblade, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 2768 → reduced 1376, canonical 1985 → reduced 1243; peak live slots plain 52 → 44, canonical 52 → 44
+crusader-5-sideblade, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 2792 → reduced 1394, canonical 2003 → reduced 1261; peak live slots plain 52 → 44, canonical 52 → 44
+warrior-1, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 62 → reduced 25, canonical 62 → reduced 25; peak live slots plain 7 → 5, canonical 7 → 5
+warrior-1, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 62 → reduced 25, canonical 62 → reduced 25; peak live slots plain 8 → 6, canonical 8 → 6
+warrior-1, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 62 → reduced 25, canonical 62 → reduced 25; peak live slots plain 7 → 5, canonical 7 → 5
+warrior-1-sideblade, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 80 → reduced 41, canonical 80 → reduced 41; peak live slots plain 9 → 6, canonical 9 → 6
+warrior-1-sideblade, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 80 → reduced 41, canonical 80 → reduced 41; peak live slots plain 10 → 7, canonical 10 → 7
+warrior-1-sideblade, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 82 → reduced 43, canonical 82 → reduced 43; peak live slots plain 9 → 6, canonical 9 → 6
+warrior-5, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 10 → 7, canonical 10 → 7
+warrior-5, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 11 → 8, canonical 11 → 8
+warrior-5, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 10 → 7, canonical 10 → 7
+warrior-5-no-graze, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 10 → 7, canonical 10 → 7
+warrior-5-no-graze, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 11 → 8, canonical 11 → 8
+warrior-5-no-graze, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 10 → 7, canonical 10 → 7
+warrior-5-no-hew, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 111 → reduced 49, canonical 111 → reduced 49; peak live slots plain 7 → 5, canonical 7 → 5
+warrior-5-no-hew, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 111 → reduced 49, canonical 111 → reduced 49; peak live slots plain 8 → 6, canonical 8 → 6
+warrior-5-no-hew, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 111 → reduced 49, canonical 111 → reduced 49; peak live slots plain 7 → 5, canonical 7 → 5
+warrior-5-no-style, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 10 → 7, canonical 10 → 7
+warrior-5-no-style, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 11 → 8, canonical 11 → 8
+warrior-5-no-style, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 257 → reduced 121, canonical 257 → reduced 121; peak live slots plain 10 → 7, canonical 10 → 7
+striker-1, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 528 → reduced 229, canonical 528 → reduced 229; peak live slots plain 12 → 11, canonical 12 → 11
+striker-1, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 528 → reduced 229, canonical 528 → reduced 229; peak live slots plain 13 → 12, canonical 13 → 12
+striker-1, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 528 → reduced 229, canonical 528 → reduced 229; peak live slots plain 12 → 11, canonical 12 → 11
