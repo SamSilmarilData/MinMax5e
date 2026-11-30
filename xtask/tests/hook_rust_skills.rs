@@ -1,7 +1,8 @@
-//! `cargo xtask hook rust-skills` as a process: Claude Code's `PreToolUse` JSON for an Edit
-//! or Write on stdin, against a tree holding the repo's own `xtask/rust-skills.toml`, with
-//! the session state under a temporary `TMPDIR`. Also checks that `.claude/settings.json`
-//! registers both hooks and denies exactly the mapping's `[[skip]]` rules.
+//! `cargo xtask hook rust-skills` as a process: Claude Code's `PreToolUse` JSON for an Edit,
+//! Write or Bash call on stdin, against a git tree holding the repo's own
+//! `xtask/rust-skills.toml`, with the session state under a temporary `TMPDIR`. Also checks
+//! that `.claude/settings.json` registers the hooks, `rust-skills` on Bash too, and denies
+//! exactly the mapping's `[[skip]]` rules.
 
 #![allow(
     clippy::unwrap_used,
@@ -31,7 +32,7 @@ struct Repo {
 
 impl Repo {
     fn new() -> Self {
-        let tree = TempTree::new();
+        let tree = TempTree::git();
         let mapping = std::fs::read_to_string(repo_root().join(MAPPING)).unwrap();
         tree.write(MAPPING, mapping);
         Self {
@@ -76,6 +77,57 @@ impl Repo {
     fn write(&self, session: &str, rel: &str, content: &str) -> Vec<&'static str> {
         let input = json!({ "file_path": self.abs(rel), "content": content });
         suggested(&self.run(session, "Write", &input))
+    }
+
+    fn bash(&self, session: &str, command: &str) -> Vec<&'static str> {
+        let input = json!({ "command": command, "description": "Edit a file" });
+        suggested(&self.run(session, "Bash", &input))
+    }
+}
+
+#[test]
+fn a_bash_write_to_a_tracked_rs_file_suggests_its_skills() {
+    let repo = Repo::new();
+    repo.tree
+        .track("crates/mm-engine/src/tape.rs", "pub enum TapeError {}\n");
+    let heredoc = "python3 - <<'EOF'\np = 'crates/mm-engine/src/tape.rs'\ns = open(p).read()\n\
+                   open(p, 'w').write(s.replace('a', 'b'))\nEOF";
+    assert_eq!(repo.bash("py", heredoc), [M05, M06]);
+    assert_eq!(repo.bash("py", heredoc), NONE);
+    let abs = repo.abs("crates/mm-engine/src/tape.rs");
+    for (session, command) in [
+        "sed -i '' 's/a/b/' crates/mm-engine/src/tape.rs".to_owned(),
+        "perl -pi -e 's/\\ba\\b/b/' crates/mm-engine/src/tape.rs".to_owned(),
+        format!("cat > {abs} <<'EOF'\npub struct Tape;\nEOF"),
+        "printf 'x' | tee -a crates/mm-engine/src/tape.rs".to_owned(),
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert_eq!(
+            repo.bash(&format!("form-{session}"), command),
+            [M05, M06],
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn a_bash_read_or_a_write_to_an_untracked_rs_file_suggests_nothing() {
+    let repo = Repo::new();
+    repo.tree
+        .track("crates/mm-engine/src/tape.rs", "pub struct Tape;\n");
+    repo.tree
+        .write("crates/mm-core/src/scratch.rs", "pub struct Id;\n");
+    for command in [
+        "cat crates/mm-engine/src/tape.rs",
+        "sed -n '1,20p' crates/mm-engine/src/tape.rs 2>/dev/null",
+        "grep -n 'fn x() ->' crates/mm-engine/src/tape.rs 2>&1 | head",
+        "cargo test -p mm-engine > /dev/null",
+        "sed -i '' 's/a/b/' crates/mm-core/src/scratch.rs",
+        "sed -i '' 's/a/b/' docs/notes.md",
+    ] {
+        assert_eq!(repo.bash("read", command), NONE, "{command}");
     }
 }
 
@@ -280,6 +332,11 @@ fn the_settings_register_both_hooks() {
     assert!(
         bash.iter()
             .any(|c| c.ends_with("cargo xtask hook merge-guard")),
+        "{bash:?}"
+    );
+    assert!(
+        bash.iter()
+            .any(|c| c.contains("cargo xtask hook rust-skills")),
         "{bash:?}"
     );
     let edits = command_for("Edit|Write");

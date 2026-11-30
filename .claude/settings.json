@@ -54,6 +54,12 @@
             "if": "Bash(gh pr merge*)",
             "timeout": 300,
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && cargo xtask hook merge-guard"
+          },
+          {
+            "type": "command",
+            "if": "Bash(*.rs*)",
+            "timeout": 300,
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && cargo xtask hook rust-skills"
           }
         ]
       },

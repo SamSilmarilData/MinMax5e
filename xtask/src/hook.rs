@@ -25,8 +25,9 @@ pub enum Hook {
     /// `PreToolUse` on Bash: deny a `gh pr merge` that follows anything but `&&`, or whose
     /// required checks are failing, unreported, or pending with no `--watch` gating it.
     MergeGuard,
-    /// `PreToolUse` on Edit and Write: name the rust-skills whose area the file is in, once
-    /// per session, as `xtask/rust-skills.toml` maps them.
+    /// `PreToolUse` on Edit, Write and Bash: name the rust-skills whose area the file is in,
+    /// once per session, as `xtask/rust-skills.toml` maps them. A Bash command's files are
+    /// the tracked `.rs` paths it names beside a write form.
     RustSkills {
         /// The repository whose mapping and files apply; defaults to this one.
         #[arg(long)]

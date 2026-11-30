@@ -155,6 +155,22 @@ pub fn staged_paths(root: &Path) -> Result<Vec<String>> {
     Ok(nul_separated(&output.stdout))
 }
 
+/// Whether git tracks `path`, relative to the root of the repository at `root`.
+pub fn is_tracked(root: &Path, path: &str) -> Result<bool> {
+    Ok(!ls_files(root, &["--", path])?.is_empty())
+}
+
+/// The contents of `path` in the HEAD commit of the repository at `root`, or `None` when HEAD
+/// has no such file or there is no commit yet.
+pub fn head_contents(root: &Path, path: &str) -> Result<Option<Vec<u8>>> {
+    let output = Command::new("git")
+        .args(["cat-file", "blob", &format!("HEAD:{path}")])
+        .current_dir(root)
+        .output()
+        .context("running git cat-file")?;
+    Ok(output.status.success().then_some(output.stdout))
+}
+
 /// The entries of git's `-z` output.
 fn nul_separated(stdout: &[u8]) -> Vec<String> {
     stdout

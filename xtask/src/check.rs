@@ -12,7 +12,8 @@ use std::process::Command;
 use anyhow::{Context, Result};
 
 use crate::{
-    Outcome, adr, comment_width, deps, git, glossary, leak, snapshot_header, tolerance, wasm,
+    Outcome, adr, comment_width, deps, git, glossary, leak, snapshot_header, tolerance,
+    variant_list, wasm,
 };
 
 /// What this subcommand reports itself as.
@@ -26,10 +27,11 @@ type Guard = fn(&Path) -> Result<Outcome>;
 
 /// The guards that always run after formatting, in order: cheapest and likeliest to fail
 /// first.
-const FAST_GUARDS: [(&str, Guard); 7] = [
+const FAST_GUARDS: [(&str, Guard); 8] = [
     (leak::NAME, leak::run),
     (comment_width::NAME, comment_width::run),
     (snapshot_header::NAME, snapshot_header::run),
+    (variant_list::NAME, variant_list::run),
     (glossary::NAME, glossary::run),
     (tolerance::NAME, tolerance::run),
     (adr::NAME, |root| adr::run(root, "main")),
