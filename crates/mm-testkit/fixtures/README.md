@@ -46,13 +46,13 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   mirrors it under `TestRules` by swapping the prefix, so the two differ only in their
   economy. `pack/` adds the striker, a class with two attacks and two slots at level 1
   and a rider that costs only a slot (no Bonus Action, no limit) for 10 on a hit and 20
-  on a crit, the archcaster, a class with slots up to level 9 at class level 1 and one
-  level past it at class level 2, the blank weapon, whose attacks deal nothing of their own, and the flourish
-  feat, one optional rider a Build may take many times, to reach the limit of stepped
-  riders, and the once-strike feat, a mandatory rider stepped only for its once-a-turn
-  limit; `builds/`
-  holds `striker-1`, the hand count for the spend cap. `mm-cli` runs the 2024 Ruleset
-  only, so these Builds are exempt in `xtask/xhash.toml`, not hashed.
+  on a crit; the archcaster, a class with slots up to level 9 at class level 1 and one
+  level past it at class level 2; the blank weapon, whose attacks deal nothing of their
+  own; the flourish feat, one optional rider a Build may take many times, to reach the
+  limit of stepped riders; and the once-strike feat, a mandatory rider stepped only for
+  its once-a-turn limit. `builds/` holds `striker-1`, the hand count for the spend cap.
+  `mm-cli` runs the 2024 Ruleset only, so these Builds are exempt in `xtask/xhash.toml`,
+  not hashed.
 - `builds/`: Build files. `warrior-1` is #15's level-1 warrior, wielding the plainblade,
   and `warrior-1-sideblade` the same warrior with the sideblade, the hand count for its
   Vex-like advantage. `warrior-5` is research 03 §7.2's level-5 warrior, and

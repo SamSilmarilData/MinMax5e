@@ -5,11 +5,24 @@
 
 use std::num::NonZeroU32;
 
-use mm_core::{AdventuringDayModel, ContentId, RulingId, RulingSet};
+use mm_core::{AdventuringDayModel, Build, ContentId, RulingId, RulingSet};
 use mm_engine::CompileError;
 use mm_engine::turn::{MAX_RIDERS, MAX_SLOT_LEVEL};
 use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
+
+/// The flourish's rider exactly as `test-flourish.ron` writes it, which
+/// `fixtures::pack_edited` swaps for a variant: a change to that file's text must be made
+/// here too.
+const FLOURISH: &str = "(on: AttackHit, optional: true, effect: FlatDamage(1))";
+
+/// `build` taking the feats `ids` as well as its own.
+fn with_feats(mut build: Build, ids: &[&str]) -> Build {
+    build
+        .feats
+        .extend(ids.iter().map(|id| ContentId::parse(id).expect("an ID")));
+    build
+}
 
 #[test]
 fn the_proficiency_bonus_rises_by_one_every_four_levels() {
@@ -19,7 +32,7 @@ fn the_proficiency_bonus_rises_by_one_every_four_levels() {
     let warrior = fixtures::build::<TestRules>("warrior-1");
     let class = warrior.levels[0].clone();
     for (level, proficiency) in [(1, 2), (3, 2), (4, 2), (5, 3), (8, 3), (9, 4), (13, 5)] {
-        let build = mm_core::Build {
+        let build = Build {
             levels: vec![class.clone(); level],
             ..warrior.clone()
         };
@@ -61,7 +74,7 @@ fn a_kit_may_step_up_to_max_riders_riders_and_no_more() {
     let warrior = fixtures::build::<TestRules>("warrior-1");
     let flourish = ContentId::parse("test:feat/test-flourish|tst").expect("an ID");
     let with = |flourishes: usize| {
-        let build = mm_core::Build {
+        let build = Build {
             feats: vec![flourish.clone(); flourishes],
             ..warrior.clone()
         };
@@ -83,7 +96,7 @@ fn a_build_with_slots_from_two_classes_does_not_compile() {
     let crusader = fixtures::build::<TestRules>("crusader-1");
     let striker = fixtures::build::<TestRules>("striker-1");
     let [crusader_class, striker_class] = [&crusader, &striker].map(|b| b.levels[0].clone());
-    let build = mm_core::Build {
+    let build = Build {
         levels: vec![crusader_class.clone(), striker_class.clone()],
         ..crusader
     };
@@ -99,7 +112,7 @@ fn a_slot_table_may_reach_the_highest_slot_level_and_no_further() {
     let warrior = fixtures::build::<TestRules>("warrior-1");
     let archcaster = ContentId::parse("test:class/test-archcaster|tst").expect("an ID");
     let at = |levels: usize| {
-        let build = mm_core::Build {
+        let build = Build {
             levels: vec![archcaster.clone(); levels],
             ..warrior.clone()
         };
@@ -124,10 +137,7 @@ fn a_damage_rider_is_a_step_of_its_own_when_optional_limited_or_costly() {
         "test:feat/test-flourish|tst",
         "test:feat/test-once-strike|tst",
     ] {
-        let build = mm_core::Build {
-            feats: vec![ContentId::parse(feat).expect("an ID")],
-            ..warrior.clone()
-        };
+        let build = with_feats(warrior.clone(), &[feat]);
         let kit = mm_engine::compile(&pack, &build, &RulingSet::default()).expect("compiles");
         assert_eq!(kit.shape.riders.len(), 1, "{feat}: one stepped rider");
     }
@@ -141,10 +151,10 @@ fn a_ruling_a_stepped_rider_reads_decides_whether_it_applies_and_is_recorded_aga
     // decides which steps are legal (ADR-0052 amendment); the heavy-weapon feat's +PB is
     // folded, so warrior-5's read of the same Ruling decides a number.
     let pack = fixtures::pack::<TestRules>();
-    let build = mm_core::Build {
-        feats: vec![ContentId::parse("test:feat/test-once-strike|tst").expect("an ID")],
-        ..fixtures::build::<TestRules>("warrior-1")
-    };
+    let build = with_feats(
+        fixtures::build::<TestRules>("warrior-1"),
+        &["test:feat/test-once-strike|tst"],
+    );
     let stepped = mm_engine::compile(&pack, &build, &RulingSet::default()).expect("compiles");
     let folded = fixtures::kit_under::<TestRules>("warrior-5");
     let hew: &[&str] = &["R-TST-HEW-BONUS"];
@@ -174,11 +184,10 @@ fn ids(rulings: &RulingSet) -> Vec<&str> {
 fn a_rider_compiles_only_in_the_forms_the_engine_can_run() {
     // Each row stands in for the flourish's rider: whether the engine runs it, from the
     // reasons `CompileError::UnsupportedRider` gives.
-    const FLOURISH: &str = "(on: AttackHit, optional: true, effect: FlatDamage(1))";
-    let build = mm_core::Build {
-        feats: vec![ContentId::parse("test:feat/test-flourish|tst").expect("an ID")],
-        ..fixtures::build::<TestRules>("crusader-1")
-    };
+    let build = with_feats(
+        fixtures::build::<TestRules>("crusader-1"),
+        &["test:feat/test-flourish|tst"],
+    );
     let check = |rider: &str, runs: bool| {
         let pack = fixtures::pack_edited::<TestRules>(|text| text.replace(FLOURISH, rider));
         let compiled = mm_engine::compile(&pack, &build, &RulingSet::default());
@@ -287,10 +296,10 @@ fn a_rider_applies_to_the_rows_its_predicate_holds_for() {
             [false, true],
         ),
     ];
-    let mut build = fixtures::build::<TestRules>("warrior-5");
-    build
-        .feats
-        .push(ContentId::parse("test:feat/test-once-strike|tst").expect("an ID"));
+    let build = with_feats(
+        fixtures::build::<TestRules>("warrior-5"),
+        &["test:feat/test-once-strike|tst"],
+    );
     for (pred, applies) in rows {
         let when = format!("when: Some({pred}),");
         let pack = fixtures::pack_edited::<TestRules>(|text| text.replace(WHEN, &when));
@@ -304,15 +313,11 @@ fn a_rider_applies_to_the_rows_its_predicate_holds_for() {
 fn a_folded_damage_rider_adds_to_the_outcomes_of_its_stage() {
     // The flourish made mandatory, so folded into the row: 4 more on its stage's outcomes.
     // A hit rider reaches crits too; the weapon's dice and the ability modifier stay.
-    const FLOURISH: &str = "(on: AttackHit, optional: true, effect: FlatDamage(1))";
     let pack = fixtures::pack::<TestRules>();
     let warrior = fixtures::build::<TestRules>("warrior-1");
     let base = mm_engine::compile(&pack, &warrior, &RulingSet::default()).expect("compiles");
     let base = &base.params.rows[0];
-    let build = mm_core::Build {
-        feats: vec![ContentId::parse("test:feat/test-flourish|tst").expect("an ID")],
-        ..warrior
-    };
+    let build = with_feats(warrior, &["test:feat/test-flourish|tst"]);
     for (stage, [miss, hit, crit]) in [
         ("AttackMiss", [4, 0, 0]),
         ("AttackHit", [0, 4, 4]),

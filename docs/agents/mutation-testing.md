@@ -34,7 +34,7 @@ This runs the `declare` table tests and the `never_lower` proptests, and nothing
 
 `.github/workflows/deep.yml` runs `cargo mutants` weekly, and on demand from the Actions tab (**Deep**, **Run workflow**), on each target in its matrix. The same workflow runs the proptests at `PROPTEST_CASES=2000`.
 
-Each target's job uploads an artifact named `mutants-<target>`: open the run, then **Artifacts** at the foot of its summary page, or `gh run download <run-id> -n mutants-<target>`. `mm-engine` runs in four shards (`--shard k/4`), as targets `mm-engine-0` to `mm-engine-3`, each with its own artifact; a local run of the whole crate is `cargo mutants --package mm-engine -j 4 -o <dir>`, about 45 minutes (#97). Its `summary.md` holds the caught, missed, timeout and unviable counts, which the run's summary page shows too; `mutants.out/missed.txt` has the `MISSED` lines, and `mutants.out/diff/` each change. A missed mutant fails its job, so a red scheduled run is the sign to read them.
+Each target's job uploads an artifact named `mutants-<target>`: open the run, then **Artifacts** at the foot of its summary page, or `gh run download <run-id> -n mutants-<target>`. `mm-engine` runs in four shards (`--shard k/4`), as targets `mm-engine-0` to `mm-engine-3`, each with its own artifact; a local run of the whole crate is `cargo mutants --package mm-engine -j 4 -o <dir>`, timed in `deep.yml`'s comment on the shards. Its `summary.md` holds the caught, missed, timeout and unviable counts, which the run's summary page shows too; `mutants.out/missed.txt` has the `MISSED` lines, and `mutants.out/diff/` each change. A missed mutant fails its job, so a red scheduled run is the sign to read them.
 
 ## Reading the result
 
