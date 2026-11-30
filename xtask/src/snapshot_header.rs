@@ -6,6 +6,9 @@
 //! #70's "a changed golden means a number moved". This guard fails on an `assertion_line:`
 //! line in the header of a tracked `.snap` file: between its opening `---` and the next.
 //! The body is the snapshot itself and is not checked. Found in #92's keys snapshot (#112).
+//!
+//! insta writes LF line ends. A snapshot whose fences end in CRLF is not read as having a
+//! header, so it passes unchecked; none is in this repository.
 
 use std::path::Path;
 

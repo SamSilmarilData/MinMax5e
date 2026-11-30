@@ -19,7 +19,7 @@ use anyhow::{Result, bail};
 
 use crate::Outcome;
 use crate::git::tracked_files;
-use crate::report::{Check as _, Report, at_line, lines};
+use crate::report::{Check as _, Report, at_line};
 
 /// The command's name, as its subcommand and its report give it.
 pub const NAME: &str = "stale";
@@ -102,10 +102,7 @@ impl<'a> Text<'a> {
         if bytes.contains(&0) {
             return None;
         }
-        std::str::from_utf8(bytes).ok()?;
-        let lines: Vec<&str> = lines(bytes)
-            .map(|(_, line)| std::str::from_utf8(line).unwrap_or_default())
-            .collect();
+        let lines: Vec<&str> = std::str::from_utf8(bytes).ok()?.split('\n').collect();
         let mut joined = String::new();
         let mut starts = Vec::new();
         for (index, line) in lines.iter().enumerate() {
