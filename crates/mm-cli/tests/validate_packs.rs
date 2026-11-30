@@ -111,6 +111,26 @@ fn a_weapon_naming_an_unknown_mastery_property_is_a_diagnostic() {
 }
 
 #[test]
+fn a_subclass_of_an_unknown_class_is_a_diagnostic() {
+    let stderr = diagnostic_for(
+        "subclass-of-unknown-class",
+        "records/test-orphan.ron",
+        "\"2024:class/test-nobody|tst\"",
+    );
+    insta::assert_snapshot!("subclass-of-unknown-class", stderr);
+}
+
+#[test]
+fn a_background_with_an_unknown_origin_feat_is_a_diagnostic() {
+    let stderr = diagnostic_for(
+        "unknown-origin-feat",
+        "records/test-wanderer.ron",
+        "\"2024:feat/test-nowhere|tst\"",
+    );
+    insta::assert_snapshot!("unknown-origin-feat", stderr);
+}
+
+#[test]
 fn an_encoding_reading_an_option_its_ruling_lacks_is_a_diagnostic() {
     let stderr = diagnostic_for(
         "unknown-ruling-option",

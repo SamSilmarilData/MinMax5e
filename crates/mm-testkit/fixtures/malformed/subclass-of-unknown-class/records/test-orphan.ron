@@ -1,0 +1,9 @@
+// fixture: synthetic
+// A subclass of a class no record defines.
+[
+    Subclass((
+        id: "2024:subclass/test-nobody/test-orphan|tst",
+        name: "Test Orphan",
+        class: "2024:class/test-nobody|tst",
+    )),
+]

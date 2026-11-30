@@ -9,6 +9,14 @@ pub trait Kind: 'static {
 #[derive(Debug, Clone, Copy)]
 pub enum Class {}
 
+/// A subclass (`subclass/<class>/<subclass>`, a composite path).
+#[derive(Debug, Clone, Copy)]
+pub enum Subclass {}
+
+impl Kind for Subclass {
+    const NAME: &'static str = "subclass";
+}
+
 /// An item, weapons included (`item/…`).
 #[derive(Debug, Clone, Copy)]
 pub enum Item {}

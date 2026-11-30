@@ -1,0 +1,7 @@
+// fixture: synthetic
+// A species after the Dwarf, whose traits (darkvision, resilience, toughness) deal no
+// damage: test-folk's DPR-neutral twin (#98).
+Species((
+    id: "2024:species/test-kin|tst",
+    features: [],
+))

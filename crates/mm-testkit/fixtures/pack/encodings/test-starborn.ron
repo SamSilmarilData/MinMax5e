@@ -1,0 +1,17 @@
+// fixture: synthetic
+// A species after the Aasimar's Celestial Revelation: once on each of its turns, a hit
+// deals extra damage equal to the proficiency bonus. The transformation's once-a-day use
+// is dropped, as the DSL has no per-day uses yet. The species that is not DPR-neutral
+// (#98).
+Species((
+    id: "2024:species/test-starborn|tst",
+    features: [
+        (
+            name: "Test Starborn Radiance",
+            citation: (tier: Synthetic, reference: "#98, after Celestial Revelation"),
+            riders: [
+                (on: AttackHit, limit: Some(OncePerTurn), effect: ProficiencyBonusDamage),
+            ],
+        ),
+    ],
+))

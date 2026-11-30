@@ -9,6 +9,7 @@
 //! - [`effect`]: the closed Effect DSL (ADR-0010, ADR-0011) that encodings are written in.
 //! - [`Build`] and [`AssumptionSet`]: what is evaluated, and against what, with the
 //!   Encounter Baseline default target ([`EncounterProfile::baseline`], ADR-0024).
+//! - [`Query`]: what a Solve is asked.
 //! - [`Citation`] and [`SourceTier`]: where an encoded feature comes from, and how far it is
 //!   trusted (ADR-0007).
 //! - [`Ruling`] and [`RulingSet`]: a pack's declared Rulings and a user's chosen options
@@ -25,6 +26,7 @@ pub mod effect;
 mod fp;
 mod id;
 pub mod kind;
+pub mod query;
 pub mod records;
 mod ruleset;
 mod ruling;
@@ -33,10 +35,11 @@ mod sources;
 pub use assumptions::{
     AdventuringDayModel, AssumptionError, AssumptionSet, DEFAULT_NOVA_ROUNDS, EncounterProfile,
 };
-pub use build::{AbilityScores, Build, BuildError, Loadout};
+pub use build::{Ability, AbilityScores, Build, BuildError, Loadout};
 pub use citation::{Citation, SourceTier};
 pub use fp::{Fp, FpHasher};
 pub use id::{ContentId, ContentIdError, Id};
+pub use query::Query;
 pub use ruleset::{ActionEconomy, Refresh, ResourceDecl, Ruleset};
 pub use ruling::{
     Ruling, RulingError, RulingId, RulingIdError, RulingOption, RulingOptionId,

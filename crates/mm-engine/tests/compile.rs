@@ -353,3 +353,52 @@ fn a_compiled_shape_has_a_root_for_each_nova_horizon_then_the_day() {
 fn a_pack_edit_whose_target_text_is_gone_panics_rather_than_load_the_pack_unedited() {
     fixtures::pack_edited::<TestRules>(|text| text.replace("a rider no fixture writes", "x"));
 }
+
+/// The fixture Build `name`, mirrored under `TestRules`, at level `level` in its class, with
+/// `subclass`.
+fn at_level_with_subclass(name: &str, level: usize, subclass: &str) -> Build {
+    let build = fixtures::build::<TestRules>(name);
+    Build {
+        levels: vec![build.levels[0].clone(); level],
+        subclasses: vec![ContentId::parse(subclass).expect("an ID")],
+        ..build
+    }
+}
+
+#[test]
+fn a_subclass_grants_its_features_from_its_level_in_the_class() {
+    // The vanguard's once-a-turn rider is gained at warrior level 3 and is a step of its
+    // own; the spellblade gains nothing the engine models.
+    let pack = fixtures::pack::<TestRules>();
+    let compile = |level, subclass| {
+        let build = at_level_with_subclass("warrior-5", level, subclass);
+        mm_engine::compile(&pack, &build, &RulingSet::default()).expect("compiles")
+    };
+    let vanguard = "test:subclass/test-warrior/test-vanguard|tst";
+    let spellblade = "test:subclass/test-warrior/test-spellblade|tst";
+    assert_eq!(compile(3, vanguard).labels.riders, ["Test Prey Strike"]);
+    assert_eq!(compile(8, vanguard).labels.riders, ["Test Prey Strike"]);
+    assert!(
+        compile(2, vanguard).labels.riders.is_empty(),
+        "before level 3"
+    );
+    assert!(compile(8, spellblade).labels.riders.is_empty());
+    assert_ne!(
+        compile(8, vanguard).shape.key(),
+        compile(8, spellblade).shape.key()
+    );
+}
+
+#[test]
+fn a_subclass_of_a_class_the_build_does_not_take_does_not_compile() {
+    let pack = fixtures::pack::<TestRules>();
+    let hexsworn = "test:subclass/test-crusader/test-hexsworn|tst";
+    let build = at_level_with_subclass("warrior-5", 5, hexsworn);
+    assert_eq!(
+        mm_engine::compile(&pack, &build, &RulingSet::default()).map(|_| ()),
+        Err(CompileError::SubclassWithoutClass {
+            subclass: ContentId::parse(hexsworn).expect("an ID"),
+            class: ContentId::parse("test:class/test-crusader|tst").expect("an ID"),
+        })
+    );
+}

@@ -68,3 +68,8 @@ opt-level = 2
 
 [profile.dev.package.mm-testkit]
 opt-level = 2
+
+# The brute-force oracle evaluates every distinct kit of the level-8 fixture space, and
+# the Pmf passes it runs are `mm-dice`'s; unoptimised, its test takes minutes (#98).
+[profile.dev.package.mm-dice]
+opt-level = 2

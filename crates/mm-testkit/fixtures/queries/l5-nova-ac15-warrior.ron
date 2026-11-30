@@ -1,0 +1,20 @@
+// fixture: synthetic
+// The near-duplicate Query (#98): level-5 warriors, Nova DPR against the Encounter
+// Baseline at CR 5, without the starborn, the one species that adds damage. Its unpruned
+// top 3 then differ only in damage-neutral picks (the twin species, an increase to an
+// ability no attack uses), which diversity must replace (S5).
+(
+    level: 5,
+    class: Some("2024:class/test-warrior|tst"),
+    forbid: ["2024:species/test-starborn|tst"],
+    base_arrays: [
+        (str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10),
+        (str: 12, dex: 15, con: 14, int: 10, wis: 13, cha: 8),
+    ],
+    mode: Nova,
+    assumptions: (
+        encounter_profile: (target_ac: 15, target_hp: 95),
+        adventuring_day: (encounters: 4, rounds_per_encounter: 3, short_rests_after: [2]),
+        nova_rounds: 2,
+    ),
+)

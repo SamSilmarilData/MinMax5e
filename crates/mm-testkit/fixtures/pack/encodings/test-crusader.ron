@@ -42,7 +42,8 @@ Class((
     ],
     spellcasting: Some((
         citation: (tier: Synthetic, reference: "research 13, the spike's smite model"),
-        // Class levels 1 to 5; each row lists slots of spell level 1, 2, ...
-        slots: [[1], [2], [3], [3], [4, 2]],
+        // Class levels 1 to 8; each row lists slots of spell level 1, 2, ... Levels 6 to 8
+        // follow the Paladin's table (#98).
+        slots: [[1], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3]],
     )),
 ))

@@ -4,7 +4,9 @@
 //! - [`load`]: [`Sources`] → [`Pack<R>`](Pack), or a [`LoadError`] holding one
 //!   [`Diagnostic`] per problem, each naming its file and pointing at the offending text.
 //! - [`Pack`]: the read-only pack, which only `load` can construct. Look items up by
-//!   Content ID to get a typed [`Id`], then index the pack with it.
+//!   Content ID to get a typed [`Id`], then index the pack with it, or list every item of
+//!   a kind ([`Pack::classes`], [`Pack::subclasses`], [`Pack::features_defs`],
+//!   [`Pack::weapons`]).
 //! - [`Pack::coverage`]: which in-scope records have an encoding and which do not, so
 //!   unencoded content is never silently ignored (ADR-0002).
 //! - [`Pack::ruling`]: the Rulings the pack declares (ADR-0006). Each is checked when it
@@ -20,9 +22,11 @@ use std::marker::PhantomData;
 use std::ops::Index;
 
 use miette::{NamedSource, SourceSpan};
-use mm_core::effect::{ClassEncoding, Encoding, FeaturesEncoding, Pred, Rider};
+use mm_core::effect::{ClassEncoding, Encoding, FeaturesEncoding, Pred, Rider, SubclassEncoding};
 use mm_core::kind::{self, Kind};
-use mm_core::records::{ClassRecord, NamedRecord, Record, WeaponRecord};
+use mm_core::records::{
+    BackgroundRecord, ClassRecord, FeatRecord, NamedRecord, Record, SubclassRecord, WeaponRecord,
+};
 use mm_core::{
     ContentId, Id, Ruleset, Ruling, RulingError, RulingId, RulingOptionId, Source, SourceRole,
     Sources,
@@ -33,8 +37,11 @@ use rustc_hash::FxHashMap;
 #[derive(Debug)]
 pub struct Pack<R> {
     classes: Vec<ClassDef>,
-    /// Species, backgrounds, feats and mastery properties, told apart by their Content ID's kind.
-    feature_defs: Vec<FeaturesDef>,
+    subclasses: Vec<SubclassDef>,
+    species: Vec<FeaturesDef<NamedRecord>>,
+    backgrounds: Vec<FeaturesDef<BackgroundRecord>>,
+    feats: Vec<FeaturesDef<FeatRecord>>,
+    mastery_properties: Vec<FeaturesDef<NamedRecord>>,
     weapons: Vec<WeaponRecord>,
     by_id: FxHashMap<ContentId, Entry>,
     rulings: BTreeMap<RulingId, Ruling>,
@@ -48,25 +55,93 @@ pub struct ClassDef {
     pub encoding: Option<ClassEncoding>,
 }
 
-/// A species, background, feat or mastery property: its record and, once encoded, its mechanics.
+/// A subclass: its record and, once encoded, its mechanics.
 #[derive(Debug, Clone)]
-pub struct FeaturesDef {
-    pub record: NamedRecord,
+pub struct SubclassDef {
+    pub record: SubclassRecord,
+    pub encoding: Option<SubclassEncoding>,
+}
+
+/// A species, background, feat or mastery property: its record (of type `T`, which
+/// [`FeaturesKind::Record`] gives for each kind) and, once encoded, its mechanics.
+#[derive(Debug, Clone)]
+pub struct FeaturesDef<T> {
+    pub record: T,
     pub encoding: Option<FeaturesEncoding>,
 }
 
 /// The kinds whose records are [`FeaturesDef`]s: species, backgrounds, feats and mastery
-/// properties.
-pub trait FeaturesKind: Kind {}
+/// properties, each with its record type.
+pub trait FeaturesKind: Kind + private::Sealed {
+    /// The record type of this kind.
+    type Record: HasId;
 
-impl FeaturesKind for kind::Species {}
-impl FeaturesKind for kind::Background {}
-impl FeaturesKind for kind::Feat {}
-impl FeaturesKind for kind::MasteryProperty {}
+    /// The pack's items of this kind, in load order.
+    #[doc(hidden)]
+    fn defs<R>(pack: &Pack<R>) -> &Vec<FeaturesDef<Self::Record>>;
 
+    #[doc(hidden)]
+    fn defs_mut<R>(pack: &mut Pack<R>) -> &mut Vec<FeaturesDef<Self::Record>>;
+}
+
+/// A record that knows its Content ID.
+pub trait HasId {
+    fn id(&self) -> &ContentId;
+}
+
+impl HasId for NamedRecord {
+    fn id(&self) -> &ContentId {
+        &self.id
+    }
+}
+
+impl HasId for BackgroundRecord {
+    fn id(&self) -> &ContentId {
+        &self.id
+    }
+}
+
+impl HasId for FeatRecord {
+    fn id(&self) -> &ContentId {
+        &self.id
+    }
+}
+
+mod private {
+    pub trait Sealed {}
+    impl Sealed for mm_core::kind::Species {}
+    impl Sealed for mm_core::kind::Background {}
+    impl Sealed for mm_core::kind::Feat {}
+    impl Sealed for mm_core::kind::MasteryProperty {}
+}
+
+macro_rules! features_kind {
+    ($kind:ty, $record:ty, $field:ident) => {
+        impl FeaturesKind for $kind {
+            type Record = $record;
+
+            fn defs<R>(pack: &Pack<R>) -> &Vec<FeaturesDef<$record>> {
+                &pack.$field
+            }
+
+            fn defs_mut<R>(pack: &mut Pack<R>) -> &mut Vec<FeaturesDef<$record>> {
+                &mut pack.$field
+            }
+        }
+    };
+}
+
+features_kind!(kind::Species, NamedRecord, species);
+features_kind!(kind::Background, BackgroundRecord, backgrounds);
+features_kind!(kind::Feat, FeatRecord, feats);
+features_kind!(kind::MasteryProperty, NamedRecord, mastery_properties);
+
+/// Where an item is, in the list of its kind; a species, background, feat or mastery
+/// property is found in its kind's list by its Content ID's kind.
 #[derive(Debug, Clone, Copy)]
 enum Entry {
     Class(u32),
+    Subclass(u32),
     FeaturesDef(u32),
     Weapon(u32),
 }
@@ -105,22 +180,27 @@ pub struct Diagnostic {
 ///
 /// # Errors
 /// If any source fails to parse, any Content ID lacks `R`'s prefix or names the wrong
-/// kind, an ID is defined twice, an encoding names no loaded record, or a weapon names a
-/// mastery property the pack lacks; if a Ruling is declared twice or is malformed, or an
+/// kind, an ID is defined twice, an encoding names no loaded record, or a record names an
+/// item the pack lacks (a weapon's mastery property, a subclass's class, a background's
+/// Origin feat); if a Ruling is declared twice or is malformed, or an
 /// encoding reads a Ruling or option the pack lacks. Every problem found is reported, not
 /// just the first.
 pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
     let mut loader = Loader::<'_, R> {
         pack: Pack {
             classes: Vec::new(),
-            feature_defs: Vec::new(),
+            subclasses: Vec::new(),
+            species: Vec::new(),
+            backgrounds: Vec::new(),
+            feats: Vec::new(),
+            mastery_properties: Vec::new(),
             weapons: Vec::new(),
             by_id: FxHashMap::default(),
             rulings: BTreeMap::new(),
             ruleset: PhantomData,
         },
         diagnostics: Vec::new(),
-        mastery_property_refs: Vec::new(),
+        refs: Vec::new(),
     };
     // Records and Rulings first, so encodings can find what they encode and read whatever
     // the file order.
@@ -133,7 +213,7 @@ pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
             loader.source(source);
         }
     }
-    loader.check_mastery_properties();
+    loader.check_refs();
     if loader.diagnostics.is_empty() {
         Ok(loader.pack)
     } else {
@@ -148,6 +228,14 @@ impl<R: Ruleset> Pack<R> {
     pub fn class(&self, id: &ContentId) -> Option<Id<R, kind::Class>> {
         match self.by_id.get(id) {
             Some(&Entry::Class(i)) => Some(Id::from_index(i)),
+            _ => None,
+        }
+    }
+
+    /// The subclass with this Content ID, if the pack has one.
+    pub fn subclass(&self, id: &ContentId) -> Option<Id<R, kind::Subclass>> {
+        match self.by_id.get(id) {
+            Some(&Entry::Subclass(i)) => Some(Id::from_index(i)),
             _ => None,
         }
     }
@@ -186,21 +274,49 @@ impl<R: Ruleset> Pack<R> {
 }
 
 impl<R> Pack<R> {
+    /// Every class, in load order.
+    pub fn classes(&self) -> &[ClassDef] {
+        &self.classes
+    }
+
+    /// Every subclass, in load order.
+    pub fn subclasses(&self) -> &[SubclassDef] {
+        &self.subclasses
+    }
+
+    /// Every species, background, feat or mastery property (by `K`), in load order.
+    pub fn features_defs<K: FeaturesKind>(&self) -> &[FeaturesDef<K::Record>] {
+        K::defs(self)
+    }
+
+    /// Every weapon, in load order.
+    pub fn weapons(&self) -> &[WeaponRecord] {
+        &self.weapons
+    }
+
     /// Which in-scope records have an encoding and which do not.
     pub fn coverage(&self) -> Coverage {
+        fn of<T: HasId>(defs: &[FeaturesDef<T>]) -> impl Iterator<Item = (&ContentId, bool)> {
+            defs.iter()
+                .map(|def| (def.record.id(), def.encoding.is_some()))
+        }
         let classes = self
             .classes
             .iter()
             .map(|def| (&def.record.id, def.encoding.is_some()));
-        let feature_defs = self
-            .feature_defs
+        let subclasses = self
+            .subclasses
             .iter()
             .map(|def| (&def.record.id, def.encoding.is_some()));
+        let feature_defs = of(&self.species)
+            .chain(of(&self.backgrounds))
+            .chain(of(&self.feats))
+            .chain(of(&self.mastery_properties));
         let mut coverage = Coverage {
             encoded: Vec::new(),
             missing: Vec::new(),
         };
-        for (id, encoded) in classes.chain(feature_defs) {
+        for (id, encoded) in classes.chain(subclasses).chain(feature_defs) {
             if encoded {
                 coverage.encoded.push(id.clone());
             } else {
@@ -221,11 +337,19 @@ impl<R: Ruleset> Index<Id<R, kind::Class>> for Pack<R> {
     }
 }
 
-impl<R: Ruleset, K: FeaturesKind> Index<Id<R, K>> for Pack<R> {
-    type Output = FeaturesDef;
+impl<R: Ruleset> Index<Id<R, kind::Subclass>> for Pack<R> {
+    type Output = SubclassDef;
 
-    fn index(&self, id: Id<R, K>) -> &FeaturesDef {
-        &self.feature_defs[id.index() as usize]
+    fn index(&self, id: Id<R, kind::Subclass>) -> &SubclassDef {
+        &self.subclasses[id.index() as usize]
+    }
+}
+
+impl<R: Ruleset, K: FeaturesKind> Index<Id<R, K>> for Pack<R> {
+    type Output = FeaturesDef<K::Record>;
+
+    fn index(&self, id: Id<R, K>) -> &FeaturesDef<K::Record> {
+        &K::defs(self)[id.index() as usize]
     }
 }
 
@@ -240,15 +364,29 @@ impl<R: Ruleset> Index<Id<R, kind::Item>> for Pack<R> {
 struct Loader<'s, R> {
     pack: Pack<R>,
     diagnostics: Vec<Diagnostic>,
-    /// Each loaded weapon's mastery property, checked once every record is loaded.
-    mastery_property_refs: Vec<MasteryPropertyRef<'s>>,
+    /// Each item a loaded record names, checked once every record is loaded.
+    refs: Vec<Ref<'s>>,
 }
 
-/// A weapon's mastery property, and the file that names it.
-struct MasteryPropertyRef<'s> {
+/// An item one record names, and the file that names it.
+struct Ref<'s> {
     source: &'s Source,
-    weapon: ContentId,
-    property: ContentId,
+    /// The record that names it.
+    from: ContentId,
+    /// The item it names, which must be in the pack as a `kind`.
+    to: ContentId,
+    kind: RefKind,
+}
+
+/// What a record names another item as.
+#[derive(Debug, Clone, Copy)]
+enum RefKind {
+    /// A weapon's mastery property.
+    MasteryProperty,
+    /// A subclass's class.
+    Class,
+    /// A background's Origin feat.
+    OriginFeat,
 }
 
 impl<'s, R: Ruleset> Loader<'s, R> {
@@ -318,6 +456,9 @@ impl<'s, R: Ruleset> Loader<'s, R> {
     fn check_ruling_reads(&mut self, source: &Source, encoding: &Encoding) {
         let riders: Vec<&Rider> = match encoding {
             Encoding::Class(class) => class.features.iter().flat_map(|f| &f.riders).collect(),
+            Encoding::Subclass(subclass) => {
+                subclass.features.iter().flat_map(|f| &f.riders).collect()
+            }
             Encoding::Species(e)
             | Encoding::Background(e)
             | Encoding::Feat(e)
@@ -353,13 +494,25 @@ impl<'s, R: Ruleset> Loader<'s, R> {
     }
 
     fn record(&mut self, source: &'s Source, record: Record) {
-        let features_def = Entry::FeaturesDef(len(&self.pack.feature_defs));
         let (entry, wanted) = match &record {
             Record::Class(_) => (Entry::Class(len(&self.pack.classes)), kind::Class::NAME),
-            Record::Species(_) => (features_def, kind::Species::NAME),
-            Record::Background(_) => (features_def, kind::Background::NAME),
-            Record::Feat(_) => (features_def, kind::Feat::NAME),
-            Record::MasteryProperty(_) => (features_def, kind::MasteryProperty::NAME),
+            Record::Subclass(_) => (
+                Entry::Subclass(len(&self.pack.subclasses)),
+                kind::Subclass::NAME,
+            ),
+            Record::Species(_) => (
+                Entry::FeaturesDef(len(&self.pack.species)),
+                kind::Species::NAME,
+            ),
+            Record::Background(_) => (
+                Entry::FeaturesDef(len(&self.pack.backgrounds)),
+                kind::Background::NAME,
+            ),
+            Record::Feat(_) => (Entry::FeaturesDef(len(&self.pack.feats)), kind::Feat::NAME),
+            Record::MasteryProperty(_) => (
+                Entry::FeaturesDef(len(&self.pack.mastery_properties)),
+                kind::MasteryProperty::NAME,
+            ),
             Record::Weapon(_) => (Entry::Weapon(len(&self.pack.weapons)), kind::Item::NAME),
         };
         let id = record.id().clone();
@@ -376,20 +529,27 @@ impl<'s, R: Ruleset> Loader<'s, R> {
                 record,
                 encoding: None,
             }),
-            Record::Species(record)
-            | Record::Background(record)
-            | Record::Feat(record)
-            | Record::MasteryProperty(record) => self.pack.feature_defs.push(FeaturesDef {
-                record,
-                encoding: None,
-            }),
+            Record::Subclass(record) => {
+                self.refer(source, &record.id, &record.class, RefKind::Class);
+                self.pack.subclasses.push(SubclassDef {
+                    record,
+                    encoding: None,
+                });
+            }
+            Record::Species(record) => self.pack.species.push(unencoded(record)),
+            Record::Background(record) => {
+                if let Some(feat) = &record.feat {
+                    self.refer(source, &record.id, feat, RefKind::OriginFeat);
+                }
+                self.pack.backgrounds.push(unencoded(record));
+            }
+            Record::Feat(record) => self.pack.feats.push(unencoded(record)),
+            Record::MasteryProperty(record) => {
+                self.pack.mastery_properties.push(unencoded(record));
+            }
             Record::Weapon(record) => {
                 if let Some(property) = &record.mastery_property {
-                    self.mastery_property_refs.push(MasteryPropertyRef {
-                        source,
-                        weapon: record.id.clone(),
-                        property: property.clone(),
-                    });
+                    self.refer(source, &record.id, property, RefKind::MasteryProperty);
                 }
                 self.pack.weapons.push(record);
             }
@@ -408,6 +568,26 @@ impl<'s, R: Ruleset> Loader<'s, R> {
                     return;
                 };
                 let def = &mut self.pack.classes[class.index() as usize];
+                if def.encoding.is_some() {
+                    self.report_id(source, &id, format!("{id} is encoded twice"));
+                    return;
+                }
+                def.encoding = Some(encoding);
+            }
+            Encoding::Subclass(encoding) => {
+                let id = encoding.subclass.clone();
+                if !self.check_id(source, &id, kind::Subclass::NAME) {
+                    return;
+                }
+                let Some(subclass) = self.pack.subclass(&id) else {
+                    self.report_id(
+                        source,
+                        &id,
+                        format!("{id} encodes no loaded subclass record"),
+                    );
+                    return;
+                };
+                let def = &mut self.pack.subclasses[subclass.index() as usize];
                 if def.encoding.is_some() {
                     self.report_id(source, &id, format!("{id} is encoded twice"));
                     return;
@@ -439,7 +619,7 @@ impl<'s, R: Ruleset> Loader<'s, R> {
             );
             return;
         };
-        let def = &mut self.pack.feature_defs[found.index() as usize];
+        let def = &mut K::defs_mut(&mut self.pack)[found.index() as usize];
         if def.encoding.is_some() {
             self.report_id(source, &id, format!("{id} is encoded twice"));
             return;
@@ -447,28 +627,48 @@ impl<'s, R: Ruleset> Loader<'s, R> {
         def.encoding = Some(encoding);
     }
 
-    /// Reports each weapon whose mastery property is not a mastery property record in the
-    /// pack. Runs once every record is loaded, so file order does not matter.
-    fn check_mastery_properties(&mut self) {
-        for MasteryPropertyRef {
+    /// Notes that record `from`, in `source`, names `to` as a `kind`, for [`Self::check_refs`].
+    fn refer(&mut self, source: &'s Source, from: &ContentId, to: &ContentId, kind: RefKind) {
+        self.refs.push(Ref {
             source,
-            weapon,
-            property,
-        } in std::mem::take(&mut self.mastery_property_refs)
+            from: from.clone(),
+            to: to.clone(),
+            kind,
+        });
+    }
+
+    /// Reports each item a record names that is not in the pack as the kind it is named as.
+    /// Runs once every record is loaded, so file order does not matter.
+    fn check_refs(&mut self) {
+        for Ref {
+            source,
+            from,
+            to,
+            kind,
+        } in std::mem::take(&mut self.refs)
         {
-            let known = property.ruleset() == R::PREFIX
-                && self
-                    .pack
-                    .features_def::<kind::MasteryProperty>(&property)
-                    .is_some();
-            if !known {
+            let pack = &self.pack;
+            let (known, named_as) = match kind {
+                RefKind::MasteryProperty => (
+                    pack.features_def::<kind::MasteryProperty>(&to).is_some(),
+                    "mastery property",
+                ),
+                RefKind::Class => (pack.class(&to).is_some(), "class"),
+                RefKind::OriginFeat => (
+                    pack.features_def::<kind::Feat>(&to).is_some(),
+                    "Origin feat",
+                ),
+            };
+            if !(known && to.ruleset() == R::PREFIX) {
+                let what = match kind {
+                    RefKind::MasteryProperty => "a mastery property",
+                    RefKind::Class => "a class",
+                    RefKind::OriginFeat => "a feat",
+                };
                 self.report_id(
                     source,
-                    &property,
-                    format!(
-                        "{weapon} has mastery property {property}, which is not a mastery \
-                         property in the pack"
-                    ),
+                    &to,
+                    format!("{from} has {named_as} {to}, which is not {what} in the pack"),
                 );
             }
         }
@@ -541,6 +741,14 @@ fn ruling_reads<'p>(pred: &'p Pred, reads: &mut Vec<(&'p RulingId, &'p RulingOpt
             }
         }
         Pred::Not(pred) => ruling_reads(pred, reads),
+    }
+}
+
+/// A record's definition before its encoding is attached.
+fn unencoded<T>(record: T) -> FeaturesDef<T> {
+    FeaturesDef {
+        record,
+        encoding: None,
     }
 }
 

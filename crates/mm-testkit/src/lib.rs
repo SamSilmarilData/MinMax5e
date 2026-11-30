@@ -14,6 +14,8 @@
 //!   an unreduced Tape sent through `turn::apply` (ADR-0012).
 //! - [`evaluation`]: the engines every `evaluate` test runs on, the interpreter and the
 //!   default Tape, and the AC-Lane lookup those tests share.
+//! - [`brute_force`]: every legal single-class Build a Query ranges over, built from the
+//!   pack and evaluated: the solver's reference (#98).
 //! - [`day`]: the Adventuring Day Model's boundaries, as the Monte Carlo and both replay
 //!   oracles cross them.
 //! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028), and each
@@ -50,6 +52,7 @@
 //! dev-dependency turns the feature on), as does `cargo test -p mm-testkit --features
 //! proptest`.
 
+pub mod brute_force;
 pub mod day;
 pub mod evaluation;
 pub mod exact_tape;

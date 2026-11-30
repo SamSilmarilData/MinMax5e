@@ -8,7 +8,7 @@
 //! one read to decide a rider whose numbers fold into a row's damage enters the
 //! `ParamsFp`.
 
-use mm_core::effect::{Cost, Fact, Grant, Op, Pred, Rider, Spellcasting, Stage};
+use mm_core::effect::{Cost, Fact, Grant, LevelFeature, Op, Pred, Rider, Spellcasting, Stage};
 use mm_core::kind::{self, Kind};
 use mm_core::records::{DiceTerm, WeaponRecord};
 use mm_core::{
@@ -35,6 +35,11 @@ pub enum CompileError {
     NotInPack { kind: &'static str, id: ContentId },
     #[error("{0} has no encoding, so its mechanics are unknown (ADR-0002)")]
     Unencoded(ContentId),
+    #[error("the Build has subclass {subclass}, but no levels in its class, {class}")]
+    SubclassWithoutClass {
+        subclass: ContentId,
+        class: ContentId,
+    },
     #[error("{feature} has a rider the engine cannot run yet: {reason}")]
     UnsupportedRider {
         feature: String,
@@ -177,13 +182,14 @@ pub fn compile<R: Ruleset>(
     })
 }
 
-/// Adds the features each class level of `build` grants to `gained`, and returns the
-/// spell slots its spellcasting class gives.
+/// Adds the features each class level of `build` grants to `gained`, its class's and then
+/// its subclass's, and returns the spell slots its spellcasting class gives.
 fn gain_class_levels<R: Ruleset>(
     pack: &Pack<R>,
     build: &Build,
     gained: &mut Gained,
 ) -> Result<SlotShape, CompileError> {
+    let subclasses = subclass_features(pack, build)?;
     let mut casting: Option<(&ContentId, &Spellcasting)> = None;
     for (index, class_id) in build.levels.iter().enumerate() {
         let class = pack
@@ -194,7 +200,11 @@ fn gain_class_levels<R: Ruleset>(
             .as_ref()
             .ok_or_else(|| CompileError::Unencoded(class_id.clone()))?;
         let class_level = build.class_level(index);
-        for feature in &encoding.features {
+        let own = subclasses
+            .iter()
+            .filter(|(class, _)| *class == class_id)
+            .flat_map(|(_, features)| features.iter());
+        for feature in encoding.features.iter().chain(own) {
             if usize::from(feature.level) == class_level {
                 gained.add(&feature.name, &feature.riders, &feature.grants)?;
             }
@@ -218,6 +228,34 @@ fn gain_class_levels<R: Ruleset>(
         }
         None => SlotShape::default(),
     })
+}
+
+/// Each subclass of `build`, as its class and its features.
+fn subclass_features<'p, R: Ruleset>(
+    pack: &'p Pack<R>,
+    build: &Build,
+) -> Result<Vec<(&'p ContentId, &'p [LevelFeature])>, CompileError> {
+    build
+        .subclasses
+        .iter()
+        .map(|id| {
+            let def = &pack[pack
+                .subclass(id)
+                .ok_or_else(|| not_in_pack::<kind::Subclass>(id))?];
+            let class = &def.record.class;
+            if !build.levels.contains(class) {
+                return Err(CompileError::SubclassWithoutClass {
+                    subclass: id.clone(),
+                    class: class.clone(),
+                });
+            }
+            let encoding = def
+                .encoding
+                .as_ref()
+                .ok_or_else(|| CompileError::Unencoded(id.clone()))?;
+            Ok((class, encoding.features.as_slice()))
+        })
+        .collect()
 }
 
 /// The slots `spellcasting` gives at class level `levels`, spent under `R`'s spend cap.

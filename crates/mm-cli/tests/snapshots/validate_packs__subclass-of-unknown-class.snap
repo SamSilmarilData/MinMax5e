@@ -1,0 +1,16 @@
+---
+source: crates/mm-cli/tests/validate_packs.rs
+expression: stderr
+---
+error: the pack has 1 problem(s)
+    Diagnostic severity: error
+
+Error: 2024:subclass/test-nobody/test-orphan|tst has class 2024:class/test-nobody|tst, which is not a class in the pack
+    Diagnostic severity: error
+
+Begin snippet for malformed/subclass-of-unknown-class/records/test-orphan.ron starting at line 6, column 1
+
+snippet line 6:         name: "Test Orphan",
+snippet line 7:         class: "2024:class/test-nobody|tst",
+    label at line 7, columns 16 to 43: here
+snippet line 8:     )),

@@ -16,6 +16,7 @@ use crate::{Citation, ContentId, RulingId, RulingOptionId};
 #[serde(deny_unknown_fields)]
 pub enum Encoding {
     Class(ClassEncoding),
+    Subclass(SubclassEncoding),
     Species(FeaturesEncoding),
     Background(FeaturesEncoding),
     /// A feat, Origin feats and fighting styles included.
@@ -34,6 +35,16 @@ pub struct ClassEncoding {
     /// The class's spell slots, if it casts with them.
     #[serde(default)]
     pub spellcasting: Option<Spellcasting>,
+}
+
+/// What a subclass grants at each level of its class.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SubclassEncoding {
+    /// The subclass record this encodes.
+    pub subclass: ContentId,
+    /// Each feature's level is a level in the subclass's class.
+    pub features: Vec<LevelFeature>,
 }
 
 /// A class's spell slot table.

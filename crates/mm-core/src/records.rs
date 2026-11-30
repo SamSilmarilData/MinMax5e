@@ -5,16 +5,17 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ContentId;
+use crate::{Ability, ContentId};
 
 /// One record in a records file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum Record {
     Class(ClassRecord),
+    Subclass(SubclassRecord),
     Species(NamedRecord),
-    Background(NamedRecord),
-    Feat(NamedRecord),
+    Background(BackgroundRecord),
+    Feat(FeatRecord),
     MasteryProperty(NamedRecord),
     Weapon(WeaponRecord),
 }
@@ -23,10 +24,10 @@ impl Record {
     pub fn id(&self) -> &ContentId {
         match self {
             Record::Class(r) => &r.id,
-            Record::Species(r)
-            | Record::Background(r)
-            | Record::Feat(r)
-            | Record::MasteryProperty(r) => &r.id,
+            Record::Subclass(r) => &r.id,
+            Record::Species(r) | Record::MasteryProperty(r) => &r.id,
+            Record::Background(r) => &r.id,
+            Record::Feat(r) => &r.id,
             Record::Weapon(r) => &r.id,
         }
     }
@@ -46,6 +47,104 @@ pub struct NamedRecord {
 pub struct ClassRecord {
     pub id: ContentId,
     pub name: String,
+    /// The class level at which a subclass is chosen, if the class has subclasses.
+    #[serde(default)]
+    pub subclass_level: Option<u8>,
+    /// The feats the class grants as it levels (its feat progression), in level order.
+    #[serde(default)]
+    pub feat_slots: Vec<FeatSlot>,
+}
+
+/// A feat a class grants at one of its levels.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeatSlot {
+    /// The class level that grants it, from 1.
+    pub level: u8,
+    /// The categories of feat it may take: a fighting style's slot takes a Fighting Style
+    /// feat, an Ability Score Improvement's a General feat or any other the character
+    /// qualifies for.
+    pub categories: Vec<FeatCategory>,
+}
+
+/// A subclass, and the class it belongs to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SubclassRecord {
+    pub id: ContentId,
+    pub name: String,
+    /// The class it is a subclass of.
+    pub class: ContentId,
+}
+
+/// A background: the abilities it may increase, and the Origin feat it grants.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackgroundRecord {
+    pub id: ContentId,
+    pub name: String,
+    /// The abilities its increases go to: +2 to one and +1 to another, or +1 to each.
+    #[serde(default)]
+    pub abilities: Vec<Ability>,
+    /// The Origin feat it grants, if any.
+    #[serde(default)]
+    pub feat: Option<ContentId>,
+}
+
+/// A feat: which slots may take it, what it requires, and the ability it increases. What
+/// it does in combat is its encoding.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeatRecord {
+    pub id: ContentId,
+    pub name: String,
+    /// Its category. A feat without one fits no [`FeatSlot`]: only a Build file names it.
+    #[serde(default)]
+    pub category: Option<FeatCategory>,
+    #[serde(default)]
+    pub prerequisite: Prerequisite,
+    /// The increase it grants, if it is a half-feat.
+    #[serde(default)]
+    pub ability_increase: Option<AbilityIncrease>,
+    /// Whether a character may take it more than once.
+    #[serde(default)]
+    pub repeatable: bool,
+}
+
+/// A category of feat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum FeatCategory {
+    Origin,
+    General,
+    FightingStyle,
+}
+
+/// What a character must have to take a feat. The default requires nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Prerequisite {
+    /// The least character level, if any.
+    #[serde(default)]
+    pub level: Option<u8>,
+    /// A least score in at least one of some abilities, if any.
+    #[serde(default)]
+    pub ability: Option<AbilityMinimum>,
+}
+
+/// A score of at least `score` in at least one of `abilities`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbilityMinimum {
+    pub abilities: Vec<Ability>,
+    pub score: i32,
+}
+
+/// An increase of `amount` to one of `abilities`, chosen when the feat is taken.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbilityIncrease {
+    pub abilities: Vec<Ability>,
+    pub amount: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

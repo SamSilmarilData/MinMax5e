@@ -10,7 +10,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mm_core::{AssumptionSet, Build, Ruleset, RulingSet, Source, SourceRole, Sources};
+use mm_core::{AssumptionSet, Build, Query, Ruleset, RulingSet, Source, SourceRole, Sources};
 use mm_engine::CombatKit;
 use mm_load::Pack;
 use mm_rules_2024::Rules2024;
@@ -49,7 +49,7 @@ pub fn builds_under<R: Ruleset>() -> Vec<String> {
     names
 }
 
-/// The name of every Build file in `dir`, without `.ron`, sorted.
+/// The name of every `.ron` file in `dir`, without `.ron`, sorted.
 fn build_names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .expect("the fixture builds directory reads")
@@ -177,6 +177,25 @@ pub fn ruling_set(name: &str) -> RulingSet {
     ron::Options::default()
         .from_str(&text)
         .expect("the fixture Ruling Set parses")
+}
+
+/// The fixture Query `name` (under `queries/`).
+///
+/// # Panics
+/// If it does not read or parse.
+pub fn query(name: &str) -> Query {
+    let text = read(&dir().join("queries").join(format!("{name}.ron")));
+    ron::Options::default()
+        .from_str(&text)
+        .expect("the fixture Query parses")
+}
+
+/// The name of every fixture Query (its file name under `queries/` without `.ron`), sorted.
+///
+/// # Panics
+/// If `queries/` cannot be read.
+pub fn queries() -> Vec<String> {
+    build_names(&dir().join("queries"))
 }
 
 /// The fixture Assumption Set `name` (under `assumptions/`).
