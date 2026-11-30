@@ -378,10 +378,10 @@ proptest! {
 }
 
 /// A kit of one attack that always hits, with an optional smite costing a slot, once a
-/// turn, and one slot each of levels 1 and 2: the smite deals 10 with a level-1 slot and
-/// 5 with a level-2 one. A higher slot is worse, so declaring the slots `ordered` is
-/// wrong.
-fn kit_with_a_worse_higher_slot(ordered: bool) -> CombatKit {
+/// turn, and one slot each of levels 1 and 2: the smite deals `low + worse_by` with a
+/// level-1 slot and `low` with a level-2 one. A higher slot is worse, so declaring the
+/// slots `ordered` is wrong.
+fn kit_with_a_worse_higher_slot(ordered: bool, low: i32, worse_by: i32) -> CombatKit {
     let smite = |damage| OutcomeDamage {
         miss: Pmf::point(0),
         hit: Pmf::point(damage),
@@ -420,7 +420,7 @@ fn kit_with_a_worse_higher_slot(ordered: bool) -> CombatKit {
                 crit: Pmf::point(0),
             }],
             riders: vec![RiderParams {
-                by_level: vec![smite(10), smite(5)],
+                by_level: vec![smite(low + worse_by), smite(low)],
             }],
             rulings: RulingSet::default(),
         },
@@ -428,15 +428,19 @@ fn kit_with_a_worse_higher_slot(ordered: bool) -> CombatKit {
     }
 }
 
-#[test]
-fn a_wrong_ordered_declaration_fails_the_canonical_differential_and_a_true_one_passes() {
-    // In a one-round Nova the canonical Tape keeps only the highest slot, the level-2 one,
-    // and so loses the level-1 smite the plain Tape spends.
-    assert!(canonical_mismatch(&kit_with_a_worse_higher_slot(true)).is_some());
-    assert_eq!(
-        canonical_mismatch(&kit_with_a_worse_higher_slot(false)),
-        None
-    );
+proptest! {
+    #[test]
+    fn a_wrong_ordered_declaration_fails_the_canonical_differential_and_a_true_one_passes(
+        low in 0..=10_i32,
+        worse_by in 1..=10_i32,
+    ) {
+        // In a one-round Nova the canonical Tape keeps only the highest slot, the level-2
+        // one, and so loses the level-1 smite the plain Tape spends.
+        let wrong = canonical_mismatch(&kit_with_a_worse_higher_slot(true, low, worse_by));
+        prop_assert!(wrong.is_some());
+        let true_one = canonical_mismatch(&kit_with_a_worse_higher_slot(false, low, worse_by));
+        prop_assert_eq!(true_one, None);
+    }
 }
 
 #[test]

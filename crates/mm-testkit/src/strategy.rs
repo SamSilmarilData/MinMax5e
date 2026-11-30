@@ -235,9 +235,8 @@ struct ParamsParts {
 
 impl ParamsParts {
     /// The params for `shape`: one row each, and per rider one entry, or one per slot
-    /// level if it costs a slot. Where the slots are ordered, a slot level's damage adds
-    /// its own draw to the level below's, so a higher slot is never worse, as the
-    /// declaration says: upcasting.
+    /// level if it costs a slot, upcast where the slots are ordered (the module doc says
+    /// how).
     fn fit(self, shape: &KitShape) -> KitParams {
         KitParams {
             rows: self.rows.into_iter().take(shape.rows.len()).collect(),

@@ -279,13 +279,23 @@ impl RestOfDay {
     }
 }
 
+/// A rest of the day, as [`RestOfDay`] names it.
+#[derive(Debug, Clone, Copy)]
+struct Rest {
+    /// What follows its first round.
+    boundary: Boundary,
+    /// The rest of the day after that boundary.
+    after: RestOfDay,
+    /// The rounds it holds, its first included: the turns left at its first turn.
+    rounds: u32,
+}
+
 struct Tracer<'a> {
     shape: &'a KitShape,
     /// Whether each turn starts with its slots clamped (ADR-0048).
     canonical: bool,
-    /// Each rest of the day traced, by id: its first boundary, the rest after it, and the
-    /// rounds it holds, this one included.
-    rests: Vec<(Boundary, RestOfDay, u32)>,
+    /// Each rest of the day traced, by id.
+    rests: Vec<Rest>,
     /// The id of each rest of the day, by its first boundary and the rest after it. Only
     /// looked up.
     rest_ids: FxHashMap<(Boundary, RestOfDay), RestOfDay>,
@@ -306,9 +316,13 @@ impl Tracer<'_> {
             rest = *self.rest_ids.entry(key).or_insert_with(|| {
                 let rounds = match boundary {
                     Boundary::End => 1,
-                    _ => rests[rest.index()].2 + 1,
+                    _ => rests[rest.index()].rounds + 1,
                 };
-                rests.push((boundary, rest, rounds));
+                rests.push(Rest {
+                    boundary,
+                    after: rest,
+                    rounds,
+                });
                 RestOfDay(u32_of(rests.len() - 1))
             });
         }
@@ -319,7 +333,7 @@ impl Tracer<'_> {
     /// records it: clamped on the canonical Tape, unchanged on the plain one.
     fn turn_start(&self, rest: RestOfDay, state: TurnState) -> TurnState {
         if self.canonical {
-            state.clamp_slots(self.shape, self.rests[rest.index()].2)
+            state.clamp_slots(self.shape, self.rests[rest.index()].rounds)
         } else {
             state
         }
@@ -328,7 +342,9 @@ impl Tracer<'_> {
     /// The node of `state` with `rest` of the day still to come, tracing it and what
     /// follows it the first time it is reached.
     fn node(&mut self, rest: RestOfDay, state: TurnState) -> NodeIx {
-        let (boundary, after, _) = self.rests[rest.index()];
+        let Rest {
+            boundary, after, ..
+        } = self.rests[rest.index()];
         if state.ended()
             && let Some(next) = boundary.cross(self.shape, state)
         {
