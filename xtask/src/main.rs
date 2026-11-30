@@ -14,6 +14,8 @@ mod glossary;
 mod hook;
 mod leak;
 mod report;
+mod snapshot_header;
+mod stale;
 mod tolerance;
 mod wasm;
 mod xhash;
@@ -80,6 +82,22 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Check that no tracked insta snapshot's header records an `assertion_line`.
+    SnapshotHeader {
+        /// The git working tree to check; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
+    /// Find each phrase in the tracked text files, as staged, even where a line or comment
+    /// wraps it; fails if any is found. For the old wording of a concept a diff changed.
+    Stale {
+        /// The git working tree to search; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// The phrases to search for, each matched with its spacing folded.
+        #[arg(required = true)]
+        phrases: Vec<String>,
+    },
     /// Check that every crate but the native CLI and xtask builds for
     /// wasm32-unknown-unknown (ADR-0042), and that simd128 reaches both wasm targets.
     Wasm {
@@ -117,6 +135,8 @@ fn main() -> ExitCode {
         Command::Glossary { root } => glossary::run(&root.unwrap_or_else(repo_root)),
         Command::Tolerance { root } => tolerance::run(&root.unwrap_or_else(repo_root)),
         Command::CommentWidth { root } => comment_width::run(&root.unwrap_or_else(repo_root)),
+        Command::SnapshotHeader { root } => snapshot_header::run(&root.unwrap_or_else(repo_root)),
+        Command::Stale { root, phrases } => stale::run(&root.unwrap_or_else(repo_root), &phrases),
         Command::Wasm { manifest_path } => {
             wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
         }
@@ -159,7 +179,9 @@ fn repo_root() -> PathBuf {
 mod tests {
     use clap::CommandFactory as _;
 
-    use super::{Cli, adr, comment_width, deps, glossary, leak, tolerance, wasm};
+    use super::{
+        Cli, adr, comment_width, deps, glossary, leak, snapshot_header, stale, tolerance, wasm,
+    };
 
     #[test]
     fn each_guard_name_is_its_subcommand() {
@@ -170,6 +192,8 @@ mod tests {
             deps::NAME,
             glossary::NAME,
             leak::NAME,
+            snapshot_header::NAME,
+            stale::NAME,
             tolerance::NAME,
             wasm::NAME,
         ] {
