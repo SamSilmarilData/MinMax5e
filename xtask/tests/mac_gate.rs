@@ -193,7 +193,7 @@ fn a_commit_whose_ci_already_failed_is_refused_naming_the_check() {
 /// read them, so other hosts compile them out with those tests.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const STEPS: [&str; 3] = [
-    "test --workspace --locked",
+    "test --workspace --locked --no-fail-fast",
     "xtask xhash",
     "test --locked --package xtask --test xhash -- --ignored",
 ];

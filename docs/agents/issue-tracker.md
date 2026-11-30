@@ -80,6 +80,8 @@ Write "None." under a heading with nothing to list. Once the PR is merged and th
 
 A dated comment on the ticket or spec it changes, linked as `CODING_STANDARDS.md`'s "Deviations travel with their record" requires. Then edit the Current criteria block (or the Gates) to link it, with the URL `gh` printed: #92's first link carried a comment id typed by hand.
 
+An amendment names a list's categories and links the file that holds it, and links the module doc that holds an argument, as `CODING_STANDARDS.md`'s "One home" rules ask: #99's first amendment copied `xtask/xhash.toml`'s entries and restated a module doc's argument, two breaches in round 1.
+
 ```sh
 url=$(gh issue comment <n> --body-file - <<'EOF'
 *Amended YYYY-MM-DD (<why, in a few words>):* <what changed, and why>.

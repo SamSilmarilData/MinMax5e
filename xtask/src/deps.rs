@@ -187,7 +187,7 @@ impl CrateRule {
         let name = self.krate.name();
         match dep.rule().role {
             Role::Rules => {
-                "only binaries and mm-testkit may depend on a rules crate (ADR-0034)".to_owned()
+                "only binaries and mm-testkit may depend on a rules crate, dev-dependencies included (ADR-0034); a library's tests load the fixtures under `mm_testkit::test_rules::TestRules`".to_owned()
             }
             Role::Host => "only binaries may depend on mm-host (ADR-0034)".to_owned(),
             Role::Testkit => {

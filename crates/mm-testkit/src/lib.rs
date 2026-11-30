@@ -36,9 +36,11 @@
 //! natively and under wasmtime; it lives here because this is the crate with `TestRules`
 //! that builds for wasm32.
 //!
-//! `cargo xtask deps` keeps rules crates out of `mm-engine`, dev-dependencies included, so
-//! its integration tests compile fixture Builds through [`fixtures::kit`] (2024) and
-//! [`fixtures::kit_under`] (`TestRules`).
+//! `cargo xtask deps` keeps rules crates out of every other library crate, dev-dependencies
+//! included, so a library's integration tests reach the 2024 fixtures only through helpers that
+//! name the Ruleset for them ([`fixtures::kit`]), and otherwise load the fixtures under `TestRules`
+//! ([`fixtures::pack`], [`fixtures::kit_under`], [`fixtures::query_under`]), as `mm-engine`'s and
+//! `mm-solver`'s do.
 //!
 //! # Where its tests live
 //!
