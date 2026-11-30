@@ -13,7 +13,8 @@
 //! The state also carries what outlasts a turn: the spell slots left, and advantage a
 //! hit has granted on the next attack roll. [`TurnState::next_turn`] starts the next turn
 //! from it, and [`TurnState::next_encounter`] the first turn of the next encounter, against
-//! a fresh target. [`TurnState::short_rest`] restores what a short rest refreshes.
+//! a fresh target. [`TurnState::short_rest`] restores what a short rest refreshes, and
+//! [`TurnState::clamp_slots`] drops the slots too many for the turns left to spend.
 
 use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, Refresh};
@@ -202,6 +203,35 @@ impl TurnState {
             },
             Refresh::LongRest => self,
         }
+    }
+
+    /// This state with its spell slots clamped to what `turns_left` turns can still spend,
+    /// the spend cap per turn each (ADR-0048): of an ordered resource the highest
+    /// `cap × turns_left` slots are kept, and of an unordered one at most that many at each
+    /// level. Meant for the start of a turn, before any is spent.
+    ///
+    /// The canonical Tape clamps at the start of every turn, so states that differ only in
+    /// slots that can never be spent become one node. That changes no value only if the
+    /// declaration holds: no turn spends more than the cap, and of an ordered resource a
+    /// higher slot is never worse for any use. It is not proved for real content; the
+    /// canonical == plain differential in `crates/mm-engine/tests/tape.rs` checks it.
+    #[must_use]
+    pub fn clamp_slots(self, shape: &KitShape, turns_left: u32) -> TurnState {
+        let spendable = u32::from(shape.slots.spend_cap_per_turn).saturating_mul(turns_left);
+        let spendable = u8::try_from(spendable).unwrap_or(u8::MAX);
+        let mut slots = self.slots;
+        if shape.slots.ordered {
+            let mut keep = spendable;
+            for left in slots.iter_mut().rev() {
+                *left = (*left).min(keep);
+                keep -= *left;
+            }
+        } else {
+            for left in &mut slots {
+                *left = (*left).min(spendable);
+            }
+        }
+        TurnState { slots, ..self }
     }
 
     /// The attack row whose roll is pending, if any: the state is a chance node.

@@ -80,6 +80,7 @@ fn kit(attacks: u8, rider: RiderShape, slots: u8, cap: u8) -> CombatKit {
             slots: SlotShape {
                 per_level: vec![slots],
                 spend_cap_per_turn: cap,
+                ordered: true,
                 refresh: Refresh::LongRest,
             },
             rulings: RulingSet::default(),

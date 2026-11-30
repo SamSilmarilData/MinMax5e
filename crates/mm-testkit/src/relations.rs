@@ -49,8 +49,8 @@
 //!   spend a spell slot, so a rider that costs one is the Policy's choice, whatever its
 //!   `optional` flag says, and declares as an optional one does.
 //! - **The spell-slot resource** ([`of_slots`]), read from the kit's [`SlotShape`]: the
-//!   spend cap and refresh point its `ResourceDecl` gives a kit, with the slots the kit
-//!   has. It declares every kit-wide relation, but outlasts a turn if there are any slots.
+//!   spend cap, order and refresh point its `ResourceDecl` gives a kit, with the slots the
+//!   kit has. It declares every kit-wide relation, but outlasts a turn if there are any slots.
 //!
 //! A kit-wide relation runs on a kit only if every row, every rider some row triggers and
 //! the slots declare it ([`of_kit`]): a rider no row triggers is never applied. One about a

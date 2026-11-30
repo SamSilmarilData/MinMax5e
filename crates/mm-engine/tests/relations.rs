@@ -296,6 +296,7 @@ fn long_rest_slots(per_level: Vec<u8>) -> SlotShape {
     SlotShape {
         per_level,
         spend_cap_per_turn: 1,
+        ordered: true,
         refresh: Refresh::LongRest,
     }
 }

@@ -27,9 +27,9 @@
 //!   [`turn::Boundary`], what follows each round of a day, which the Tape and the
 //!   interpreter both cross.
 //!
-//! The interpreter is hidden, and is the default [`Engine`]. The Tape is plain so far:
-//! a root per horizon, neither canonicalised nor reduced, and it gives only E and SD, Nova
-//! and Sustained (build-order step 4, spec #89).
+//! The interpreter is hidden, and is the default [`Engine`]. The Tape has a root
+//! per horizon, plain or canonicalised (ADR-0048) but not yet reduced, and it gives only E
+//! and SD, Nova and Sustained (build-order step 4, spec #89).
 
 mod evaluate;
 mod explore;

@@ -17,6 +17,10 @@
 //! may add up to 10 more than doubling its dice does. It never deals less on a crit than
 //! on a hit, and a kit has one Attack-action row: premises 2 and 3 of the catalogue
 //! ([`crate::relations`]).
+//!
+//! A kit's slots are declared ordered or not. Where they are ordered, a rider that costs a
+//! slot deals at each level what it deals at the level below and more, so the declaration
+//! holds (ADR-0048); where they are not, each level's damage is drawn on its own.
 
 use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{Refresh, ResourceDecl, RulingSet};
@@ -141,6 +145,7 @@ fn kit_shapes_of(sizes: Sizes) -> impl Strategy<Value = KitShape> {
                     slots: SlotShape {
                         per_level,
                         spend_cap_per_turn: decl.spend_cap_per_turn,
+                        ordered: decl.ordered,
                         refresh: decl.refresh,
                     },
                     rulings: RulingSet::default(),
@@ -156,17 +161,18 @@ pub fn kit_params(shape: &KitShape) -> impl Strategy<Value = KitParams> + use<> 
     params_parts().prop_map(move |parts| parts.fit(&shape))
 }
 
-/// Generated declarations of the spell-slot resource: a spend cap of 1 or 2, restored on a
-/// long rest or a short one.
+/// Generated declarations of the spell-slot resource: a spend cap of 1 or 2, ordered or
+/// not, restored on a long rest or a short one.
 pub fn resource_decls() -> impl Strategy<Value = ResourceDecl> {
     (
         1..=2_u8,
+        any::<bool>(),
         prop_oneof![Just(Refresh::LongRest), Just(Refresh::ShortRest)],
     )
-        .prop_map(|(spend_cap_per_turn, refresh)| ResourceDecl {
+        .prop_map(|(spend_cap_per_turn, ordered, refresh)| ResourceDecl {
             name: ResourceDecl::SPELL_SLOT,
             spend_cap_per_turn,
-            ordered: true,
+            ordered,
             refresh,
         })
 }
@@ -229,7 +235,8 @@ struct ParamsParts {
 
 impl ParamsParts {
     /// The params for `shape`: one row each, and per rider one entry, or one per slot
-    /// level if it costs a slot.
+    /// level if it costs a slot, upcast where the slots are ordered (the module doc says
+    /// how).
     fn fit(self, shape: &KitShape) -> KitParams {
         KitParams {
             rows: self.rows.into_iter().take(shape.rows.len()).collect(),
@@ -243,13 +250,27 @@ impl ParamsParts {
                     } else {
                         1
                     };
-                    RiderParams {
-                        by_level: by_level.into_iter().take(levels).collect(),
+                    let mut by_level: Vec<OutcomeDamage> =
+                        by_level.into_iter().take(levels).collect();
+                    if shape.slots.ordered {
+                        for level in 1..by_level.len() {
+                            by_level[level] = upcast(&by_level[level - 1], &by_level[level]);
+                        }
                     }
+                    RiderParams { by_level }
                 })
                 .collect(),
             rulings: RulingSet::default(),
         }
+    }
+}
+
+/// `below`'s damage with `extra`'s added, outcome by outcome.
+fn upcast(below: &OutcomeDamage, extra: &OutcomeDamage) -> OutcomeDamage {
+    OutcomeDamage {
+        miss: below.miss.convolve(&extra.miss),
+        hit: below.hit.convolve(&extra.hit),
+        crit: below.crit.convolve(&extra.crit),
     }
 }
 

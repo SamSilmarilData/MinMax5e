@@ -4,47 +4,47 @@ expression: keys
 ---
 {
   "crusader-1": Keys(
-    shape_key: "b3c84daf2cd34abb883cb3f8b91271fb",
+    shape_key: "5110c3f9c34f5eb098fba4fb3acb3999",
     params_fp: "37691d97abd4e1056f6461d708b52090",
   ),
   "crusader-5": Keys(
-    shape_key: "7b9c577180c89f4ff9e1fe24313e195e",
+    shape_key: "05d323a4dd77ef12427219b598300bb4",
     params_fp: "2d64fb105eed0ed590c985502bbefba8",
   ),
   "crusader-5-sideblade": Keys(
-    shape_key: "7ea3277c09c02512007df8e71b74f8c7",
+    shape_key: "dda67c0c71900d15768d59f6d13f9542",
     params_fp: "554e68eba895b2f0c62b50457d21c740",
   ),
   "warrior-1": Keys(
-    shape_key: "da328554b5d333b5f63b7094cb6b83b8",
+    shape_key: "27f6874e2ec981b55d0f48ff410290f7",
     params_fp: "6803eda108e25b57953d42937ed496d6",
   ),
   "warrior-1-hand-count": Keys(
-    shape_key: "27769428b4f1436b0dd5f28bb2b0e850",
+    shape_key: "de1ca480fb6a0fbd9749064441b45e66",
     params_fp: "6803eda108e25b57953d42937ed496d6",
   ),
   "warrior-1-sideblade": Keys(
-    shape_key: "79e1b3f751f875a54fa36ed3a688d340",
+    shape_key: "faaec8980edcf643d526d2f9ec55cb89",
     params_fp: "8f5b600668997ea2ce98f0336690dad9",
   ),
   "warrior-5": Keys(
-    shape_key: "d3a53184564141122f9e5dd70781db92",
+    shape_key: "63278277b5ff4aa258963c9899ade027",
     params_fp: "ef415b00cba6e97fbd5a34146a6d7593",
   ),
   "warrior-5-hew-with-pb": Keys(
-    shape_key: "d3a53184564141122f9e5dd70781db92",
+    shape_key: "63278277b5ff4aa258963c9899ade027",
     params_fp: "133ea7012242373aff88a058a4165635",
   ),
   "warrior-5-no-graze": Keys(
-    shape_key: "d3a53184564141122f9e5dd70781db92",
+    shape_key: "63278277b5ff4aa258963c9899ade027",
     params_fp: "bb27420495ed5a6a6fee659adf7b552b",
   ),
   "warrior-5-no-hew": Keys(
-    shape_key: "5941840549165e88106d2ada8917d630",
+    shape_key: "b7dee0e87fb71258b6843075fcd9243b",
     params_fp: "2995b5142f6ffd65ed7e749f5e573abc",
   ),
   "warrior-5-no-style": Keys(
-    shape_key: "d3a53184564141122f9e5dd70781db92",
+    shape_key: "63278277b5ff4aa258963c9899ade027",
     params_fp: "4a3af75e030176f77ebc85608680d5da",
   ),
 }

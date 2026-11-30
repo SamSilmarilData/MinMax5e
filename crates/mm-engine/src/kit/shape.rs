@@ -110,6 +110,10 @@ pub struct SlotShape {
     /// The most slots one turn may spend: the Ruleset's spend cap (1 under the 2024
     /// one-slot rule).
     pub spend_cap_per_turn: u8,
+    /// Whether a higher slot is never worse for any use, as upcasting makes it: the
+    /// Ruleset's `ResourceDecl::ordered`. The canonical Tape keeps the highest slots of an
+    /// ordered resource when it clamps them (ADR-0048).
+    pub ordered: bool,
     /// The rest that restores spent slots: the Ruleset's refresh point (a long rest for
     /// 2024 spell slots). Sustained mode restores them at the Adventuring Day Model's
     /// short rests only if it is [`Refresh::ShortRest`].
@@ -122,6 +126,7 @@ impl Default for SlotShape {
         SlotShape {
             per_level: Vec::new(),
             spend_cap_per_turn: 0,
+            ordered: true,
             refresh: Refresh::LongRest,
         }
     }
@@ -140,7 +145,7 @@ impl KitShape {
     /// The `ShapeKey`: a fingerprint of everything in the shape, the Rulings it read
     /// included. Equal shapes give equal keys.
     pub fn key(&self) -> Fp {
-        let mut h = FpHasher::new("mm-engine/ShapeKey/6");
+        let mut h = FpHasher::new("mm-engine/ShapeKey/7");
         hash_rulings(&mut h, &self.rulings);
         h.u64(u64::from(self.attacks_per_action))
             .u64(self.rows.len() as u64);
@@ -182,6 +187,7 @@ impl KitShape {
             h.u64(slots.into());
         }
         h.u64(self.slots.spend_cap_per_turn.into());
+        h.u64(self.slots.ordered.into());
         h.str(match self.slots.refresh {
             Refresh::ShortRest => "short-rest",
             Refresh::LongRest => "long-rest",

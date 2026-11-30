@@ -247,6 +247,7 @@ fn slot_shape<R: Ruleset>(
     Ok(SlotShape {
         per_level: per_level.clone(),
         spend_cap_per_turn: decl.spend_cap_per_turn,
+        ordered: decl.ordered,
         refresh: decl.refresh,
     })
 }
