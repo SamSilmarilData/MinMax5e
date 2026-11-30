@@ -32,6 +32,10 @@
 //!   evaluations, and which content kinds declare each (ADR-0056).
 //! - [`tolerance`]: the float bounds tests compare within, and their sources.
 //!
+//! Its one binary, `xhash-jobs`, runs the fixed solve job set `cargo xtask xhash` hashes,
+//! natively and under wasmtime; it lives here because this is the crate with `TestRules`
+//! that builds for wasm32.
+//!
 //! `cargo xtask deps` keeps rules crates out of `mm-engine`, dev-dependencies included, so
 //! its integration tests compile fixture Builds through [`fixtures::kit`] (2024) and
 //! [`fixtures::kit_under`] (`TestRules`).

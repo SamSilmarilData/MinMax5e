@@ -1,0 +1,168 @@
+//! `xhash-jobs`: runs one entry of the fixed solve job set `cargo xtask xhash` hashes
+//! (ADR-0050, `xtask/xhash.toml`), and prints each Job's result as RON.
+//!
+//! - `xhash-jobs build <build.ron> [--assumptions <file>] [--ac <AC>] [--hp <HP>]
+//!   [--rulings <file>]`: a Screen Job of that one Build, run for Nova and then Sustained
+//!   DPR, under the Ruleset its Content IDs name. The target is the Encounter Baseline for
+//!   its level unless the flags say otherwise, as for `mm-cli evaluate`.
+//! - `xhash-jobs query <query.ron> [--ruleset 2024|test] [--rulings <file>]`: every Job of
+//!   that Query's plan, under the 2024 Ruleset, or `TestRules` with the Query's Content IDs
+//!   mirrored to its prefix.
+//!
+//! Every pack is the fixture pack under that Ruleset ([`fixtures::pack`]), `TestRules`'s own
+//! content included, which `mm-cli` cannot load. The fixtures are found by this crate's
+//! path at build time, so under wasmtime the repository is mounted at the same path.
+//!
+//! It lives in `mm-testkit`, the one crate with `TestRules` that builds for wasm32
+//! (ADR-0042), and is not part of the product.
+
+use std::num::NonZeroU32;
+use std::process::ExitCode;
+
+use mm_core::query::Mode;
+use mm_core::{AdvantageState, AssumptionSet, Build, Query, Resistance, Ruleset, RulingSet};
+use mm_rules_2024::Rules2024;
+use mm_solver::{Job, JobOut, Options, SolveCtx};
+use mm_testkit::fixtures;
+use mm_testkit::test_rules::TestRules;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The flags after the subcommand and its file, as `(name, value)` pairs.
+fn flags(rest: &[String]) -> Result<Vec<(&str, &str)>, String> {
+    rest.chunks(2)
+        .map(|pair| match pair {
+            [name, value] => Ok((name.as_str(), value.as_str())),
+            _ => Err(format!("{pair:?} has no value")),
+        })
+        .collect()
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    let [command, file, rest @ ..] = args else {
+        return Err("usage: xhash-jobs build|query <file> [--flag value]…".to_owned());
+    };
+    let flags = flags(rest)?;
+    let flag = |name: &str| flags.iter().find(|(n, _)| *n == name).map(|&(_, v)| v);
+    if let Some((name, _)) = flags.iter().find(|(name, _)| {
+        !["--assumptions", "--ac", "--hp", "--rulings", "--ruleset"].contains(name)
+    }) {
+        return Err(format!("unknown flag {name}"));
+    }
+    let rulings = match flag("--rulings") {
+        Some(path) => parse(&read(path)?)?,
+        None => RulingSet::default(),
+    };
+    let text = read(file)?;
+    match command.as_str() {
+        "build" => {
+            let build: Build = parse(&text)?;
+            let assumptions = assumptions(&build, flag)?;
+            match build.ruleset().map_err(|e| e.to_string())? {
+                Rules2024::PREFIX => screen::<Rules2024>(&build, &assumptions, &rulings),
+                TestRules::PREFIX => screen::<TestRules>(&build, &assumptions, &rulings),
+                other => Err(format!("no fixture pack for Ruleset {other}")),
+            }
+        }
+        "query" => match flag("--ruleset").unwrap_or(Rules2024::PREFIX) {
+            Rules2024::PREFIX => plan::<Rules2024>(&text, &rulings),
+            TestRules::PREFIX => plan::<TestRules>(&text, &rulings),
+            other => Err(format!("no fixture pack for Ruleset {other}")),
+        },
+        other => Err(format!("unknown subcommand {other}")),
+    }
+}
+
+/// The Assumption Set `mm-cli evaluate` would use for `build` with these flags.
+fn assumptions<'a>(
+    build: &Build,
+    flag: impl Fn(&str) -> Option<&'a str>,
+) -> Result<AssumptionSet, String> {
+    let mut assumptions = match flag("--assumptions") {
+        Some(path) => parse(&read(path)?)?,
+        None => AssumptionSet::baseline(build.level()).map_err(|e| e.to_string())?,
+    };
+    if let Some(ac) = flag("--ac") {
+        assumptions.encounter_profile.target_ac = ac.parse().map_err(|e| format!("--ac: {e}"))?;
+    }
+    if let Some(hp) = flag("--hp") {
+        assumptions.encounter_profile.target_hp =
+            hp.parse::<NonZeroU32>().map_err(|e| format!("--hp: {e}"))?;
+    }
+    Ok(assumptions)
+}
+
+/// Runs a Screen Job of `build` alone, for Nova and then Sustained DPR.
+fn screen<R: Ruleset>(
+    build: &Build,
+    assumptions: &AssumptionSet,
+    rulings: &RulingSet,
+) -> Result<(), String> {
+    let pack = fixtures::pack::<R>();
+    let options = Options {
+        rulings: rulings.clone(),
+        ..Options::default()
+    };
+    let job = Job::Screen {
+        builds: vec![build.clone()],
+    };
+    for mode in [Mode::Nova, Mode::Sustained] {
+        let level = u8::try_from(build.level()).map_err(|e| e.to_string())?;
+        let query = Query {
+            level,
+            class: None,
+            require: Vec::new(),
+            forbid: Vec::new(),
+            base_arrays: vec![build.abilities],
+            mode,
+            assumptions: assumptions.clone(),
+            advantage: AdvantageState::Normal,
+            resistance: Resistance::Off,
+        };
+        let mut ctx = SolveCtx::new(&pack, &query, &options);
+        print(&mm_solver::run_job(&mut ctx, &job).map_err(|e| e.to_string())?)?;
+    }
+    Ok(())
+}
+
+/// Runs every Job of the plan of the Query `text`, mirrored under `R`.
+fn plan<R: Ruleset>(text: &str, rulings: &RulingSet) -> Result<(), String> {
+    let query: Query = parse(&fixtures::mirror::<R>(text))?;
+    let pack = fixtures::pack::<R>();
+    let options = Options {
+        rulings: rulings.clone(),
+        ..Options::default()
+    };
+    let plan = mm_solver::plan(&pack, &query, &options).map_err(|e| e.to_string())?;
+    let mut ctx = SolveCtx::new(&pack, &query, &options);
+    for job in &plan.jobs {
+        print(&mm_solver::run_job(&mut ctx, job).map_err(|e| e.to_string())?)?;
+    }
+    Ok(())
+}
+
+fn print(out: &JobOut) -> Result<(), String> {
+    let ron = ron::ser::to_string_pretty(out, ron::ser::PrettyConfig::default())
+        .map_err(|e| e.to_string())?;
+    println!("{ron}");
+    Ok(())
+}
+
+fn read(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))
+}
+
+fn parse<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    ron::Options::default()
+        .from_str(text)
+        .map_err(|e| e.to_string())
+}

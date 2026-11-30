@@ -181,12 +181,13 @@ enum Command {
         #[command(subcommand)]
         hook: hook::Hook,
     },
-    /// Check that evaluation gives the same bits natively and under wasmtime (ADR-0050).
+    /// Check that solve Jobs give the same bits natively and under wasmtime (ADR-0050).
     ///
-    /// Builds mm-cli for the host and for wasm32-wasip1, evaluates every Build in the
-    /// hashed set with each, and prints both hashes. Needs wasmtime on PATH. To add a
-    /// fixture Build to the hashed set, append a `[[build]]` entry to xtask/xhash.toml;
-    /// one it cannot evaluate goes in an `[[exempt]]` entry there, with its reason.
+    /// Builds mm-testkit's xhash-jobs for the host and for wasm32-wasip1, runs every entry
+    /// of the fixed job set with each, and prints both hashes. Needs wasmtime on PATH. To
+    /// add a fixture Build or Query to the set, append a `[[build]]` or `[[query]]` entry
+    /// to xtask/xhash.toml; a Build it cannot run goes in an `[[exempt]]` entry there, with
+    /// its reason.
     Xhash {
         /// Change the last digit of the first WebAssembly result before hashing, to show
         /// that a difference fails.

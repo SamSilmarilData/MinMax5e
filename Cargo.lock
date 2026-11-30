@@ -451,6 +451,7 @@ dependencies = [
  "mm-engine",
  "mm-load",
  "mm-rules-2024",
+ "mm-solver",
  "mm-testkit",
  "ron",
  "serde",
@@ -461,6 +462,7 @@ name = "mm-core"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "ron",
  "serde",
  "thiserror",
 ]
@@ -508,6 +510,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mm-solver"
+version = "0.0.0"
+dependencies = [
+ "mm-core",
+ "mm-dice",
+ "mm-engine",
+ "mm-load",
+ "mm-testkit",
+ "ron",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "mm-testkit"
 version = "0.0.0"
 dependencies = [
@@ -516,6 +532,7 @@ dependencies = [
  "mm-engine",
  "mm-load",
  "mm-rules-2024",
+ "mm-solver",
  "num-bigint",
  "num-rational",
  "num-traits",

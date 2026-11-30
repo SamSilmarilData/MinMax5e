@@ -1,6 +1,10 @@
-//! `mm-cli`: evaluate a Build, or check encodings, from the command line (architecture
-//! §11.1).
+//! `mm-cli`: evaluate a Build, solve for the best Builds, or check encodings, from the
+//! command line (architecture §11.1).
 //!
+//! - `mm-cli solve [query.ron] [--level] [--class] [--mode nova|sustained] [--ac] [--hp]
+//!   [--adv dis|none|adv] [--resist [on|off]] [--require <id>]… [--forbid <id>]… [--top K]
+//!   [--rulings <file.ron>] [--pack-dir <dir>]… [--format text|ron]`: its defaults are in
+//!   the `solve` module's doc.
 //! - `mm-cli evaluate <build.ron> [--assumptions <file.ron>] [--ac <AC>] [--hp <HP>]
 //!   [--nova-rounds <N>] [--mode nova|sustained|both] [--rulings <file.ron>]
 //!   [--pack-dir <dir>]… [--format text|ron]`
@@ -22,8 +26,10 @@
 //! under a `records/` directory are records, those under a `rulings/` directory declare
 //! Rulings, and the rest are encodings. Load problems are
 //! printed as miette diagnostics naming the file and the offending text. The CLI calls
-//! the `mm-engine` facade directly until the Session protocol arrives (ADR-0051
-//! amendment).
+//! the `mm-engine` and `mm-solver` facades directly until the Session protocol arrives
+//! (ADR-0051 amendment).
+
+mod solve;
 
 use std::fmt::{self, Write as _};
 use std::num::NonZeroU32;
@@ -63,6 +69,10 @@ enum Command {
     /// target is the Encounter Baseline for the Build's level unless `--assumptions`,
     /// `--ac` or `--hp` say otherwise.
     Evaluate(EvaluateArgs),
+    /// Find the best single-class Builds for a Query: the top K at its grid point, each
+    /// with E, SD, the Reliability Band and the Rulings it read. The Query is the file, or
+    /// the defaults, with the flags on top; every flag has a default.
+    Solve(solve::SolveArgs),
     /// Load every pack and report problems, then list which in-scope records are
     /// encoded. Fails on any problem or unencoded record (ADR-0002).
     ValidatePacks(ValidatePacksArgs),
@@ -159,6 +169,7 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Evaluate(args) => evaluate(&args),
+        Command::Solve(args) => solve::solve(&args),
         Command::ValidatePacks(args) => validate_packs::<Rules2024>(&args.pack_dirs),
     };
     match result {

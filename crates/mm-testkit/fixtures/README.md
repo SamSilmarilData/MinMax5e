@@ -80,8 +80,7 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   own; the flourish feat, one optional rider a Build may take many times, to reach the
   limit of stepped riders; and the once-strike feat, a mandatory rider stepped only for
   its once-a-turn limit. `builds/` holds `striker-1`, the hand count for the spend cap.
-  `mm-cli` runs the 2024 Ruleset only, so these Builds are exempt in `xtask/xhash.toml`,
-  not hashed.
+  `xtask xhash` hashes them through mm-testkit's xhash-jobs binary, which loads `TestRules`.
 - `builds/`: Build files. `warrior-1` is #15's level-1 warrior, wielding the plainblade,
   and `warrior-1-sideblade` the same warrior with the sideblade, the hand count for its
   Vex-like advantage. `warrior-5` is research 03 §7.2's level-5 warrior, and
@@ -90,6 +89,6 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   hand count for the smite; `crusader-5` adds the heavy-weapon feat, whose crit-gated
   attack competes with the smite for the Bonus Action, and `crusader-5-sideblade` is the
   spike's smite model with its vex flag. Each Build is listed in `xtask/xhash.toml`,
-  the set `cargo xtask xhash` checks for native/WebAssembly bit identity (ADR-0050); a
+  the job set `cargo xtask xhash` checks for native/WebAssembly bit identity (ADR-0050); a
   test fails until a new Build, here or under `test-only/`, is added there, as a hashed
   Build or an exempt one.

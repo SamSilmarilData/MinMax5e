@@ -1,0 +1,149 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: ron
+---
+(
+    ranked: [
+        (
+            build: (
+                species: "2024:species/test-starborn|tst",
+                background: "2024:background/test-drillhand|tst",
+                origin_feat: "2024:feat/test-steady|tst",
+                abilities: (
+                    str: 18,
+                    dex: 13,
+                    con: 16,
+                    int: 8,
+                    wis: 12,
+                    cha: 10,
+                ),
+                levels: [
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                ],
+                subclasses: [
+                    "2024:subclass/test-crusader/test-hexsworn|tst",
+                ],
+                feats: [
+                    "2024:feat/test-athlete|tst",
+                    "2024:feat/test-great-style|tst",
+                    "2024:feat/test-heavy-hitter|tst",
+                ],
+                loadout: (
+                    main_hand: "2024:item/test-greatblade|tst",
+                ),
+            ),
+            dpr: 34.044976375704515,
+            sd: 4.141639982187635,
+            band: (
+                p10: 8.0,
+                p50: 35.0,
+                p90: 55.0,
+                floor: 8.0,
+            ),
+            rulings: {
+                "R-TST-HEW-BONUS": "attack-action-only",
+            },
+        ),
+        (
+            build: (
+                species: "2024:species/test-starborn|tst",
+                background: "2024:background/test-drillhand|tst",
+                origin_feat: "2024:feat/test-steady|tst",
+                abilities: (
+                    str: 18,
+                    dex: 13,
+                    con: 16,
+                    int: 8,
+                    wis: 12,
+                    cha: 10,
+                ),
+                levels: [
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                ],
+                subclasses: [
+                    "2024:subclass/test-crusader/test-hexsworn|tst",
+                ],
+                feats: [
+                    "2024:feat/test-durable|tst",
+                    "2024:feat/test-great-style|tst",
+                    "2024:feat/test-heavy-hitter|tst",
+                ],
+                loadout: (
+                    main_hand: "2024:item/test-greatblade|tst",
+                ),
+            ),
+            dpr: 34.044976375704515,
+            sd: 4.141639982187635,
+            band: (
+                p10: 8.0,
+                p50: 35.0,
+                p90: 55.0,
+                floor: 8.0,
+            ),
+            rulings: {
+                "R-TST-HEW-BONUS": "attack-action-only",
+            },
+        ),
+        (
+            build: (
+                species: "2024:species/test-starborn|tst",
+                background: "2024:background/test-drillhand|tst",
+                origin_feat: "2024:feat/test-steady|tst",
+                abilities: (
+                    str: 18,
+                    dex: 14,
+                    con: 15,
+                    int: 8,
+                    wis: 12,
+                    cha: 10,
+                ),
+                levels: [
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                ],
+                subclasses: [
+                    "2024:subclass/test-crusader/test-hexsworn|tst",
+                ],
+                feats: [
+                    "2024:feat/test-athlete|tst",
+                    "2024:feat/test-great-style|tst",
+                    "2024:feat/test-heavy-hitter|tst",
+                ],
+                loadout: (
+                    main_hand: "2024:item/test-greatblade|tst",
+                ),
+            ),
+            dpr: 34.044976375704515,
+            sd: 4.141639982187635,
+            band: (
+                p10: 8.0,
+                p50: 35.0,
+                p90: 55.0,
+                floor: 8.0,
+            ),
+            rulings: {
+                "R-TST-HEW-BONUS": "attack-action-only",
+            },
+        ),
+    ],
+)

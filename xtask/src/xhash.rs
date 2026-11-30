@@ -1,17 +1,21 @@
 //! `xhash`: the cross-target result hash (ADR-0050).
 //!
-//! Builds `mm-cli` in release for the host and for `wasm32-wasip1`, evaluates every
-//! Build in the hashed set (`xtask/xhash.toml`) with each, and hashes the results. The
-//! WebAssembly build runs under wasmtime, which must be on PATH.
+//! Builds `mm-testkit`'s `xhash-jobs` in release for the host and for `wasm32-wasip1`,
+//! runs every entry of the fixed solve job set (`xtask/xhash.toml`) with each, and hashes
+//! the results. The WebAssembly build runs under wasmtime, which must be on PATH.
 //!
-//! What is hashed is `mm-cli evaluate --format ron` output, with `--assumptions`, `--ac`,
-//! `--hp` and `--rulings` where the entry gives them. The default mode is `both`, so each
-//! output holds Nova and Sustained results. An entry with none of the first three
-//! is evaluated against the Encounter Baseline, and one without `--rulings` under every
-//! Ruling's default. RON writes each float in Rust's shortest round-trip form, so the
-//! text carries every bit of every finite result. The entries are hashed in set order,
-//! each as its path, its flags and its output, each preceded by its length, with
-//! BLAKE3.
+//! The set holds two kinds of entry, each run as `xhash-jobs` describes:
+//!
+//! - a `[[build]]`: a Screen Job of one fixture Build, for Nova and then Sustained DPR,
+//!   with `--assumptions`, `--ac`, `--hp` and `--rulings` where the entry gives them, and
+//!   otherwise against the Encounter Baseline under every Ruling's default;
+//! - a `[[query]]`: every Job of a fixture Query's plan, under the 2024 Ruleset or
+//!   `TestRules`.
+//!
+//! What is hashed is each Job's result, printed as RON. RON writes each float in Rust's
+//! shortest round-trip form, so the text carries every bit of every finite result. The
+//! entries are hashed in set order, Builds first, each as its path, its flags and its
+//! output, each preceded by its length, with BLAKE3.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -26,11 +30,10 @@ use crate::report::{Check as _, Report};
 
 /// The hashed set, relative to the repository root.
 const HASHED_SET: &str = "xtask/xhash.toml";
-/// The pack every Build in the set is evaluated on, relative to the repository root.
-const PACK: &str = "crates/mm-testkit/fixtures/pack";
 const WASM_TARGET: &str = "wasm32-wasip1";
-/// Where the repository root is mounted inside wasmtime's sandbox.
-const GUEST_ROOT: &str = "/repo";
+/// The package and binary that run the set's Jobs.
+const RUNNER_PACKAGE: &str = "mm-testkit";
+const RUNNER: &str = "xhash-jobs";
 
 /// The one check `xhash` runs.
 #[derive(Debug, Clone, Copy)]
@@ -47,6 +50,8 @@ impl crate::report::Check for TargetMismatch {
 #[serde(deny_unknown_fields)]
 struct HashedSet {
     build: Vec<Entry>,
+    #[serde(default)]
+    query: Vec<QueryEntry>,
     /// Builds left out of the hash, each with its reason. `xhash` skips them; the xtask
     /// test `every_fixture_build_is_hashed_or_exempt` reads them.
     #[serde(default)]
@@ -81,9 +86,30 @@ struct Entry {
     rulings: Option<String>,
 }
 
+/// One fixture Query in the hashed set: every Job of its plan.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QueryEntry {
+    /// The Query file, relative to the repository root.
+    path: String,
+    /// The Ruleset prefix the Query is planned under, `2024` by default; `test` mirrors its
+    /// Content IDs to `TestRules`.
+    ruleset: Option<String>,
+    /// A Ruling Set file, relative to the repository root, passed as `--rulings`.
+    rulings: Option<String>,
+}
+
+/// What `xhash-jobs` runs for one entry of the set, and the words it is hashed under.
+struct Run {
+    subcommand: &'static str,
+    path: String,
+    args: Vec<OsString>,
+    /// The entry's flags as written in the set, the same on both targets.
+    flags: String,
+}
+
 impl Entry {
-    /// The target and Ruling flags `mm-cli evaluate` gets, with paths under `root`.
-    fn flags(&self, root: &Path) -> Vec<OsString> {
+    fn run(&self, root: &Path) -> Run {
         let mut args = Vec::new();
         if let Some(assumptions) = &self.assumptions {
             args.push("--assumptions".into());
@@ -99,7 +125,34 @@ impl Entry {
             args.push("--rulings".into());
             args.push(root.join(rulings).into_os_string());
         }
-        args
+        Run {
+            subcommand: "build",
+            path: self.path.clone(),
+            args,
+            flags: format!(
+                "{:?} {:?} {:?} {:?}",
+                self.assumptions, self.ac, self.hp, self.rulings
+            ),
+        }
+    }
+}
+
+impl QueryEntry {
+    fn run(&self, root: &Path) -> Run {
+        let mut args = Vec::new();
+        if let Some(ruleset) = &self.ruleset {
+            args.extend(["--ruleset".into(), ruleset.into()]);
+        }
+        if let Some(rulings) = &self.rulings {
+            args.push("--rulings".into());
+            args.push(root.join(rulings).into_os_string());
+        }
+        Run {
+            subcommand: "query",
+            path: self.path.clone(),
+            args,
+            flags: format!("{:?} {:?}", self.ruleset, self.rulings),
+        }
     }
 }
 
@@ -113,49 +166,53 @@ pub fn run(root: &Path, mismatch: bool) -> Result<Outcome> {
         .with_context(|| format!("resolving {}", root.display()))?;
     let set = read_set(root)?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    build_cli(root, &cargo, None)?;
-    build_cli(root, &cargo, Some(WASM_TARGET))?;
+    build_runner(root, &cargo, None)?;
+    build_runner(root, &cargo, Some(WASM_TARGET))?;
     let target_dir = target_dir(root)?;
     let native_bin = target_dir
         .join("release")
-        .join(format!("mm-cli{}", std::env::consts::EXE_SUFFIX));
+        .join(format!("{RUNNER}{}", std::env::consts::EXE_SUFFIX));
     let wasm_bin = target_dir
         .join(WASM_TARGET)
         .join("release")
-        .join("mm-cli.wasm");
+        .join(format!("{RUNNER}.wasm"));
 
+    let runs: Vec<Run> = set
+        .build
+        .iter()
+        .map(|entry| entry.run(root))
+        .chain(set.query.iter().map(|entry| entry.run(root)))
+        .collect();
     let mut native_hash = blake3::Hasher::new();
     let mut wasm_hash = blake3::Hasher::new();
     let mut report = Report::new("xhash");
-    for (index, entry) in set.build.iter().enumerate() {
-        let native = evaluate(Command::new(&native_bin), root, entry)?;
+    for (index, run) in runs.iter().enumerate() {
+        let native = execute(Command::new(&native_bin), root, run)?;
+        // The runner finds the fixtures by the path it was built at, so the guest sees the
+        // repository at the same path.
         let mut wasmtime = Command::new("wasmtime");
         wasmtime
             .arg("run")
             .arg("--dir")
-            .arg(format!("{}::{GUEST_ROOT}", root.display()))
+            .arg(format!("{0}::{0}", root.display()))
             .arg(&wasm_bin);
-        let mut wasm = evaluate(wasmtime, Path::new(GUEST_ROOT), entry)
+        let mut wasm = execute(wasmtime, root, run)
             .context("running the wasm32-wasip1 build (is wasmtime installed and on PATH?)")?;
         if mismatch && index == 0 {
             corrupt_last_digit(&mut wasm)?;
         }
         if native != wasm {
-            report.push(
-                TargetMismatch.problem(&entry.path, "native and wasm32-wasip1 results differ"),
-            );
+            report
+                .push(TargetMismatch.problem(&run.path, "native and wasm32-wasip1 results differ"));
         }
-        absorb(&mut native_hash, entry, &native);
-        absorb(&mut wasm_hash, entry, &wasm);
+        absorb(&mut native_hash, run, &native);
+        absorb(&mut wasm_hash, run, &wasm);
     }
 
     println!("native        {}", native_hash.finalize().to_hex());
     println!("{WASM_TARGET} {}", wasm_hash.finalize().to_hex());
     Ok(report.finish(
-        &format!(
-            "{} evaluation(s) hash alike on both targets",
-            set.build.len()
-        ),
+        &format!("{} job set entries hash alike on both targets", runs.len()),
         "The hashes differ: a scored value is not bit-identical across targets. Check the \
          ADR-0050 rules for scored code.",
     ))
@@ -172,12 +229,19 @@ fn read_set(root: &Path) -> Result<HashedSet> {
     Ok(set)
 }
 
-/// `cargo build --release --locked -p mm-cli`, for `target` or the host.
-fn build_cli(root: &Path, cargo: &OsString, target: Option<&str>) -> Result<()> {
+/// `cargo build --release --locked -p mm-testkit --bin xhash-jobs`, for `target` or the
+/// host.
+fn build_runner(root: &Path, cargo: &OsString, target: Option<&str>) -> Result<()> {
     let mut command = Command::new(cargo);
-    command
-        .current_dir(root)
-        .args(["build", "--release", "--locked", "--package", "mm-cli"]);
+    command.current_dir(root).args([
+        "build",
+        "--release",
+        "--locked",
+        "--package",
+        RUNNER_PACKAGE,
+        "--bin",
+        RUNNER,
+    ]);
     if let Some(target) = target {
         command.args(["--target", target]);
     }
@@ -199,15 +263,13 @@ fn target_dir(root: &Path) -> Result<PathBuf> {
     Ok(metadata.target_directory.into_std_path_buf())
 }
 
-/// Runs `mm-cli evaluate` for `entry` through `command` (the binary, or wasmtime and its
-/// arguments), with paths under `root` as that command sees the repository. Returns stdout.
-fn evaluate(mut command: Command, root: &Path, entry: &Entry) -> Result<Vec<u8>> {
+/// Runs `xhash-jobs` for `run` through `command` (the binary, or wasmtime and its
+/// arguments). Returns stdout.
+fn execute(mut command: Command, root: &Path, run: &Run) -> Result<Vec<u8>> {
     command
-        .arg("evaluate")
-        .arg(root.join(&entry.path))
-        .args(entry.flags(root))
-        .args(["--format", "ron", "--pack-dir"])
-        .arg(root.join(PACK));
+        .arg(run.subcommand)
+        .arg(root.join(&run.path))
+        .args(&run.args);
     let output = command
         .output()
         .with_context(|| format!("running {command:?}"))?;
@@ -221,14 +283,13 @@ fn evaluate(mut command: Command, root: &Path, entry: &Entry) -> Result<Vec<u8>>
     Ok(output.stdout)
 }
 
-fn absorb(hasher: &mut blake3::Hasher, entry: &Entry, output: &[u8]) {
-    // The flags as written in the set, so both targets absorb the same bytes whatever
-    // root they see.
-    let flags = format!(
-        "{:?} {:?} {:?} {:?}",
-        entry.assumptions, entry.ac, entry.hp, entry.rulings
-    );
-    for part in [entry.path.as_bytes(), flags.as_bytes(), output] {
+fn absorb(hasher: &mut blake3::Hasher, run: &Run, output: &[u8]) {
+    for part in [
+        run.subcommand.as_bytes(),
+        run.path.as_bytes(),
+        run.flags.as_bytes(),
+        output,
+    ] {
         hasher.update(&(part.len() as u64).to_le_bytes());
         hasher.update(part);
     }

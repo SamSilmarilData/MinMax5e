@@ -190,6 +190,17 @@ pub fn query(name: &str) -> Query {
         .expect("the fixture Query parses")
 }
 
+/// The fixture Query `name` under Ruleset `R`: its Content IDs mirrored to `R`'s prefix.
+///
+/// # Panics
+/// If it does not read or parse.
+pub fn query_under<R: Ruleset>(name: &str) -> Query {
+    let text = mirror::<R>(&read(&dir().join("queries").join(format!("{name}.ron"))));
+    ron::Options::default()
+        .from_str(&text)
+        .expect("the fixture Query parses")
+}
+
 /// The name of every fixture Query (its file name under `queries/` without `.ron`), sorted.
 ///
 /// # Panics
@@ -211,7 +222,7 @@ pub fn assumptions(name: &str) -> AssumptionSet {
 
 /// `text` with every Content ID's 2024 prefix replaced by `R`'s. A Content ID always opens
 /// its string, so the prefix is matched with its opening quote.
-fn mirror<R: Ruleset>(text: &str) -> String {
+pub fn mirror<R: Ruleset>(text: &str) -> String {
     text.replace(
         &format!("\"{}:", Rules2024::PREFIX),
         &format!("\"{}:", R::PREFIX),

@@ -48,7 +48,7 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
-      # The cross-target result hash (ADR-0050): evaluation must give the same bits
+      # The cross-target result hash (ADR-0050): solve Jobs must give the same bits
       # natively and under wasmtime. The ignored tests show that a mismatch fails.
       # `cargo xtask mac-gate` runs these steps for a pull request, and checks its wasmtime
       # against the version pinned here.
