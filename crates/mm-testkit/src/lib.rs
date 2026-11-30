@@ -14,7 +14,8 @@
 //!   an unreduced Tape sent through `turn::apply` (ADR-0012).
 //! - [`evaluation`]: the engines every `evaluate` test runs on, the interpreter and the
 //!   default Tape, and the AC-Lane lookup those tests share.
-//! - [`day`]: the Adventuring Day Model's boundaries, as both oracles cross them.
+//! - [`day`]: the Adventuring Day Model's boundaries, as the Monte Carlo and both replay
+//!   oracles cross them.
 //! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028), and each
 //!   fixture Build compiled on the fixture pack under the 2024 Ruleset, or mirrored under
 //!   another Ruleset's prefix ([`fixtures::kit_under`]), with any Ruling Set

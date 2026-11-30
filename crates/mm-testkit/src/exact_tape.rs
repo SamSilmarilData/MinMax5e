@@ -304,12 +304,12 @@ pub fn forward(
             starts.clone_from(&fresh);
             by_encounter.push(Vec::new());
         }
-        each_round.push(total(&pass.round(fresh)));
+        each_round.push(sum_of_shares(&pass.round(fresh)));
         let ended = pass.round(starts);
         by_encounter
             .last_mut()
             .expect("the first round starts an encounter")
-            .push(total(&ended));
+            .push(sum_of_shares(&ended));
         starts = Vec::new();
         crossed = Boundary::End;
         for (node, so_far) in ended {
@@ -329,7 +329,7 @@ pub fn forward(
 }
 
 /// Every share added together.
-fn total(shares: &[(NodeIx, ExactPmf)]) -> ExactPmf {
+fn sum_of_shares(shares: &[(NodeIx, ExactPmf)]) -> ExactPmf {
     let all: Vec<(Ratio, &ExactPmf)> = shares.iter().map(|(_, d)| (one(), d)).collect();
     ExactPmf::mix(&all)
 }

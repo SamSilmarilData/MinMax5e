@@ -236,10 +236,11 @@ impl fmt::Display for TapeFault {
 /// every horizon the shape supports, through `turn::apply` (architecture §9, "Legality").
 ///
 /// It walks in step with the turn state machine from the start of round 1, crossing each
-/// ended turn before the day's end with [`Boundary::cross`] (and clamping it on the
-/// canonical Tape), and checks at each node that it offers exactly what the state allows:
-/// a roll's outcomes where one is pending, `legal_steps` where the turn decides, one
-/// crossing of the round's own boundary where the turn has ended before the day's end,
+/// ended turn before the day's end with its own [`day::after`], as [`replay`] does, not
+/// the tracer's `Boundary::cross` (and clamping it on the canonical Tape). It checks at
+/// each node that it offers exactly what the state allows: a roll's outcomes where one is
+/// pending, `legal_steps` where the turn decides, one crossing of the round's own
+/// boundary ([`day::boundary`]) where the turn has ended before the day's end,
 /// and nothing at the day's end. Each step is then sent through `apply`. A node is walked
 /// once per round and state it is reached in, since a Sustained Tape's paths are too many
 /// to list.
@@ -278,15 +279,14 @@ pub fn replay_tape(shape: &KitShape, tape: &Tape, traced: Traced) -> Result<(), 
                     allowed,
                 }));
             }
-            if let NodeKind::Boundary(boundary) = allowed.0 {
+            if let NodeKind::Boundary(_) = allowed.0 {
                 if !tape.terms(&edges[0]).is_empty() {
                     return Err(Box::new(TapeFault::CrossingDeals { day, round, node }));
                 }
-                let crossed = boundary
-                    .cross(shape, state)
+                let (next_round, crossed) = day::after(shape, &day, round, state)
                     .expect("a boundary node is not the day's end");
-                let next = traced.turn_start(shape, &day, round + 1, crossed);
-                to_visit.push((edges[0].to(), round + 1, next));
+                let next = traced.turn_start(shape, &day, next_round, crossed);
+                to_visit.push((edges[0].to(), next_round, next));
                 continue;
             }
             for (edge, step) in edges.iter().zip(allowed.1).rev() {
@@ -313,7 +313,7 @@ pub fn replay_tape(shape: &KitShape, tape: &Tape, traced: Traced) -> Result<(), 
 /// What a node at `state` in `round` (from 0) of `day` may offer.
 fn allowed(shape: &KitShape, day: &AdventuringDayModel, round: u32, state: TurnState) -> Offer {
     if state.ended() {
-        match Boundary::after(day, round) {
+        match day::boundary(day, round) {
             Boundary::End => (NodeKind::Leaf, Vec::new()),
             boundary => (NodeKind::Boundary(boundary), vec![None]),
         }
