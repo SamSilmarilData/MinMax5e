@@ -320,21 +320,29 @@ fn the_settings_deny_exactly_the_skip_rules() {
 #[test]
 fn the_settings_register_the_hooks() {
     let settings = settings();
-    let pre = settings["hooks"]["PreToolUse"].as_array().unwrap();
-    let command_for = |matcher: &str| -> Vec<String> {
-        pre.iter()
-            .filter(|group| group["matcher"] == matcher)
-            .flat_map(|group| group["hooks"].as_array().unwrap())
-            .map(|hook| hook["command"].as_str().unwrap().to_owned())
+    // Each hook of every event, with its group's matcher.
+    let all: Vec<(&str, &str)> = settings["hooks"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|groups| groups.as_array().unwrap())
+        .flat_map(|group| {
+            let matcher = group["matcher"].as_str().unwrap_or_default();
+            group["hooks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(move |hook| (matcher, hook["command"].as_str().unwrap()))
+        })
+        .collect();
+    let command_for = |matcher: &str| -> Vec<&str> {
+        all.iter()
+            .filter(|(m, _)| *m == matcher)
+            .map(|(_, command)| *command)
             .collect()
     };
     // Every hook goes through the wrapper, so none fails while xtask is mid-edit.
-    let all: Vec<String> = pre
-        .iter()
-        .flat_map(|group| group["hooks"].as_array().unwrap())
-        .map(|hook| hook["command"].as_str().unwrap().to_owned())
-        .collect();
-    for command in &all {
+    for (_, command) in &all {
         assert!(
             command.starts_with("\"$CLAUDE_PROJECT_DIR\"/xtask/hook.sh "),
             "{command}"
