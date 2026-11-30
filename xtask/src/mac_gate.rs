@@ -49,7 +49,7 @@ const HOST: (&str, &str) = ("macos", "aarch64");
 /// The steps, as `cargo` arguments: the commands of CI's macOS test job, which runs on `main`
 /// only. A test holds each to a `run:` line of `ci.yml`.
 const STEPS: [&[&str]; 3] = [
-    &["test", "--workspace", "--locked"],
+    &["test", "--workspace", "--locked", "--no-fail-fast"],
     &["xtask", "xhash"],
     &[
         "test",
