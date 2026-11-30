@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs `xtask hook <name>` for a Claude Code hook in .claude/settings.json (#120).
+# Runs `xtask hook <name>` for each Claude Code hook in .claude/settings.json (#120); a test
+# in xtask/tests/hook_rust_skills.rs holds every hook there to it.
 #
 # Usage: hook.sh <name> [filter]. With a filter, the hook JSON on stdin must contain it, or
 # the call passes through without running xtask. A permission rule in the settings' `if` does
@@ -9,6 +10,7 @@
 # xtask is built first, quietly. When the build fails, as it does while an edit to xtask
 # itself is half done, the binary from the last build that succeeded runs instead, so the
 # hook does not fail on every edit made meanwhile. Only a missing binary fails the hook.
+# The fallback has no test, as one would build a broken xtask: #120 checked it by hand.
 set -u
 cd "${CLAUDE_PROJECT_DIR:?}" || exit 1
 input=$(cat)

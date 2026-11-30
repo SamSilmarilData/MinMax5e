@@ -328,10 +328,22 @@ fn the_settings_register_the_hooks() {
             .map(|hook| hook["command"].as_str().unwrap().to_owned())
             .collect()
     };
+    // Every hook goes through the wrapper, so none fails while xtask is mid-edit.
+    let all: Vec<String> = pre
+        .iter()
+        .flat_map(|group| group["hooks"].as_array().unwrap())
+        .map(|hook| hook["command"].as_str().unwrap().to_owned())
+        .collect();
+    for command in &all {
+        assert!(
+            command.starts_with("\"$CLAUDE_PROJECT_DIR\"/xtask/hook.sh "),
+            "{command}"
+        );
+    }
     let bash = command_for("Bash");
     assert!(
         bash.iter()
-            .any(|c| c.ends_with("cargo xtask hook merge-guard")),
+            .any(|c| c.ends_with("/xtask/hook.sh merge-guard")),
         "{bash:?}"
     );
     // Bash filters on `.rs` in the wrapper, where a heredoc's body is visible.
