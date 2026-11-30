@@ -207,11 +207,13 @@ fn assumption_sets() -> Vec<(&'static str, AssumptionSet)> {
     ]
 }
 
-/// Every Tape engine: plain and canonical, reduced and not.
-const TAPES: [Engine; 4] = [PLAIN, CANONICAL, REDUCED[0].1, REDUCED[1].1];
+/// The Tape engines `evaluate` is checked on whole: the default (canonical, reduced) and the
+/// plain one. The other two differ from these only in where E and SD come from, which the
+/// Moments differentials below check bit for bit, every root of every fixture (#97).
+const TAPES: [Engine; 2] = [REDUCED[1].1, PLAIN];
 
 #[test]
-fn evaluate_on_every_tape_gives_the_interpreters_whole_evaluation_bit_for_bit() {
+fn evaluate_on_the_default_and_plain_tapes_gives_the_interpreters_whole_evaluation_bit_for_bit() {
     // E and SD come from the Tape the engine names; the Reliability Band, Time-to-kill,
     // Kill probability and the Turn Plan from the plain Tape's Policy and Pmf passes.
     for (build, kit) in fixture_kits() {
@@ -487,8 +489,10 @@ fn the_canonical_tape_matches_the_tape_spikes_smite_model() {
     assert_spike_parity("SD", lane.sd * rounds, 17.463_565_262_764_9);
 }
 
-/// The size of a Tape: its nodes, and the value slots a backward pass over it needs.
+/// The size of a Tape: its nodes, and the value slots a backward pass over it needs. A
+/// traced Tape, reduced or not, holds its roots, so it is never empty.
 fn size(tape: &Tape) -> (usize, usize) {
+    assert!(!tape.is_empty(), "a traced Tape holds its roots");
     (tape.len(), tape.peak_live_slots())
 }
 

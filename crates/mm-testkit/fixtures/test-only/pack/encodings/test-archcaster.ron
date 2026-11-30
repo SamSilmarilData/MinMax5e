@@ -1,0 +1,14 @@
+// fixture: synthetic
+// A class whose spell slot table reaches the engine's highest slot level, 9, at class
+// level 1, and goes one past it at class level 2 (#97).
+Class((
+    class: "test:class/test-archcaster|tst",
+    features: [],
+    spellcasting: Some((
+        citation: (tier: Synthetic, reference: "#97, the highest slot level"),
+        slots: [
+            [1, 1, 1, 1, 1, 1, 1, 1, 1],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        ],
+    )),
+))

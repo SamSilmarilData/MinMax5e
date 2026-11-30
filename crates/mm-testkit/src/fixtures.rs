@@ -110,6 +110,15 @@ pub fn kit_ruled<R: Ruleset>(name: &str, rulings: &RulingSet) -> CombatKit {
 /// # Panics
 /// If the pack does not read or load.
 pub fn pack<R: Ruleset>() -> Pack<R> {
+    pack_edited::<R>(str::to_owned)
+}
+
+/// The fixture pack under Ruleset `R`, as [`pack`] gives it, with `edit` applied to the
+/// text of each of its files: a variant of one encoding, for content the pack lacks.
+///
+/// # Panics
+/// If the pack does not read, or the edited pack does not load.
+pub fn pack_edited<R: Ruleset>(edit: impl Fn(&str) -> String) -> Pack<R> {
     let mut sources = pack_sources(&dir().join("pack"));
     for source in &mut sources.files {
         source.text = mirror::<R>(&source.text);
@@ -117,6 +126,9 @@ pub fn pack<R: Ruleset>() -> Pack<R> {
     let own = own_dir::<R>().join("pack");
     if own.is_dir() {
         sources = sources.chain(pack_sources(&own));
+    }
+    for source in &mut sources.files {
+        source.text = edit(&source.text);
     }
     mm_load::load::<R>(&R::encodings().chain(sources)).expect("the fixture pack loads")
 }

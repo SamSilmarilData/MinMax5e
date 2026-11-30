@@ -1,15 +1,29 @@
 // fixture: synthetic
 // Resolved records only the TestRules mirror has (../../../README.md): a class whose
-// rider costs only a spell slot, and a weapon whose attacks deal no damage of their own.
+// rider costs only a spell slot, a class whose slot table goes past level 9, a weapon whose
+// attacks deal no damage of their own, and two feats: one with an optional rider, one
+// with a mandatory rider limited to once a turn.
 [
     Class((
         id: "test:class/test-striker|tst",
         name: "Test Striker",
+    )),
+    Class((
+        id: "test:class/test-archcaster|tst",
+        name: "Test Archcaster",
     )),
     Weapon((
         id: "test:item/test-blank|tst",
         name: "Test Blank",
         damage: (count: 0, sides: 1),
         properties: [],
+    )),
+    Feat((
+        id: "test:feat/test-flourish|tst",
+        name: "Test Flourish",
+    )),
+    Feat((
+        id: "test:feat/test-once-strike|tst",
+        name: "Test Once Strike",
     )),
 ]

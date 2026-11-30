@@ -48,10 +48,19 @@ jobs:
             args: >-
               --file crates/mm-testkit/src/relations.rs --test-package mm-engine
               --baseline skip --timeout 300 -- --test relations
-          # ADR-0056's kernel target. mm-engine stays a manual run until its run time is
-          # known.
+          # ADR-0056's kernel target.
           - target: mm-dice
             args: --package mm-dice
+          # ADR-0056's engine target, in four shards: one run took 46 minutes and 5.4
+          # CPU-hours at -j 4 on a 10-core machine (#97), about two hours on one runner.
+          - target: mm-engine-0
+            args: --package mm-engine --shard 0/4
+          - target: mm-engine-1
+            args: --package mm-engine --shard 1/4
+          - target: mm-engine-2
+            args: --package mm-engine --shard 2/4
+          - target: mm-engine-3
+            args: --package mm-engine --shard 3/4
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install

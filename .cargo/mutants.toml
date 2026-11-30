@@ -4,4 +4,26 @@ exclude_re = [
     # Equivalent mutant (#84): in `Pmf::mean_of_lowest`, `if p < left { p } else { left }`
     # gives the same `part` when `p == left`, so `<` and `<=` cannot be told apart.
     "replace < with <= in Pmf::mean_of_lowest",
+    # Equivalent mutant (#97): `TapeCache::evaluate` scores E and SD on the engine's own
+    # Tape only when it is canonical or reduced. With `&&`, a canonical-only or reduced-only
+    # engine scores them on the plain Tape instead, and every Tape gives the same Moments
+    # bit for bit (the Moments differentials in `crates/mm-engine/tests/tape.rs`).
+    "replace \\|\\| with && in TapeCache::evaluate",
+    # Equivalent mutant (#97): with `||`, `TapeCache::hold` reduces a Tape no engine asked
+    # to have reduced, or reduces one again. Reduction is deterministic and only reads the
+    # Tape, and `TapeCache::traced` counts traces, not reductions: only the work differs.
+    "replace && with \\|\\| in TapeCache::hold",
+    # Equivalent mutant (#97): `over_day` clamps a variance `v` with `if v > 0.0 { v }
+    # else { 0.0 }`. `>=` differs only at `v == -0.0`, and `Moments::variance` is
+    # `second - mean * mean`, which is -0.0 only when `second` is: an E[X²] summed from
+    # non-negative damage never is. (`f64::max` is banned as NaN-unsafe, ADR-0037.)
+    "replace > with >= in over_day",
+    # Equivalent mutant (#97): a Tape is made only by `trace`, `trace_canonical` and
+    # `reduce`, and each holds its roots, so no Tape is empty and `false` is always right.
+    # `true` is caught (the `size` helper in `crates/mm-engine/tests/tape.rs`).
+    "replace Tape::is_empty -> bool with false",
+    # A hang, not a survivor (#97): the interpreter's turn search and the Tape's Pmf pass
+    # each run until their `Frontier` is empty, so one that is never empty loops until the
+    # timeout, which costs the run its full length each time and fails the job.
+    "replace Frontier::is_empty -> bool with false",
 ]

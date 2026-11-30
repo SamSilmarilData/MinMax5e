@@ -273,3 +273,15 @@ fn the_plan_evaluate_gives_validates() {
         }
     });
 }
+
+#[test]
+fn kit_labels_name_each_row_and_rider_and_fall_back_to_its_index() {
+    let labels = KitLabels {
+        rows: vec!["two-handed sword".to_owned()],
+        riders: vec!["smite".to_owned()],
+    };
+    assert_eq!(labels.row(0), "two-handed sword");
+    assert_eq!(labels.row(1), "row 1");
+    assert_eq!(labels.rider(0), "smite");
+    assert_eq!(labels.rider(2), "rider 2");
+}
