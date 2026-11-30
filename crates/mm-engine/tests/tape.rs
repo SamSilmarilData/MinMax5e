@@ -249,6 +249,24 @@ const CANONICAL: Engine = Engine::Tape {
     reduced: false,
 };
 
+/// The Tape engines, plain and canonical, reduced.
+const REDUCED: [(Engine, Engine); 2] = [
+    (
+        PLAIN,
+        Engine::Tape {
+            canonical: false,
+            reduced: true,
+        },
+    ),
+    (
+        CANONICAL,
+        Engine::Tape {
+            canonical: true,
+            reduced: true,
+        },
+    ),
+];
+
 /// The Assumption Sets `evaluate` is checked under: the defaults against AC 16, a Nova of
 /// one round and of three, and the hand-count fixture's.
 fn assumption_sets() -> Vec<(&'static str, AssumptionSet)> {
@@ -318,27 +336,59 @@ fn what_is_not_yet_on_the_tape_falls_back_to_the_interpreter() {
     }
 }
 
-/// Where the canonical Tape of `kit`'s shape values a root differently from the plain
-/// one: the first root and Lane whose E or E² differ in any bit, or None if every root of
-/// every horizon the shape supports agrees. Equal E and E² give equal SD.
-fn canonical_mismatch(kit: &CombatKit) -> Option<String> {
+#[test]
+fn evaluate_on_the_reduced_tape_gives_the_unreduced_tapes_nova_and_sustained_e_and_sd() {
+    for (build, kit) in fixture_kits() {
+        for (name, assumptions) in assumption_sets() {
+            let on = |engine| mm_engine::evaluate(&kit, &assumptions, Mode::Both, engine);
+            for (unreduced, reduced) in REDUCED {
+                assert_eq!(
+                    both_rows(&on(reduced)),
+                    both_rows(&on(unreduced)),
+                    "{build}, {name}, {reduced:?}"
+                );
+            }
+        }
+    }
+}
+
+/// Where Tape `b` of `kit`'s shape values a root differently from Tape `a`: the first root
+/// and Lane whose E or E² differ in any bit, or None if every root of every horizon the
+/// shape supports agrees. Equal E and E² give equal SD.
+fn mismatch(kit: &CombatKit, a: &Tape, b: &Tape) -> Option<String> {
     let algebra = tape::Moments::new(&kit.params);
-    let plain = tape::trace(&kit.shape);
-    let canonical = tape::trace_canonical(&kit.shape);
-    let plain_values = plain.backward(&algebra);
-    let canonical_values = canonical.backward(&algebra);
+    let a_values = a.backward(&algebra);
+    let b_values = b.backward(&algebra);
     for day in kit.shape.horizons.days() {
         let root = |tape: &Tape| tape.root(&day).expect("a root per horizon");
-        let plain_root = &plain_values[root(&plain)];
-        let canonical_root = &canonical_values[root(&canonical)];
-        for ((ac, p), (_, c)) in plain_root.iter().zip(canonical_root.iter()) {
+        let a_root = &a_values[root(a)];
+        let b_root = &b_values[root(b)];
+        for ((ac, x), (_, y)) in a_root.iter().zip(b_root.iter()) {
             let bits = |m: &mm_dice::Moments| (m.mean().to_bits(), m.second().to_bits());
-            if bits(p) != bits(c) {
-                return Some(format!("{day:?}, AC {ac}: plain {p:?}, canonical {c:?}"));
+            if bits(x) != bits(y) {
+                return Some(format!("{day:?}, AC {ac}: {x:?}, then {y:?}"));
             }
         }
     }
     None
+}
+
+/// Where the canonical Tape of `kit`'s shape values a root differently from the plain
+/// one, as [`mismatch`] finds it.
+fn canonical_mismatch(kit: &CombatKit) -> Option<String> {
+    mismatch(
+        kit,
+        &tape::trace(&kit.shape),
+        &tape::trace_canonical(&kit.shape),
+    )
+}
+
+/// Where the reduced Tape of `kit`'s shape values a root differently from the unreduced
+/// one, plain or canonical as `traced` says, as [`mismatch`] finds it.
+fn reduced_mismatch(kit: &CombatKit, traced: Traced) -> Option<String> {
+    let unreduced = traced.trace(&kit.shape);
+    let reduced = tape::reduce(&unreduced);
+    mismatch(kit, &unreduced, &reduced).map(|found| format!("{traced:?}: {found}"))
 }
 
 #[test]
@@ -374,6 +424,114 @@ proptest! {
         let kit = kit.with_horizons(horizon_sets()[horizons].clone());
         let mismatch = canonical_mismatch(&kit);
         prop_assert_eq!(mismatch, None, "{:?}", kit.shape);
+    }
+}
+
+#[test]
+fn the_reduced_tape_values_every_root_of_every_fixture_bit_for_bit_as_the_unreduced_one() {
+    for (build, kit) in fixture_kits() {
+        for horizons in horizon_sets() {
+            let kit = kit.with_horizons(horizons);
+            for traced in Traced::BOTH {
+                assert_eq!(reduced_mismatch(&kit, traced), None, "{build}");
+            }
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_reduced_tape_values_every_root_of_a_generated_kit_as_the_unreduced_one(
+        kit in strategy::kits(),
+        horizons in 0..3_usize,
+    ) {
+        let kit = kit.with_horizons(horizon_sets()[horizons].clone());
+        for traced in Traced::BOTH {
+            let mismatch = reduced_mismatch(&kit, traced);
+            prop_assert_eq!(mismatch, None, "{:?}", kit.shape);
+        }
+    }
+}
+
+/// The nodes of `tape` reachable from its root for each of `days`, in post-order.
+fn nodes(tape: &Tape, days: &[AdventuringDayModel]) -> Vec<NodeIx> {
+    fn visit(tape: &Tape, node: NodeIx, seen: &mut HashSet<NodeIx>, order: &mut Vec<NodeIx>) {
+        if seen.insert(node) {
+            for edge in tape.edges(node) {
+                visit(tape, edge.to(), seen, order);
+            }
+            order.push(node);
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut order = Vec::new();
+    for day in days {
+        let root = tape.root(day).expect("a root per horizon");
+        visit(tape, root, &mut seen, &mut order);
+    }
+    order
+}
+
+#[test]
+fn a_reduced_tape_has_no_pass_through_decide_and_no_two_nodes_alike() {
+    for (build, kit) in fixture_kits() {
+        for traced in Traced::BOTH {
+            let reduced = tape::reduce(&traced.trace(&kit.shape));
+            let mut alike = HashSet::new();
+            for node in nodes(&reduced, &kit.shape.horizons.days()) {
+                let edges: Vec<(NodeIx, Vec<tape::Term>)> = reduced
+                    .edges(node)
+                    .iter()
+                    .map(|edge| (edge.to(), reduced.terms(edge).to_vec()))
+                    .collect();
+                let kind = reduced.kind(node);
+                let pass_through = kind == NodeKind::Decide
+                    && matches!(edges.as_slice(), [(_, terms)] if terms.is_empty());
+                assert!(
+                    !pass_through,
+                    "{build}, {traced:?}: {node:?} passes through"
+                );
+                assert!(
+                    alike.insert((kind, edges)),
+                    "{build}, {traced:?}: {node:?} is alike an earlier node"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn reduction_merges_nodes_of_the_crusader_on_both_tapes() {
+    // crusader-5's turns reach many states with the same rest of the turn to come: two
+    // slot counts after the smite of the last turn, say.
+    let kit = fixtures::kit("crusader-5");
+    for traced in Traced::BOTH {
+        let unreduced = traced.trace(&kit.shape);
+        let reduced = tape::reduce(&unreduced);
+        assert!(reduced.len() < unreduced.len(), "{traced:?}");
+    }
+}
+
+#[test]
+fn a_tape_holds_values_for_fewer_nodes_than_it_has_and_for_every_root_to_the_end() {
+    for (build, kit) in fixture_kits() {
+        for traced in Traced::BOTH {
+            let unreduced = traced.trace(&kit.shape);
+            for tape in [tape::reduce(&unreduced), unreduced] {
+                let roots: HashSet<NodeIx> = kit
+                    .shape
+                    .horizons
+                    .days()
+                    .iter()
+                    .map(|day| tape.root(day).expect("a root per horizon"))
+                    .collect();
+                let peak = tape.peak_live_slots();
+                // Every root is held to the end, and the node valued last needs a slot of
+                // its own while its children are read.
+                assert!(peak > roots.len(), "{build}, {traced:?}");
+                assert!(peak < tape.len(), "{build}, {traced:?}");
+            }
+        }
     }
 }
 
@@ -468,8 +626,13 @@ fn the_canonical_tape_matches_the_tape_spikes_smite_model() {
     assert_spike_parity("SD", lane.sd * rounds, 17.463_565_262_764_9);
 }
 
+/// The size of a Tape: its nodes, and the value slots a backward pass over it needs.
+fn size(tape: &Tape) -> (usize, usize) {
+    (tape.len(), tape.peak_live_slots())
+}
+
 #[test]
-fn node_counts_plain_and_canonical_per_fixture_build() {
+fn node_counts_and_peak_live_slots_per_fixture_build() {
     let mut report = String::new();
     for (build, kit) in fixture_kits() {
         for horizons in horizon_sets() {
@@ -482,11 +645,25 @@ fn node_counts_plain_and_canonical_per_fixture_build() {
                 day.short_rests_after(),
             );
             let shape = kit.with_horizons(horizons).shape;
-            let plain = tape::trace(&shape).len();
-            let canonical = tape::trace_canonical(&shape).len();
+            let [plain, canonical] = [tape::trace(&shape), tape::trace_canonical(&shape)];
+            let [(plain, plain_live), (plain_reduced, plain_reduced_live)] =
+                [size(&plain), size(&tape::reduce(&plain))];
+            let [
+                (canonical, canonical_live),
+                (canonical_reduced, canonical_reduced_live),
+            ] = [size(&canonical), size(&tape::reduce(&canonical))];
             assert!(canonical <= plain, "{named}");
-            writeln!(report, "{named}: plain {plain}, canonical {canonical}")
-                .expect("writing to a String");
+            assert!(
+                plain_reduced <= plain && canonical_reduced <= canonical,
+                "{named}"
+            );
+            writeln!(
+                report,
+                "{named}: nodes plain {plain} → reduced {plain_reduced}, canonical {canonical} \
+                 → reduced {canonical_reduced}; peak live slots plain {plain_live} → \
+                 {plain_reduced_live}, canonical {canonical_live} → {canonical_reduced_live}"
+            )
+            .expect("writing to a String");
         }
     }
     insta::assert_snapshot!(report);
