@@ -8,9 +8,10 @@ use crate::ContentId;
 
 /// A character, by the Content IDs of its choices.
 ///
-/// Subclasses and spells join with the fixtures that need them. Whether the choices are
-/// legal together (a feat for each feat a level grants, say) is not checked yet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Spells join with the fixtures that need them. Compiling a Build does not check that its
+/// choices are legal together (a feat for each feat a level grants, say); the brute-force
+/// enumerator in `mm-testkit` builds only legal ones.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Build {
     pub species: ContentId,
@@ -21,12 +22,15 @@ pub struct Build {
     pub abilities: AbilityScores,
     /// The class taken at each character level, in order: entry 0 is level 1.
     pub levels: Vec<ContentId>,
+    /// The subclass chosen in each class that has one, each naming its class.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subclasses: Vec<ContentId>,
     /// Every feat taken after the Origin feat, fighting styles included.
     pub feats: Vec<ContentId>,
     pub loadout: Loadout,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityScores {
     pub str: i32,
@@ -37,8 +41,20 @@ pub struct AbilityScores {
     pub cha: i32,
 }
 
+/// One of the six abilities, as records name them (a feat's increase or prerequisite, a
+/// background's increases).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Ability {
+    Str,
+    Dex,
+    Con,
+    Int,
+    Wis,
+    Cha,
+}
+
 /// What the character carries into combat.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Loadout {
     pub main_hand: ContentId,
@@ -80,6 +96,7 @@ impl Build {
         [&self.species, &self.background, &self.origin_feat]
             .into_iter()
             .chain(&self.levels)
+            .chain(&self.subclasses)
             .chain(&self.feats)
             .chain([&self.loadout.main_hand])
     }
@@ -103,6 +120,30 @@ impl Build {
 }
 
 impl AbilityScores {
+    /// The score of `ability`.
+    pub fn get(&self, ability: Ability) -> i32 {
+        match ability {
+            Ability::Str => self.str,
+            Ability::Dex => self.dex,
+            Ability::Con => self.con,
+            Ability::Int => self.int,
+            Ability::Wis => self.wis,
+            Ability::Cha => self.cha,
+        }
+    }
+
+    /// The score of `ability`, to change.
+    pub fn get_mut(&mut self, ability: Ability) -> &mut i32 {
+        match ability {
+            Ability::Str => &mut self.str,
+            Ability::Dex => &mut self.dex,
+            Ability::Con => &mut self.con,
+            Ability::Int => &mut self.int,
+            Ability::Wis => &mut self.wis,
+            Ability::Cha => &mut self.cha,
+        }
+    }
+
     /// The modifier for a score: ⌊(score − 10) / 2⌋.
     pub fn modifier(score: i32) -> i32 {
         (score - 10).div_euclid(2)

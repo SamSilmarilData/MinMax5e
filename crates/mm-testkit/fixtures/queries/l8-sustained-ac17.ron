@@ -1,0 +1,17 @@
+// fixture: synthetic
+// Spec #89's headline Query: level 8, Sustained DPR against AC 17, any class (#98). The
+// target's HP is the Encounter Baseline's at CR 8. The two base arrays are the standard
+// array placed for Str first and for Dex first.
+(
+    level: 8,
+    base_arrays: [
+        (str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10),
+        (str: 12, dex: 15, con: 14, int: 10, wis: 13, cha: 8),
+    ],
+    mode: Sustained,
+    assumptions: (
+        encounter_profile: (target_ac: 17, target_hp: 146),
+        adventuring_day: (encounters: 4, rounds_per_encounter: 3, short_rests_after: [2]),
+        nova_rounds: 2,
+    ),
+)

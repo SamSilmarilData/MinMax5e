@@ -1,0 +1,15 @@
+// fixture: synthetic
+// A crusader subclass after the Oath of the Ancients, whose features up to level 8
+// (Nature's Wrath, its oath spells and aura) deal no damage the engine models:
+// DPR-neutral (#98).
+Subclass((
+    subclass: "2024:subclass/test-crusader/test-ancients|tst",
+    features: [
+        (
+            level: 3,
+            name: "Test Nature's Wrath",
+            citation: (tier: Synthetic, reference: "#98, after the Oath of the Ancients"),
+            riders: [],
+        ),
+    ],
+))

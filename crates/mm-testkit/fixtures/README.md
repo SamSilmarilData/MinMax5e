@@ -22,14 +22,30 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   species, background and Origin feat with no combat effect, the style and heavy-weapon
   feats, a Graze-like mastery property, and two 2d6 Heavy weapons, one with that mastery
   property and one without. The rest mirrors the tape spike's smite model (research 13):
-  the crusader class, a half-caster with a spell slot table for class levels 1–5, Weapon
+  the crusader class, a half-caster with a spell slot table for class levels 1–8, Weapon
   Mastery, Extra Attack and its optional Test Smite feature (a Bonus Action and one slot,
   once per turn, for 2d8 plus 1d8 per slot level above 1); and the 1d6 Light sideblade
   with a Vex-like mastery property (a hit grants advantage on the next attack roll).
   `test-heavy-striker` is the heavy-weapon feat without its crit-gated attack, so a
-  variant can drop that attack alone. The one Ruling is
+  variant can drop that attack alone; it has no feat category, so no feat slot takes it.
+  The one Ruling is
   `R-TST-HEW-BONUS`, whether the heavy-weapon feat's +PB reaches its crit-gated attack,
   which `test-heavy-hitter` reads for that attack alone.
+
+  The pack is also the search space the brute-force enumerator covers through level 8
+  (#98), so its records carry the fields that bound it: each class's subclass level and
+  feat slots, each feat's category, prerequisite and increase, and the background's
+  abilities and Origin feat. Each feature follows the real one its comment names. Each
+  class has two subclasses from level 3: the warrior's `test-vanguard`, a once-a-turn
+  damage rider that changes the Kit Shape, and `test-spellblade`, which changes nothing
+  the engine models; the crusader's `test-hexsworn`, +PB damage on every hit, which
+  changes only the Kit Params, and `test-ancients`, which changes nothing. `test-kin` is `test-folk`'s DPR-neutral twin and
+  `test-starborn`, +PB damage once a turn, the species that is not. `test-duelist` is a
+  second fighting style, for a weapon held in one hand. The heavy-hitter is a half-feat
+  (+1 Str) that needs Str 13, so a Build that starts below it can take it only after an
+  increase; `test-athlete` (+1 Str or Dex) and `test-durable` (+1 Con) are half-feats
+  with no combat effect. The plainblade, the greatblade without its mastery property,
+  is the weapon the greatblade dominates.
 - `malformed/`: one pack directory per mistake, each loaded alongside `pack/` by
   `mm-cli validate-packs`: `unknown-content-id`, an encoding for a class no record
   defines; `wrong-ruleset-prefix`, an encoding under the 2014 prefix;
@@ -40,10 +56,17 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   Ruling lacks; and Rulings that are malformed: `ruling-default-not-an-option`,
   `ruling-with-one-option`, `ruling-option-offered-twice`, `malformed-ruling-option-id`
   (an option id of the wrong form), `ruling-without-citation` and
-  `ruling-declared-twice`.
+  `ruling-declared-twice`; and records naming what the pack lacks:
+  `subclass-of-unknown-class`, a subclass of a class no record defines, and
+  `unknown-origin-feat`, a background whose Origin feat no record defines.
 - `assumptions/`: Assumption Set files (`mm-cli evaluate --assumptions`). `hand-count`
   is the target of the CLI tests' hand count for `warrior-1` (AC 16, 6 HP), with an
   Adventuring Day Model other than the default.
+- `queries/`: Query files, each a part of the search space for the brute-force
+  enumerator and the solver. `l8-sustained-ac17` is spec #89's headline Query, level 8,
+  Sustained, AC 17, any class: the whole fixture space at level 8. `l5-nova-ac15-warrior`
+  is the near-duplicate Query: its unpruned top 3 differ only in damage-neutral picks.
+  Both start from the standard array placed Str first and Dex first.
 - `ruling-sets/`: Ruling Set files (`mm-cli evaluate --rulings`). `hew-with-pb` flips
   `R-TST-HEW-BONUS` to its alternative reading, research 03 §7.2's "Hew counted with
   +PB".

@@ -1,0 +1,10 @@
+// fixture: synthetic
+// A background whose Origin feat no record defines.
+[
+    Background((
+        id: "2024:background/test-wanderer|tst",
+        name: "Test Wanderer",
+        abilities: [Dex, Wis, Cha],
+        feat: Some("2024:feat/test-nowhere|tst"),
+    )),
+]

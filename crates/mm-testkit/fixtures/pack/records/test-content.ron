@@ -1,38 +1,119 @@
 // fixture: synthetic
 // Resolved records in the shape mm-import will produce (architecture §8): what an item
 // or class *is*. Mechanics live in ../encodings/.
+//
+// The classes' feat slots, the feats' categories, prerequisites and increases, and the
+// background's increases and Origin feat are the structured fields ADR-0002's amendment
+// imports. They bound the search space the brute-force enumerator covers (#98).
 [
+    // After the Fighter's feat progression: a Fighting Style at level 1 and an Ability
+    // Score Improvement at 4 and 8. The Fighter's extra one at 6 is left out, to keep
+    // the level-8 space small enough to brute-force in CI.
     Class((
         id: "2024:class/test-warrior|tst",
         name: "Test Warrior",
+        subclass_level: Some(3),
+        feat_slots: [
+            (level: 1, categories: [FightingStyle]),
+            (level: 4, categories: [General, Origin]),
+            (level: 8, categories: [General, Origin]),
+        ],
     )),
+    // After the Paladin's: a Fighting Style at level 2, Ability Score Improvements at 4
+    // and 8.
     Class((
         id: "2024:class/test-crusader|tst",
         name: "Test Crusader",
+        subclass_level: Some(3),
+        feat_slots: [
+            (level: 2, categories: [FightingStyle]),
+            (level: 4, categories: [General, Origin]),
+            (level: 8, categories: [General, Origin]),
+        ],
+    )),
+    Subclass((
+        id: "2024:subclass/test-warrior/test-vanguard|tst",
+        name: "Test Vanguard",
+        class: "2024:class/test-warrior|tst",
+    )),
+    Subclass((
+        id: "2024:subclass/test-warrior/test-spellblade|tst",
+        name: "Test Spellblade",
+        class: "2024:class/test-warrior|tst",
+    )),
+    Subclass((
+        id: "2024:subclass/test-crusader/test-hexsworn|tst",
+        name: "Test Hexsworn",
+        class: "2024:class/test-crusader|tst",
+    )),
+    Subclass((
+        id: "2024:subclass/test-crusader/test-ancients|tst",
+        name: "Test Ancients",
+        class: "2024:class/test-crusader|tst",
     )),
     Species((
         id: "2024:species/test-folk|tst",
         name: "Test Folk",
     )),
+    Species((
+        id: "2024:species/test-kin|tst",
+        name: "Test Kin",
+    )),
+    Species((
+        id: "2024:species/test-starborn|tst",
+        name: "Test Starborn",
+    )),
+    // After the Soldier: increases to Str, Dex and Con.
     Background((
         id: "2024:background/test-drillhand|tst",
         name: "Test Drillhand",
+        abilities: [Str, Dex, Con],
+        feat: Some("2024:feat/test-steady|tst"),
     )),
     Feat((
         id: "2024:feat/test-steady|tst",
         name: "Test Steady",
+        category: Some(Origin),
     )),
     Feat((
         id: "2024:feat/test-great-style|tst",
         name: "Test Great Style",
+        category: Some(FightingStyle),
     )),
+    Feat((
+        id: "2024:feat/test-duelist|tst",
+        name: "Test Duelist",
+        category: Some(FightingStyle),
+    )),
+    // After Great Weapon Master: level 4 and Str 13 to take, +1 Str.
     Feat((
         id: "2024:feat/test-heavy-hitter|tst",
         name: "Test Heavy Hitter",
+        category: Some(General),
+        prerequisite: (level: Some(4), ability: Some((abilities: [Str], score: 13))),
+        ability_increase: Some((abilities: [Str], amount: 1)),
     )),
+    // A variant of the heavy-hitter for research 03 §7.2's table. It has no category, so
+    // no feat slot takes it: only a Build file names it.
     Feat((
         id: "2024:feat/test-heavy-striker|tst",
         name: "Test Heavy Striker",
+    )),
+    // After Athlete: level 4 to take, +1 Str or Dex.
+    Feat((
+        id: "2024:feat/test-athlete|tst",
+        name: "Test Athlete",
+        category: Some(General),
+        prerequisite: (level: Some(4)),
+        ability_increase: Some((abilities: [Str, Dex], amount: 1)),
+    )),
+    // After Durable: level 4 to take, +1 Con.
+    Feat((
+        id: "2024:feat/test-durable|tst",
+        name: "Test Durable",
+        category: Some(General),
+        prerequisite: (level: Some(4)),
+        ability_increase: Some((abilities: [Con], amount: 1)),
     )),
     MasteryProperty((
         id: "2024:mastery-property/test-graze|tst",
@@ -49,6 +130,8 @@
         properties: [Heavy, TwoHanded],
         mastery_property: Some("2024:mastery-property/test-graze|tst"),
     )),
+    // The greatblade without its mastery property, so dominated by it for any Build with
+    // Weapon Mastery, as both classes have from level 1.
     Weapon((
         id: "2024:item/test-plainblade|tst",
         name: "Test Plainblade",

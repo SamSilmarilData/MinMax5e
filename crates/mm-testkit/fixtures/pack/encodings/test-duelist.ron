@@ -1,0 +1,19 @@
+// fixture: synthetic
+// A fighting style after Dueling: a weapon held in one hand deals 2 more damage on a hit.
+// The Loadout holds one weapon, so any weapon that is not Two-Handed qualifies (#98).
+Feat((
+    id: "2024:feat/test-duelist|tst",
+    features: [
+        (
+            name: "Test Duelist",
+            citation: (tier: Synthetic, reference: "#98, after Dueling"),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(Not(Fact(WeaponProperty(TwoHanded)))),
+                    effect: FlatDamage(2),
+                ),
+            ],
+        ),
+    ],
+))

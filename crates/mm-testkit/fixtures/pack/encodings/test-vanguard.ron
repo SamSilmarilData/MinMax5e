@@ -1,0 +1,18 @@
+// fixture: synthetic
+// A warrior subclass after the Hunter's Colossus Slayer: once a turn, a hit deals extra
+// damage. The feature's condition on the target's hit points is dropped, and its 1d8 is a
+// flat 4, as the DSL has no plain damage dice yet. The limit makes the rider a step of its
+// own, so the subclass changes the Kit Shape (#98).
+Subclass((
+    subclass: "2024:subclass/test-warrior/test-vanguard|tst",
+    features: [
+        (
+            level: 3,
+            name: "Test Prey Strike",
+            citation: (tier: Synthetic, reference: "#98, after Colossus Slayer"),
+            riders: [
+                (on: AttackHit, limit: Some(OncePerTurn), effect: FlatDamage(4)),
+            ],
+        ),
+    ],
+))

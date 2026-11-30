@@ -1,0 +1,7 @@
+// fixture: synthetic
+// A half-feat after Durable. Its +1 to Con is in its record; its other benefits deal no
+// damage (#98).
+Feat((
+    id: "2024:feat/test-durable|tst",
+    features: [],
+))

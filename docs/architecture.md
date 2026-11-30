@@ -307,6 +307,8 @@ At one level, a Build is a tuple of factors. Each factor gets a **projection** o
 | Feat/ASI multiset | kit rows + final ability profile | K≈15 relevant per slot |
 | Loadout + mastery picks | weapon rows after the weapon-dominance collapse | 38 weapons → ~15–20 |
 
+> *Amended 2026-12-01 ([#89, from #98](https://github.com/SamSilmarilData/MinMax5e/issues/89#issuecomment-7290648252)):* the base ability arrays come from the Query (`base_arrays`, spec.md's custom inputs), not from point buy, until point buy and the standard array become generators of them (step 6): brute force, the join's oracle, could not cover point buy's 12,282 arrays. The legality the join filters is stated in `mm_testkit::brute_force`'s module doc.
+
 ### 5.2 The join plan [design]
 
 ```
