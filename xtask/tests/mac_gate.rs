@@ -152,7 +152,9 @@ fn a_commit_no_open_pull_request_has_as_its_head_is_refused() {
     );
 }
 
-/// The three steps `mac-gate` runs, as `cargo`'s arguments.
+/// The three steps `mac-gate` runs, as `cargo`'s arguments. Only the aarch64 macOS tests
+/// read them, so other hosts compile them out with those tests.
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const STEPS: [&str; 3] = [
     "test --workspace --locked",
     "xtask xhash",
