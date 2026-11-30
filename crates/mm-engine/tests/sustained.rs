@@ -179,8 +179,16 @@ fn advantage_from_a_hit_lapses_at_the_end_of_an_encounter() {
             assert_close(kill.time_to_kill[0], 19.0 / 20.0);
             assert_close(kill.kill_probability[0], 19.0 / 20.0);
         }
-        // Nova is one encounter of two rounds.
+        // Nova is one encounter of two rounds. One hit kills, so the target survives only
+        // two misses (1/400), and the first kill is in round 2 on a miss then a hit
+        // (1/20 · 19/20 = 19/400): the second Time-to-kill entry is the difference of the
+        // Kill probabilities, not their sum.
         assert_eq!(nova.kill.len(), 1, "Nova is one encounter");
-        assert_eq!(nova.kill[0].kill_probability.len(), 2);
+        let kill = &nova.kill[0];
+        assert_eq!(kill.kill_probability.len(), 2);
+        assert_close(kill.kill_probability[0], 19.0 / 20.0);
+        assert_close(kill.kill_probability[1], 399.0 / 400.0);
+        assert_close(kill.time_to_kill[0], 19.0 / 20.0);
+        assert_close(kill.time_to_kill[1], 19.0 / 400.0);
     });
 }

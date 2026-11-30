@@ -9,7 +9,7 @@ use std::num::NonZeroU32;
 
 use mm_core::{AssumptionSet, Build, BuildError, ContentId, EncounterProfile, RulingSet};
 use mm_engine::turn::{Outcome, Step};
-use mm_engine::{CombatKit, CompileError, Engine, Evaluation, Mode, TurnPlan};
+use mm_engine::{CombatKit, CompileError, Engine, Evaluation, KitParams, KitShape, Mode, TurnPlan};
 use mm_testkit::evaluation::{lane, on_each_engine};
 use mm_testkit::fixtures;
 use mm_testkit::keys::Keys;
@@ -187,22 +187,41 @@ fn equal_inputs_give_equal_fingerprints_and_new_numbers_change_only_the_params()
     assert_ne!(stronger.params_fp, first.params_fp, "different ParamsFp");
 }
 
+/// The Rulings `kit` read, as `id → option`.
+fn read(kit: &CombatKit) -> Vec<(String, String)> {
+    kit.rulings_read()
+        .chosen
+        .iter()
+        .map(|(id, option)| (id.as_str().to_owned(), option.as_str().to_owned()))
+        .collect()
+}
+
 #[test]
-fn flipping_a_ruling_changes_the_fingerprints_of_only_the_kits_that_read_it() {
+fn flipping_a_ruling_changes_the_fingerprints_and_the_rulings_read_of_only_the_kits_that_read_it() {
     // The heavy-weapon feat's crit-gated attack reads R-TST-HEW-BONUS when the weapon is
     // Heavy; the Ruling decides a number, so only the ParamsFp records it (ADR-0052
     // amendment).
-    let flipped = fixtures::ruling_set("hew-with-pb");
+    let flip = fixtures::ruling_set("hew-with-pb");
     let readers = [
         "crusader-5",
         "warrior-5",
         "warrior-5-no-graze",
         "warrior-5-no-style",
     ];
+    let hew = |option: &str| vec![("R-TST-HEW-BONUS".to_owned(), option.to_owned())];
     for name in fixtures::builds() {
         let build = fixtures::build::<TestRules>(&name);
-        let unflipped = Keys::of(&compile(&build, &RulingSet::default()).expect("compiles"));
-        let flipped = Keys::of(&compile(&build, &flipped).expect("compiles"));
+        let unflipped_kit = compile(&build, &RulingSet::default()).expect("compiles");
+        let flipped_kit = compile(&build, &flip).expect("compiles");
+        if readers.contains(&name.as_str()) {
+            assert_eq!(read(&unflipped_kit), hew("attack-action-only"), "{name}");
+            assert_eq!(read(&flipped_kit), hew("bonus-action-too"), "{name}");
+        } else {
+            assert_eq!(read(&unflipped_kit), [], "{name}: reads no Ruling");
+            assert_eq!(read(&flipped_kit), [], "{name}: reads no Ruling");
+        }
+        let unflipped = Keys::of(&unflipped_kit);
+        let flipped = Keys::of(&flipped_kit);
         assert_eq!(
             unflipped.shape_key, flipped.shape_key,
             "{name}: same ShapeKey"
@@ -217,6 +236,81 @@ fn flipping_a_ruling_changes_the_fingerprints_of_only_the_kits_that_read_it() {
                 unflipped.params_fp, flipped.params_fp,
                 "{name}: same ParamsFp"
             );
+        }
+    }
+}
+
+#[test]
+fn each_fingerprint_covers_the_rulings_its_half_read_even_where_the_numbers_are_equal() {
+    // warrior-5's params read R-TST-HEW-BONUS. Its shape and numbers are kept, and only
+    // the Rulings recorded beside them change, so only the Rulings can tell the keys apart.
+    let build = fixtures::build::<TestRules>("warrior-5");
+    let kit = compile(&build, &RulingSet::default()).expect("compiles");
+    let read = kit.params.rulings.clone();
+    assert!(!read.chosen.is_empty(), "the params read a Ruling");
+    let keys = Keys::of(&kit);
+
+    let mut unread = kit.clone();
+    unread.params.rulings = RulingSet::default();
+    assert_ne!(Keys::of(&unread).params_fp, keys.params_fp, "ParamsFp");
+    assert_eq!(Keys::of(&unread).shape_key, keys.shape_key, "same ShapeKey");
+
+    let mut shape_reads = kit;
+    shape_reads.shape.rulings = read;
+    assert_ne!(Keys::of(&shape_reads).shape_key, keys.shape_key, "ShapeKey");
+    assert_eq!(
+        Keys::of(&shape_reads).params_fp,
+        keys.params_fp,
+        "same ParamsFp"
+    );
+}
+
+/// A change made to one part of a kit, to see that its fingerprint covers that part.
+type Edit<T> = fn(&mut T);
+
+#[test]
+fn the_params_fp_covers_each_damage_term_of_each_row_and_rider() {
+    // The crusader's kit has a row and a stepped rider (the smite). Each damage term,
+    // changed alone, changes the ParamsFp; the to-hit and the crit range stay.
+    let kit = fixtures::kit_under::<TestRules>("crusader-1");
+    let fp = kit.params.fp();
+    let edits: [(&str, Edit<KitParams>); 6] = [
+        ("row miss", |p| p.rows[0].miss = p.rows[0].miss.shift(1)),
+        ("row hit", |p| p.rows[0].hit = p.rows[0].hit.shift(1)),
+        ("row crit", |p| p.rows[0].crit = p.rows[0].crit.shift(1)),
+        ("rider miss", |p| {
+            p.riders[0].by_level[0].miss = p.riders[0].by_level[0].miss.shift(1);
+        }),
+        ("rider hit", |p| {
+            p.riders[0].by_level[0].hit = p.riders[0].by_level[0].hit.shift(1);
+        }),
+        ("rider crit", |p| {
+            p.riders[0].by_level[0].crit = p.riders[0].by_level[0].crit.shift(1);
+        }),
+    ];
+    for (term, edit) in edits {
+        let mut params = kit.params.clone();
+        edit(&mut params);
+        assert_ne!(params.fp(), fp, "{term}");
+    }
+}
+
+#[test]
+fn the_shape_key_covers_each_part_of_the_shape() {
+    // warrior-5's row 0 offers the Bonus Action row on a crit. Each variant changes one
+    // part of the shape, and no two of them share a ShapeKey.
+    let kit = fixtures::kit_under::<TestRules>("warrior-5");
+    let edits: [(&str, Edit<KitShape>); 3] = [
+        ("as compiled", |_| {}),
+        ("no crit offer", |s| s.rows[0].crit_offers = None),
+        ("a crit offer of row 0", |s| s.rows[0].crit_offers = Some(0)),
+    ];
+    let mut seen = std::collections::HashMap::new();
+    for (variant, edit) in edits {
+        let mut shape = kit.shape.clone();
+        edit(&mut shape);
+        if let Some(other) = seen.insert(shape.key(), variant) {
+            panic!("{variant} has the ShapeKey of {other}");
         }
     }
 }

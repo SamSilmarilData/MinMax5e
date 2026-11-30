@@ -1,0 +1,16 @@
+// fixture: synthetic
+// A feat whose one rider is stepped (optional damage on a hit) and which a Build may take
+// any number of times: enough copies reach the engine's limit of 32 stepped riders (#97).
+// A limit probe with no real counterpart: no real Build steps that many riders.
+Feat((
+    id: "test:feat/test-flourish|tst",
+    features: [
+        (
+            name: "Test Flourish",
+            citation: (tier: Synthetic, reference: "#97, the stepped-rider limit"),
+            riders: [
+                (on: AttackHit, optional: true, effect: FlatDamage(1)),
+            ],
+        ),
+    ],
+))
