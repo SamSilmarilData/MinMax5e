@@ -15,7 +15,7 @@ The orchestrator gives you the input block that `docs/agents/review.md` defines,
 
 1. The diff: `git diff <range>` and `git log --oneline <range>`.
 2. The ticket body: `gh issue view <n> --json title,body`. Check against its Current criteria block, or its Acceptance criteria where it has none, and the What to build it expands on.
-3. The ticket's dated amendment comments, only where a commit message or the PR body links one, or the diff departs from the body.
+3. The ticket's dated amendment comments, only where a commit message or the PR body links one, or the diff departs from the body; and the heads-ups the PR body links, posted on other tickets: each states what the diff now makes true there.
 4. The ADRs the ticket cites, and only the sections the diff touches. `docs/adr/README.md` indexes them. Where the ticket and an ADR disagree, the ADR wins unless an amendment records otherwise.
 5. Files the diff touches, as far as a finding needs.
 

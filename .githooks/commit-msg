@@ -1,0 +1,7 @@
+#!/bin/sh
+# Checks the commit against its message: `cargo xtask proptest-seeds`, which keeps the seeds a
+# hand-made mutation saves out of the commit. The README's guard table lists it.
+# Enable once per clone with:  git config core.hooksPath .githooks
+set -eu
+PATH="$HOME/.cargo/bin:$PATH"
+exec cargo xtask proptest-seeds --message-file "$1"

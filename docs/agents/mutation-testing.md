@@ -1,6 +1,6 @@
 # Mutation testing
 
-Use `cargo mutants` to see whether a test has teeth: it changes the code under test one small way at a time (a `!` deleted, `==` turned into `!=`, a function returning `vec![]`) and reports each change no test caught as `MISSED`. ADR-0056 also runs it on `mm-dice` and `mm-engine` before each encoding milestone. Install it once with `cargo install cargo-mutants --locked`. It mutates a copy of the tree, so the repo is left as it was; a mutation made by hand in the working tree leaves behind the `.proptest-regressions` seeds its failing proptests save, as #93's did.
+Use `cargo mutants` to see whether a test has teeth: it changes the code under test one small way at a time (a `!` deleted, `==` turned into `!=`, a function returning `vec![]`) and reports each change no test caught as `MISSED`. ADR-0056 also runs it on `mm-dice` and `mm-engine` before each encoding milestone. Install it once with `cargo install cargo-mutants --locked`. It mutates a copy of the tree, so the repo is left as it was; a mutation made by hand in the working tree leaves behind the `.proptest-regressions` seeds its failing proptests save, as #93's did. The `commit-msg` hook's `cargo xtask proptest-seeds` refuses a commit that changes a seed file its message doesn't name: delete leftover seeds, or name the file to keep a real failure's seed.
 
 ## One file, tested from another crate
 
