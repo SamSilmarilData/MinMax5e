@@ -17,7 +17,7 @@
 #   rulings = "crates/mm-testkit/fixtures/ruling-sets/<name>.ron"  # optional
 #
 # With none of `assumptions`, `ac` and `hp`, the target is the Encounter Baseline for the
-# Build's level, and the flags override the file as `mm-cli evaluate`'s do; without
+# Build's level, and `ac` and `hp` override the `assumptions` file; without
 # `rulings`, every Ruling takes its default.
 #
 # A [[query]] is every Job of a fixture Query's plan:

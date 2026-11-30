@@ -69,7 +69,7 @@ pub struct SolveArgs {
     #[arg(long, value_parser = ContentId::parse)]
     forbid: Vec<ContentId>,
     /// How many Builds to show.
-    #[arg(long, default_value = "3")]
+    #[arg(long, default_value_t = Options::default().top)]
     top: NonZeroUsize,
     /// A Ruling Set file (RON): a map from Ruling id to the option chosen. Rulings it
     /// does not name take the pack's default.

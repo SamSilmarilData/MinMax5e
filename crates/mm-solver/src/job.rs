@@ -1,4 +1,12 @@
 //! Planning a Solve into Jobs, and running one (ADR-0050).
+//!
+//! # What a context may keep
+//!
+//! Each executor slot runs its Jobs in one [`SolveCtx`], which keeps the Tapes it has
+//! traced and each kit's score, by `ShapeKey` and `ParamsFp`, across Jobs. A kit's score
+//! depends on its kit, the Query and the Rulings alone, and the Query and the Rulings are
+//! fixed for the context's life, so what it keeps changes the work done, never a result:
+//! a slot that ran other Jobs first gives the same `JobOut` for a Job as a fresh one.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
@@ -115,8 +123,7 @@ pub fn plan<R: Ruleset>(
 }
 
 /// What one executor slot keeps between Jobs: the pack, the Query and the Rulings, the
-/// Tapes it has traced, and each kit it has scored. A kit's score depends on nothing else,
-/// so what it keeps changes the work done, never a result.
+/// Tapes it has traced, and each kit it has scored ("What a context may keep", above).
 #[derive(Debug)]
 pub struct SolveCtx<'p, R: Ruleset> {
     pack: &'p Pack<R>,

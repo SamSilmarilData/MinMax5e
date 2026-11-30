@@ -4,7 +4,7 @@
 //! - `xhash-jobs build <build.ron> [--assumptions <file>] [--ac <AC>] [--hp <HP>]
 //!   [--rulings <file>]`: a Screen Job of that one Build, run for Nova and then Sustained
 //!   DPR, under the Ruleset its Content IDs name. The target is the Encounter Baseline for
-//!   its level unless the flags say otherwise, as for `mm-cli evaluate`.
+//!   its level unless the flags say otherwise; `--ac` and `--hp` override the file.
 //! - `xhash-jobs query <query.ron> [--ruleset 2024|test] [--rulings <file>]`: every Job of
 //!   that Query's plan, under the 2024 Ruleset, or `TestRules` with the Query's Content IDs
 //!   mirrored to its prefix.
