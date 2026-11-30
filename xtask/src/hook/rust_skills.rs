@@ -1,23 +1,35 @@
 //! `hook rust-skills`: name the rust-skills whose area a file is in, on its first edit (#76).
 //!
-//! A `PreToolUse` hook on Edit and Write. `xtask/rust-skills.toml` maps each suggested skill to
-//! its triggers and says why it passed. The hook adds context naming each skill that matches
-//! the file and has not been suggested this session, and asks Claude to load it with the
-//! Skill tool. Which skills a session has been shown is kept in a file per session id under
+//! A `PreToolUse` hook on Edit, Write and Bash. `xtask/rust-skills.toml` maps each suggested
+//! skill to its triggers and says why it passed. The hook adds context naming each skill that
+//! matches the file and has not been suggested this session, and asks Claude to load it with
+//! the Skill tool. Which skills a session has been shown is kept in a file per session id under
 //! the system temp directory, so nothing is suggested twice.
+//!
+//! A Bash command counts as an edit of each tracked `.rs` file its text names, when the text
+//! also has a write form: an in-place editor, `tee`, or a `>` redirect to a file, as
+//! [`WRITE_FORMS`] and [`writes`] list them. #94's edits went through Bash, and the hook, then
+//! on Edit and Write only, never fired; most of #95's did too (#120). `xtask/hook.sh` runs it,
+//! and on Bash passes only a call whose JSON names `.rs`.
+//! The text is not parsed as shell, so a command that names a file and writes elsewhere, or
+//! only prints the name through `python3`, counts too; the cost is one early suggestion. A
+//! relative path is read from the repository root.
 //!
 //! A file outside the repository matches nothing. The `error_enum` trigger parses the file
 //! with `syn`, before and after the edit; a file that does not parse, such as one mid-edit,
-//! defines no enum.
+//! defines no enum. A Bash command's new text is not known, so only the file before it is
+//! parsed.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use regex::Regex;
 use serde::Deserialize;
 use syn::visit::Visit;
 
 use super::ToolInput;
+use crate::git;
 
 /// Where the mapping lives, relative to the repository root.
 const MAPPING: &str = "xtask/rust-skills.toml";
@@ -50,24 +62,30 @@ pub fn suggest(root: &Path, session: &str, input: &ToolInput) -> Result<Option<S
         .with_context(|| format!("reading {MAPPING} at {}", mapping_path.display()))?;
     let mapping: Mapping = toml::from_str(&text).with_context(|| format!("parsing {MAPPING}"))?;
 
-    let Some(file) = input.file_path.as_deref().map(Path::new) else {
+    // A Bash write has no new text to read, so only the file as it stands is parsed.
+    let no_text = ToolInput::default();
+    let edits: Vec<Edit<'_>> = match (&input.file_path, &input.command) {
+        (Some(file), _) => relative(root, Path::new(file))
+            .map(|rel| Edit {
+                file: PathBuf::from(file),
+                rel,
+                input,
+            })
+            .into_iter()
+            .collect(),
+        (None, Some(command)) => bash_writes(root, command, &no_text)?,
+        (None, None) => Vec::new(),
+    };
+    if edits.is_empty() {
         return Ok(None);
-    };
-    let Some(rel) = relative(root, file) else {
-        return Ok(None);
-    };
-    let edit = Edit {
-        file,
-        rel: &rel,
-        input,
-    };
+    }
     let state = state_file(session);
     let shown = std::fs::read_to_string(&state).unwrap_or_default();
     let due: Vec<&Suggest> = mapping
         .suggest
         .iter()
         .filter(|s| !shown.lines().any(|line| line == s.skill))
-        .filter(|s| edit.matches(s))
+        .filter(|s| edits.iter().any(|edit| edit.matches(s)))
         .collect();
     if due.is_empty() {
         return Ok(None);
@@ -77,18 +95,66 @@ pub fn suggest(root: &Path, session: &str, input: &ToolInput) -> Result<Option<S
         .iter()
         .map(|s| format!("- `{}`: {}", s.skill, s.why))
         .collect();
+    let files: Vec<String> = edits
+        .iter()
+        .map(|edit| format!("`{}`", edit.rel.display()))
+        .collect();
     Ok(Some(format!(
-        "`{}` is in the area of these rust-skills. Load each with the Skill tool before \
+        "{} is in the area of these rust-skills. Load each with the Skill tool before \
          writing more there; each is named once per session ({MAPPING}):\n{}",
-        rel.display(),
+        files.join(", "),
         list.join("\n")
     )))
 }
 
-/// One Edit or Write: the absolute path, the path relative to the root, and the tool input.
+/// An edit of each tracked `.rs` file a Bash `command` names, with `input` as its tool input,
+/// when the command also has a form [`writes`] accepts; none otherwise. A relative path is
+/// read from the root.
+fn bash_writes<'a>(root: &Path, command: &str, input: &'a ToolInput) -> Result<Vec<Edit<'a>>> {
+    if !writes(command)? {
+        return Ok(Vec::new());
+    }
+    let rs_path = Regex::new(r"[\w./~-]+\.rs\b").context("the .rs path pattern")?;
+    let mut found: Vec<Edit<'a>> = Vec::new();
+    for named in rs_path.find_iter(command).map(|m| Path::new(m.as_str())) {
+        let file = if named.is_absolute() {
+            named.to_path_buf()
+        } else {
+            root.join(named)
+        };
+        let Some(rel) = relative(root, &file) else {
+            continue;
+        };
+        let tracked = rel
+            .to_str()
+            .map_or(Ok(false), |rel| git::is_tracked(root, rel))?;
+        if tracked && !found.iter().any(|seen| seen.rel == rel) {
+            found.push(Edit { file, rel, input });
+        }
+    }
+    Ok(found)
+}
+
+/// The command forms that write a file in place, besides `tee` and a `>` redirect.
+const WRITE_FORMS: [&str; 4] = ["python3", "sed -i", "perl -pi", "perl -i"];
+
+/// Whether `command` has a form that can write a file: one of [`WRITE_FORMS`], the word
+/// `tee`, or a `>` that is not `->`, `=>`, `>=`, a `>&` to a descriptor, or a redirect to
+/// `/dev/null`.
+fn writes(command: &str) -> Result<bool> {
+    let tee = Regex::new(r"\btee\b").context("the tee pattern")?;
+    let not_a_write =
+        Regex::new(r"\d*>>?\s*/dev/null|\d*>&\d*|[-=]>|>=").context("the redirect pattern")?;
+    Ok(WRITE_FORMS.iter().any(|form| command.contains(form))
+        || tee.is_match(command)
+        || not_a_write.replace_all(command, "").contains('>'))
+}
+
+/// One edit, by Edit, Write or Bash: the absolute path, the path relative to the root, and
+/// the tool input whose new text is parsed with the file's.
 struct Edit<'a> {
-    file: &'a Path,
-    rel: &'a Path,
+    file: PathBuf,
+    rel: PathBuf,
     input: &'a ToolInput,
 }
 
@@ -107,7 +173,7 @@ impl Edit<'_> {
         if self.rel.extension().is_none_or(|ext| ext != "rs") {
             return false;
         }
-        let before = std::fs::read_to_string(self.file).ok();
+        let before = std::fs::read_to_string(&self.file).ok();
         if before.as_deref().is_some_and(has_error_enum) {
             return true;
         }

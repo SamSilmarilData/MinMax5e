@@ -10,6 +10,7 @@
 #   paths      - repo-relative paths; a file matches when it is one or lies under one
 #   dirs       - directory names; a file matches when one is a component of its path
 #   error_enum - the file defines an enum whose name ends in `Error`, before or after the edit
+#                (before only, for a Bash write, whose new text is not known)
 # `why` is shown to Claude with the suggestion.
 #
 # Loaded without the hook, when CLAUDE.md says: m15-anti-pattern, m01-ownership,

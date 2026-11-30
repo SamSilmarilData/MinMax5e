@@ -18,6 +18,7 @@ mod report;
 mod snapshot_header;
 mod stale;
 mod tolerance;
+mod variant_list;
 mod wasm;
 mod xhash;
 
@@ -89,6 +90,13 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Check that no tracked doc line, as staged, lists two or more of a `pub enum`'s
+    /// variants but not the one the staged diff adds.
+    VariantList {
+        /// The git working tree to check; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Find each phrase in the tracked text files, as they stand in the working tree, even
     /// where a line or comment wraps it; fails if any is found. For the old wording of a
     /// concept a diff changed.
@@ -155,6 +163,7 @@ fn main() -> ExitCode {
         Command::Tolerance { root } => tolerance::run(&root.unwrap_or_else(repo_root)),
         Command::CommentWidth { root } => comment_width::run(&root.unwrap_or_else(repo_root)),
         Command::SnapshotHeader { root } => snapshot_header::run(&root.unwrap_or_else(repo_root)),
+        Command::VariantList { root } => variant_list::run(&root.unwrap_or_else(repo_root)),
         Command::Stale {
             root,
             issues,
@@ -214,7 +223,7 @@ mod tests {
 
     use super::{
         Cli, adr, comment_width, deps, glossary, leak, proptest_seeds, snapshot_header, stale,
-        tolerance, wasm,
+        tolerance, variant_list, wasm,
     };
 
     #[test]
@@ -230,6 +239,7 @@ mod tests {
             snapshot_header::NAME,
             stale::NAME,
             tolerance::NAME,
+            variant_list::NAME,
             wasm::NAME,
         ] {
             assert!(cli.find_subcommand(name).is_some(), "no subcommand {name}");

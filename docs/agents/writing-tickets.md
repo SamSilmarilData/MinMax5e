@@ -14,4 +14,6 @@ Check a criterion that names a signature or a type against `main` and the spec's
 
 Check each criterion against the synthetic fixture encodings it relies on (`crates/mm-testkit/fixtures/pack/encodings/`). An encoding's limits and costs decide which `Illegal` reason a plan meets first. For example, a once-per-turn smite never reaches the spend cap. This check caught unreachable criteria in #24 and #27.
 
+A criterion that claims two computations agree bit for bit states why they do the same float operations in the same order, or the ticket probes that first. Floating-point sums regrouped in another order differ in the last bits. #95's criterion 4 promised bit-identical goldens on a reduced Tape whose merged nodes regroup the Pmf sums, so bit equality was impossible by construction. A probe after the forward pass found it, and it cost an owner decision mid-ticket ([amendment](https://github.com/SamSilmarilData/MinMax5e/issues/95#issuecomment-7278960019)).
+
 A criterion that checks against a figure in a research note names the fixture the note measured: read the note's section for it. #93 named `crusader-5.ron` for research 13 §6's figures, which were measured on `crusader-5-sideblade.ron`.
