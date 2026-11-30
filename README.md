@@ -66,7 +66,7 @@ The design is written up:
 
 ### Working on the code
 
-The toolchain is pinned in `rust-toolchain.toml` (Rust 1.100.0, with the `wasm32-unknown-unknown` and `wasm32-wasip1` targets); rustup installs it on first use.
+The toolchain is pinned in `rust-toolchain.toml` (Rust 1.100.0, with the `wasm32-unknown-unknown` and `wasm32-wasip1` targets, and `x86_64-unknown-linux-gnu` for `cargo xtask lint`); rustup installs it on first use.
 
 Enable the git hooks once per clone. Before every commit the pre-commit hook runs `cargo xtask check`, the fast guards below, on what the commit records, and the commit-msg hook runs `cargo xtask proptest-seeds` against the message:
 
@@ -93,6 +93,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo xtask deps` | check, CI | The crate dependency rules of [ADR-0034](docs/adr/0034-cargo-workspace.md), against `cargo metadata` |
 | `cargo xtask wasm` | check (on a build change), CI | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets |
 | `cargo clippy --workspace --all-targets` | CI | Lints, as `-D warnings` |
+| `cargo xtask lint` | local only | Clippy for CI's lint target, `x86_64-unknown-linux-gnu`, from any host, so `#[cfg]`-gated code is linted as CI lints it; run before the first push (CLAUDE.md). Its module doc, `xtask/src/lint.rs`, says why |
 | `cargo xtask stale` | local only | Not a guard: finds each phrase given in the tracked text files, even where a line or comment wraps it, and fails if any is found; with `--issues`, in the open issues' bodies and comments too, through `gh`. For the old wording of a concept a diff changed (CLAUDE.md's "Before review"). Reads the working tree |
 | `cargo xtask amendments` | local only | Each dated amendment on the branch's ticket (the number its name starts with, or `--issue`) is linked from a commit message since the merge base with `main`, as [`CODING_STANDARDS.md`](CODING_STANDARDS.md)'s "Deviations travel with their record" asks; reads the ticket through `gh`, so CI does not run it (CLAUDE.md's "Before review") |
 | `cargo xtask mac-gate` | owner's Mac; local only | A pull request's macOS gate, run on its head at close-out: `cargo test --workspace`, `xhash` and its ignored tests on aarch64 macOS, in a clean worktree of the commit, with the wasmtime `ci.yml` pins. Posts the `mac-gate` commit status, which branch protection on `main` requires, to the commit it tested. Its module doc, `xtask/src/mac_gate.rs`, holds its scope and when it refuses to run |
