@@ -68,6 +68,6 @@ pub fn run(root: &Path) -> Result<Outcome> {
     }
     Ok(report.finish(
         &format!("{checked} snapshot(s) have headers without an assertion line"),
-        "Delete the `assertion_line:` line; insta still reads the snapshot.",
+        "Delete the `assertion_line:` line; insta still reads the snapshot. To accept a `.snap.new`, move it over its `.snap` and delete that line.",
     ))
 }
