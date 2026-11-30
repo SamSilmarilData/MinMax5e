@@ -101,9 +101,7 @@ fn refusals(commit: &str, facts: &Facts) -> Vec<String> {
     let failed: Vec<String> = facts
         .checks
         .iter()
-        .filter(|check| {
-            check.name != CONTEXT && ["fail", "cancel"].contains(&check.bucket.as_str())
-        })
+        .filter(|check| check.name != CONTEXT && check.bucket.failed())
         .map(|check| format!("{} ({})", check.name, check.link))
         .collect();
     if !failed.is_empty() {
@@ -246,10 +244,29 @@ fn pull_request(root: &Path, commit: &str) -> Result<Option<u64>> {
 #[derive(Debug, Deserialize)]
 struct Check {
     name: String,
-    bucket: String,
+    bucket: Bucket,
     /// The check's run page; empty for a commit status with no target URL.
     #[serde(default)]
     link: String,
+}
+
+/// How `gh pr checks` groups a check's state. A value `gh` adds later fails to parse, and the
+/// gate stops, rather than passing as not failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Bucket {
+    Pass,
+    Fail,
+    Pending,
+    Skipping,
+    Cancel,
+}
+
+impl Bucket {
+    /// Whether the check has failed for good: failed, or cancelled.
+    fn failed(self) -> bool {
+        matches!(self, Self::Fail | Self::Cancel)
+    }
 }
 
 /// The checks of pull request `number` so far, through `gh`.
@@ -356,7 +373,7 @@ fn post(root: &Path, commit: &str, state: &str, description: &str) -> Result<()>
 
 #[cfg(test)]
 mod tests {
-    use super::{CI_WORKFLOW, CONTEXT, Check, Facts, HOST, STEPS, refusals};
+    use super::{Bucket, CI_WORKFLOW, CONTEXT, Check, Facts, HOST, STEPS, refusals};
 
     #[test]
     fn each_step_is_a_command_ci_runs() {
@@ -377,7 +394,7 @@ mod tests {
         Facts {
             pushed: true,
             pull_request: Some(129),
-            checks: vec![check("repo guards", "pass")],
+            checks: vec![check("repo guards", Bucket::Pass)],
             host: HOST,
             wasmtime: Some("51.0.0".to_owned()),
             pinned: "51.0.0".to_owned(),
@@ -430,10 +447,10 @@ mod tests {
         assert!(reasons[0].contains("wasmtime did not run"), "{reasons:?}");
     }
 
-    fn check(name: &str, bucket: &str) -> Check {
+    fn check(name: &str, bucket: Bucket) -> Check {
         Check {
             name: name.to_owned(),
-            bucket: bucket.to_owned(),
+            bucket,
             link: format!("https://example.invalid/{name}"),
         }
     }
@@ -442,10 +459,10 @@ mod tests {
     fn a_failed_or_cancelled_ci_check_is_refused_naming_each() {
         let facts = Facts {
             checks: vec![
-                check("repo guards", "pass"),
-                check("fmt and clippy", "fail"),
-                check("cargo deny", "cancel"),
-                check("test (ubuntu-latest)", "pending"),
+                check("repo guards", Bucket::Pass),
+                check("fmt and clippy", Bucket::Fail),
+                check("cargo deny", Bucket::Cancel),
+                check("test (ubuntu-latest)", Bucket::Pending),
             ],
             ..ready()
         };
@@ -465,7 +482,7 @@ mod tests {
     #[test]
     fn an_earlier_mac_gate_failure_does_not_block_a_rerun() {
         let facts = Facts {
-            checks: vec![check(CONTEXT, "fail")],
+            checks: vec![check(CONTEXT, Bucket::Fail)],
             ..ready()
         };
         assert_eq!(refusals(COMMIT, &facts), Vec::<String>::new());
