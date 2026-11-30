@@ -8,10 +8,11 @@
 //!
 //! A Bash command counts as an edit of each tracked `.rs` file its text names, when the text
 //! also has a write form: `python3`, `sed -i`, `perl -pi` or `perl -i`, the word `tee`, or a
-//! `>` that is not `->`, `=>`, `>=`, `>&` or a redirect to `/dev/null`. #94's and #95's edits
-//! went through Bash, and the hook, then on Edit and Write only, never fired (#120). The text
-//! is not parsed as shell, so a command that names a file and writes elsewhere, or only
-//! prints the name through `python3`, counts too; the cost is one early suggestion. A
+//! `>` that is not `->`, `=>`, `>=`, `>&` or a redirect to `/dev/null`. #94's edits went
+//! through Bash, and the hook, then on Edit and Write only, never fired; most of #95's did too
+//! (#120). `xtask/hook.sh` runs it, and on Bash passes only a call whose JSON names `.rs`.
+//! The text is not parsed as shell, so a command that names a file and writes elsewhere, or
+//! only prints the name through `python3`, counts too; the cost is one early suggestion. A
 //! relative path is read from the repository root.
 //!
 //! A file outside the repository matches nothing. The `error_enum` trigger parses the file

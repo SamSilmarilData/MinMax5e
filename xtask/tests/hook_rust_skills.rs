@@ -95,7 +95,7 @@ fn a_bash_write_to_a_tracked_rs_file_suggests_its_skills() {
     assert_eq!(repo.bash("py", heredoc), [M05, M06]);
     assert_eq!(repo.bash("py", heredoc), NONE);
     let abs = repo.abs("crates/mm-engine/src/tape.rs");
-    for (session, command) in [
+    for (i, command) in [
         "sed -i '' 's/a/b/' crates/mm-engine/src/tape.rs".to_owned(),
         "perl -pi -e 's/\\ba\\b/b/' crates/mm-engine/src/tape.rs".to_owned(),
         format!("cat > {abs} <<'EOF'\npub struct Tape;\nEOF"),
@@ -105,7 +105,7 @@ fn a_bash_write_to_a_tracked_rs_file_suggests_its_skills() {
     .enumerate()
     {
         assert_eq!(
-            repo.bash(&format!("form-{session}"), command),
+            repo.bash(&format!("form-{i}"), command),
             [M05, M06],
             "{command}"
         );
@@ -318,7 +318,7 @@ fn the_settings_deny_exactly_the_skip_rules() {
 }
 
 #[test]
-fn the_settings_register_both_hooks() {
+fn the_settings_register_the_hooks() {
     let settings = settings();
     let pre = settings["hooks"]["PreToolUse"].as_array().unwrap();
     let command_for = |matcher: &str| -> Vec<String> {
@@ -334,16 +334,60 @@ fn the_settings_register_both_hooks() {
             .any(|c| c.ends_with("cargo xtask hook merge-guard")),
         "{bash:?}"
     );
+    // Bash filters on `.rs` in the wrapper, where a heredoc's body is visible.
     assert!(
         bash.iter()
-            .any(|c| c.contains("cargo xtask hook rust-skills")),
+            .any(|c| c.ends_with("/xtask/hook.sh rust-skills .rs")),
         "{bash:?}"
     );
     let edits = command_for("Edit|Write");
     assert!(
         edits
             .iter()
-            .any(|c| c.ends_with("cargo xtask hook rust-skills")),
+            .any(|c| c.ends_with("/xtask/hook.sh rust-skills")),
         "{edits:?}"
+    );
+}
+
+/// Runs `xtask/hook.sh` with `args` on `input`, as Claude Code runs it from this repository,
+/// with the session state under `tmp`.
+fn wrapper(args: &[&str], input: &Value, tmp: &TempTree) -> XtaskRun {
+    use std::io::Write as _;
+    let root = repo_root();
+    let mut child = std::process::Command::new(root.join("xtask/hook.sh"))
+        .args(args)
+        .env("CLAUDE_PROJECT_DIR", &root)
+        .env("TMPDIR", tmp.path())
+        .env_remove("CI")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let payload = json!({ "session_id": "wrapper", "tool_input": input });
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    XtaskRun(child.wait_with_output().unwrap())
+}
+
+#[test]
+fn the_wrapper_skips_input_without_its_filter_and_passes_the_rest_to_xtask() {
+    let tmp = TempTree::new();
+    let tape = repo_root().join("crates/mm-engine/src/tape.rs");
+    let unrelated = json!({ "command": "git status" });
+    let run = wrapper(&["rust-skills", ".rs"], &unrelated, &tmp);
+    run.assert_ok();
+    assert!(run.stdout().is_empty(), "{}", run.stdout());
+
+    // The path is only in the heredoc's body, as in #95's edits.
+    let heredoc = format!("python3 - <<'EOF'\np = '{}'\nEOF", tape.display());
+    let command = json!({ "command": heredoc });
+    assert_eq!(
+        suggested(&wrapper(&["rust-skills", ".rs"], &command, &tmp)),
+        [M05]
     );
 }
