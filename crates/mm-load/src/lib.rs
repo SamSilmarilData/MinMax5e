@@ -78,10 +78,10 @@ pub trait FeaturesKind: Kind + private::Sealed {
 
     /// The pack's items of this kind, in load order.
     #[doc(hidden)]
-    fn defs<R>(pack: &Pack<R>) -> &Vec<FeaturesDef<Self::Record>>;
+    fn defs<R>(pack: &Pack<R>) -> &[FeaturesDef<Self::Record>];
 
     #[doc(hidden)]
-    fn defs_mut<R>(pack: &mut Pack<R>) -> &mut Vec<FeaturesDef<Self::Record>>;
+    fn defs_mut<R>(pack: &mut Pack<R>) -> &mut [FeaturesDef<Self::Record>];
 }
 
 /// A record that knows its Content ID.
@@ -120,11 +120,11 @@ macro_rules! features_kind {
         impl FeaturesKind for $kind {
             type Record = $record;
 
-            fn defs<R>(pack: &Pack<R>) -> &Vec<FeaturesDef<$record>> {
+            fn defs<R>(pack: &Pack<R>) -> &[FeaturesDef<$record>] {
                 &pack.$field
             }
 
-            fn defs_mut<R>(pack: &mut Pack<R>) -> &mut Vec<FeaturesDef<$record>> {
+            fn defs_mut<R>(pack: &mut Pack<R>) -> &mut [FeaturesDef<$record>] {
                 &mut pack.$field
             }
         }

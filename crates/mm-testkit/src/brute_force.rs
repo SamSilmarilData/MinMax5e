@@ -33,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mm_core::kind;
 use mm_core::query::Mode as QueryMode;
-use mm_core::records::{BackgroundRecord, FeatRecord, FeatSlot};
+use mm_core::records::{BackgroundRecord, ClassRecord, FeatRecord, FeatSlot};
 use mm_core::{Ability, AbilityScores, Build, ContentId, Fp, Loadout, Query, Ruleset, RulingSet};
 use mm_engine::{CombatKit, Engine, Evaluation, Mode, TapeCache};
 use mm_load::Pack;
@@ -46,68 +46,32 @@ pub const ABILITY_SCORE_MAX: i32 = 20;
 /// Every legal Build `query` ranges over in `pack`, sorted and each once (the module docs
 /// say what legal is).
 pub fn builds<R: Ruleset>(pack: &Pack<R>, query: &Query) -> Vec<Build> {
-    let mut found = BTreeSet::new();
     let level = usize::from(query.level);
-    for class in pack.classes() {
-        let class_id = &class.record.id;
-        if query
+    let mut found = BTreeSet::new();
+    let classes = pack.classes().iter().filter(|class| {
+        query
             .class
             .as_ref()
-            .is_some_and(|wanted| wanted != class_id)
-        {
-            continue;
-        }
-        let subclasses: Vec<Vec<ContentId>> = match class.record.subclass_level {
-            Some(at) if level >= usize::from(at) => pack
-                .subclasses()
-                .iter()
-                .filter(|sub| &sub.record.class == class_id)
-                .map(|sub| vec![sub.record.id.clone()])
-                .collect(),
-            _ => vec![Vec::new()],
-        };
-        let slots: Vec<&FeatSlot> = class
-            .record
-            .feat_slots
-            .iter()
-            .filter(|slot| usize::from(slot.level) <= level)
-            .collect();
-        for background in pack.features_defs::<kind::Background>() {
-            let background = &background.record;
-            let Some(origin_feat) = &background.feat else {
-                continue;
-            };
-            for base in &query.base_arrays {
-                for start in background_increases(background, *base) {
-                    let mut choices = Vec::new();
-                    take_feats(
-                        pack,
-                        &slots,
-                        &mut Path {
-                            taken: vec![origin_feat.clone()],
-                            scores: start,
-                        },
-                        &mut choices,
-                    );
-                    for (feats, abilities) in choices {
-                        for species in pack.features_defs::<kind::Species>() {
-                            for subclass in &subclasses {
-                                for weapon in pack.weapons() {
-                                    found.insert(Build {
-                                        species: species.record.id.clone(),
-                                        background: background.id.clone(),
-                                        origin_feat: origin_feat.clone(),
-                                        abilities,
-                                        levels: vec![class_id.clone(); level],
-                                        subclasses: subclass.clone(),
-                                        feats: feats.clone(),
-                                        loadout: Loadout {
-                                            main_hand: weapon.id.clone(),
-                                        },
-                                    });
-                                }
-                            }
-                        }
+            .is_none_or(|wanted| wanted == &class.record.id)
+    });
+    for class in classes {
+        let class = &class.record;
+        for picks in picks_for(pack, query, class) {
+            for subclass in subclass_choices(pack, class, level) {
+                for species in pack.features_defs::<kind::Species>() {
+                    for weapon in pack.weapons() {
+                        found.insert(Build {
+                            species: species.record.id.clone(),
+                            background: picks.background.clone(),
+                            origin_feat: picks.origin_feat.clone(),
+                            abilities: picks.abilities,
+                            levels: vec![class.id.clone(); level],
+                            subclasses: subclass.clone(),
+                            feats: picks.feats.clone(),
+                            loadout: Loadout {
+                                main_hand: weapon.id.clone(),
+                            },
+                        });
                     }
                 }
             }
@@ -117,6 +81,67 @@ pub fn builds<R: Ruleset>(pack: &Pack<R>, query: &Query) -> Vec<Build> {
         .into_iter()
         .filter(|build| meets(build, query))
         .collect()
+}
+
+/// The subclass choices of `class` at character `level`: one per subclass from its
+/// `subclass_level`, and none before.
+fn subclass_choices<R: Ruleset>(
+    pack: &Pack<R>,
+    class: &ClassRecord,
+    level: usize,
+) -> Vec<Vec<ContentId>> {
+    match class.subclass_level {
+        Some(at) if level >= usize::from(at) => pack
+            .subclasses()
+            .iter()
+            .filter(|sub| sub.record.class == class.id)
+            .map(|sub| vec![sub.record.id.clone()])
+            .collect(),
+        _ => vec![Vec::new()],
+    }
+}
+
+/// The picks besides species, subclass and weapon: a background, its Origin feat, the feats
+/// a class takes, and the scores they all leave.
+struct Picks {
+    background: ContentId,
+    origin_feat: ContentId,
+    feats: Vec<ContentId>,
+    abilities: AbilityScores,
+}
+
+/// Every legal choice of background, base array, increases and feats for `class` at the
+/// Query's level.
+fn picks_for<R: Ruleset>(pack: &Pack<R>, query: &Query, class: &ClassRecord) -> Vec<Picks> {
+    let slots: Vec<&FeatSlot> = class
+        .feat_slots
+        .iter()
+        .filter(|slot| slot.level <= query.level)
+        .collect();
+    let mut out = Vec::new();
+    for background in pack.features_defs::<kind::Background>() {
+        let background = &background.record;
+        let Some(origin_feat) = &background.feat else {
+            continue;
+        };
+        for base in &query.base_arrays {
+            for scores in background_increases(background, *base) {
+                let mut choices = Vec::new();
+                let mut path = Path {
+                    taken: vec![origin_feat.clone()],
+                    scores,
+                };
+                take_feats(pack, &slots, &mut path, &mut choices);
+                out.extend(choices.into_iter().map(|(feats, abilities)| Picks {
+                    background: background.id.clone(),
+                    origin_feat: origin_feat.clone(),
+                    feats,
+                    abilities,
+                }));
+            }
+        }
+    }
+    out
 }
 
 /// Whether `build` names every Content ID `query` requires and none it forbids.
