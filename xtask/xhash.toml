@@ -1,10 +1,13 @@
-# The fixture Builds `cargo xtask xhash` evaluates natively and under wasmtime, then
-# hashes (ADR-0050). The result must hash alike on both targets.
+# The fixed solve job set `cargo xtask xhash` runs natively and under wasmtime, then
+# hashes (ADR-0050). Each entry is run by `mm-testkit`'s `xhash-jobs`
+# (crates/mm-testkit/src/bin/xhash-jobs.rs); the results must hash alike on both targets.
 #
-# Every Build under crates/mm-testkit/fixtures/ (every .ron file in a builds/ directory,
-# test-only/builds/ included) must be listed here, as a [[build]] or as an [[exempt]]
-# with its reason; the xtask test `every_fixture_build_is_hashed_or_exempt` fails
-# otherwise. To add one, append an entry:
+# A [[build]] is a Screen Job of one fixture Build, run for Nova and then Sustained DPR on
+# the fixture pack under the Ruleset its Content IDs name (`TestRules` for a test-only
+# Build). Every Build under crates/mm-testkit/fixtures/ (every .ron file in a builds/
+# directory, test-only/builds/ included) must be listed here, as a [[build]] or as an
+# [[exempt]] with its reason; the xtask test `every_fixture_build_is_hashed_or_exempt`
+# fails otherwise. To add one, append an entry:
 #
 #   [[build]]
 #   path = "crates/mm-testkit/fixtures/builds/<name>.ron"  # relative to the repo root
@@ -13,14 +16,20 @@
 #   hp = 30                                                 # optional: the target's HP
 #   rulings = "crates/mm-testkit/fixtures/ruling-sets/<name>.ron"  # optional
 #
-# Each Build is evaluated with `mm-cli evaluate <path> [--assumptions <file>] [--ac <ac>]
-# [--hp <hp>] [--rulings <file>] --format ron` on the fixture pack,
-# `crates/mm-testkit/fixtures/pack`. With none of `assumptions`, `ac` and `hp`, the target
-# is the Encounter Baseline for the Build's level; without `rulings`, every Ruling takes
-# its default. The default `--mode` is `both`, so Nova and Sustained results are both
-# hashed. A Build may be listed more than once, with different flags. Adding or
-# reordering entries changes the hash; only agreement between the two targets matters,
-# not its value.
+# With none of `assumptions`, `ac` and `hp`, the target is the Encounter Baseline for the
+# Build's level, and `ac` and `hp` override the `assumptions` file; without
+# `rulings`, every Ruling takes its default.
+#
+# A [[query]] is every Job of a fixture Query's plan:
+#
+#   [[query]]
+#   path = "crates/mm-testkit/fixtures/queries/<name>.ron"
+#   ruleset = "test"  # optional: plan it under TestRules, its Content IDs mirrored
+#   rulings = "crates/mm-testkit/fixtures/ruling-sets/<name>.ron"  # optional
+#
+# An entry may be listed more than once, with different flags. Adding or reordering
+# entries changes the hash; only agreement between the two targets matters, not its
+# value.
 
 [[build]]
 path = "crates/mm-testkit/fixtures/builds/warrior-1.ron"
@@ -57,9 +66,27 @@ path = "crates/mm-testkit/fixtures/builds/crusader-5-sideblade.ron"
 [[build]]
 path = "crates/mm-testkit/fixtures/builds/warrior-1-sideblade.ron"
 
-# Builds left out of the hash. `xhash` skips them.
-
-[[exempt]]
+[[build]]
 path = "crates/mm-testkit/fixtures/test-only/builds/striker-1.ron"
-reason = """TestRules-only content, and xhash evaluates through mm-cli, which loads the 2024 \
-Ruleset; #74 records the missing hash route."""
+
+[[query]]
+path = "crates/mm-testkit/fixtures/queries/l5-nova-ac15-warrior.ron"
+
+[[query]]
+path = "crates/mm-testkit/fixtures/queries/l8-sustained-ac17.ron"
+
+[[query]]
+path = "crates/mm-testkit/fixtures/queries/l5-nova-ac15-warrior.ron"
+ruleset = "test"
+
+[[query]]
+path = "crates/mm-testkit/fixtures/queries/l5-nova-ac15-warrior.ron"
+rulings = "crates/mm-testkit/fixtures/ruling-sets/hew-with-pb.ron"
+
+# Builds left out of the hash, each with its reason, as:
+#
+#   [[exempt]]
+#   path = "crates/mm-testkit/fixtures/builds/<name>.ron"
+#   reason = "why it cannot be hashed"
+#
+# None is exempt.

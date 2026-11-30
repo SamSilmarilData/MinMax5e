@@ -13,6 +13,7 @@ mm-dice = { path = "../mm-dice" }
 mm-engine = { path = "../mm-engine" }
 mm-load = { path = "../mm-load" }
 mm-rules-2024 = { path = "../mm-rules-2024" }
+mm-solver = { path = "../mm-solver" }
 ron.workspace = true
 serde.workspace = true
 num-bigint.workspace = true

@@ -1,0 +1,152 @@
+//! `mm-cli solve` as a process (spec #89, seam 1; #99).
+
+mod common;
+
+use std::process::{Command, Output};
+
+use common::{stderr_of_failure, stdout_of};
+use mm_core::{Build, RulingSet};
+use mm_rules_2024::Rules2024;
+use mm_testkit::{brute_force, fixtures};
+use serde::Deserialize;
+
+/// Runs `mm-cli solve <args>… --pack-dir <the fixture pack>`.
+fn solve(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mm-cli"))
+        .arg("solve")
+        .args(args)
+        .arg("--pack-dir")
+        .arg(fixtures::dir().join("pack"))
+        .output()
+        .expect("mm-cli runs")
+}
+
+/// The path of the fixture Query `name`.
+fn query_path(name: &str) -> String {
+    let path = fixtures::dir().join("queries").join(format!("{name}.ron"));
+    path.to_str().expect("a UTF-8 path").to_owned()
+}
+
+/// What the tests read back from `solve --format ron`.
+#[derive(Debug, Deserialize)]
+struct Solved {
+    ranked: Vec<Shown>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Shown {
+    build: Build,
+    dpr: f64,
+}
+
+fn solved(ron: &str) -> Solved {
+    ron::Options::default()
+        .from_str(ron)
+        .expect("the result parses")
+}
+
+#[test]
+fn the_headline_querys_result_is_snapshotted_and_is_brute_forces_top_3() {
+    let name = "l8-sustained-ac17";
+    let ron = stdout_of(&solve(&[&query_path(name), "--format", "ron"]));
+    insta::assert_snapshot!(name, ron);
+
+    let query = fixtures::query(name);
+    let pack = fixtures::pack::<Rules2024>();
+    let expected = brute_force::ranked(
+        brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
+        &query,
+    );
+    let shown = solved(&ron).ranked;
+    assert_eq!(shown.len(), 3);
+    for (got, want) in shown.iter().zip(&expected) {
+        assert_eq!(got.build, want.build);
+        // RON prints the shortest text that reads back as the same f64.
+        assert_eq!(got.dpr.to_bits(), want.dpr(&query).to_bits());
+    }
+}
+
+#[test]
+fn with_no_file_the_flags_and_defaults_make_the_headline_query() {
+    // The headline Query's target HP is the Encounter Baseline's at CR 8, and its base
+    // arrays, day and Nova horizon are the defaults.
+    let from_flags = solve(&[
+        "--level",
+        "8",
+        "--mode",
+        "sustained",
+        "--ac",
+        "17",
+        "--format",
+        "ron",
+    ]);
+    let from_file = solve(&[&query_path("l8-sustained-ac17"), "--format", "ron"]);
+    assert_eq!(stdout_of(&from_flags), stdout_of(&from_file));
+}
+
+#[test]
+fn flags_override_the_query_file() {
+    // The headline file made into the level-5 warrior Query by flags. Its HP stays the
+    // file's, which no figure `--format ron` prints depends on.
+    let overridden = solve(&[
+        &query_path("l8-sustained-ac17"),
+        "--level",
+        "5",
+        "--class",
+        "2024:class/test-warrior|tst",
+        "--mode",
+        "nova",
+        "--ac",
+        "15",
+        "--forbid",
+        "2024:species/test-starborn|tst",
+        "--top",
+        "5",
+        "--format",
+        "ron",
+    ]);
+    let file = solve(&[
+        &query_path("l5-nova-ac15-warrior"),
+        "--top",
+        "5",
+        "--format",
+        "ron",
+    ]);
+    let overridden = stdout_of(&overridden);
+    assert_eq!(overridden, stdout_of(&file));
+    assert_eq!(solved(&overridden).ranked.len(), 5);
+}
+
+#[test]
+fn the_text_output_names_the_scope_the_grid_point_and_the_rulings_read() {
+    let text = stdout_of(&solve(&[&query_path("l5-nova-ac15-warrior")]));
+    for line in [
+        "Solve: level 5, 2024:class/test-warrior|tst, single-class Builds only, ranked by Nova DPR",
+        "Grid point: AC 15, 95 HP, no advantage, no resistance",
+        "Rulings read: R-TST-HEW-BONUS = attack-action-only",
+        "QueryFp ",
+    ] {
+        assert!(text.contains(line), "{line:?} missing from:\n{text}");
+    }
+    assert_eq!(text.matches("\n#").count(), 3, "{text}");
+}
+
+#[test]
+fn advantage_and_resistance_are_refused_until_the_pool_covers_the_grid() {
+    for flags in [
+        &["--adv", "adv"][..],
+        &["--adv", "dis"],
+        &["--resist"],
+        &["--resist", "on"],
+    ] {
+        let mut args = vec!["--level", "1"];
+        args.extend(flags);
+        let error = stderr_of_failure(&solve(&args));
+        assert!(
+            error.contains("no advantage and no resistance"),
+            "{flags:?}: {error}"
+        );
+    }
+    let accepted = solve(&["--level", "1", "--adv", "none", "--resist", "off"]);
+    stdout_of(&accepted);
+}

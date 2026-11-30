@@ -1,0 +1,326 @@
+//! `mm-cli solve`: find the best single-class Builds for a Query (spec #89, S1, #99).
+//!
+//! The Query is the `query.ron` file if one is given, or else the defaults below; each
+//! flag then overrides what either gives. Every flag has a default:
+//!
+//! - `--level`: 1;
+//! - `--class`: any class in the pack;
+//! - `--mode`: `sustained`;
+//! - `--ac` and `--hp`: the Encounter Baseline's at CR = the level (ADR-0024);
+//! - `--adv`: `none`; `--resist`: `off` (`--resist` alone means `on`);
+//! - `--require` and `--forbid`: none; given, they replace the file's lists;
+//! - the base arrays, which no flag sets: the standard array placed for Str first and for
+//!   Dex first;
+//! - the Adventuring Day Model and the Nova horizon: the defaults `evaluate` uses;
+//! - `--top`: 3; `--rulings`: every Ruling at the pack's default.
+//!
+//! Without a file, the target comes from the Encounter Baseline at the level, after
+//! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
+//! `evaluate` does, and runs [`mm_solver::solve`] on the `Inline` executor. Until the
+//! Candidate pool covers the Encounter grid (spec #89, S4), a Solve with advantage,
+//! disadvantage or resistance is refused.
+
+use std::fmt::Write as _;
+use std::num::{NonZeroU32, NonZeroUsize};
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use clap::ValueEnum;
+use mm_core::query::Mode;
+use mm_core::{
+    AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Query, Resistance,
+    RulingSet,
+};
+use mm_rules_2024::Rules2024;
+use mm_solver::{Options, Ranked, SolveResult};
+
+use crate::{Format, load_pack, read_rulings};
+
+#[derive(Debug, clap::Args)]
+pub struct SolveArgs {
+    /// A Query file (RON); the flags below override it.
+    query: Option<PathBuf>,
+    /// The character level of every Build. Defaults to 1.
+    #[arg(long)]
+    level: Option<u8>,
+    /// The one class every Build takes, by Content ID. Defaults to any class in the pack.
+    #[arg(long, value_parser = ContentId::parse)]
+    class: Option<ContentId>,
+    /// The DPR to rank by: Nova over the Nova horizon, or Sustained over the Adventuring
+    /// Day Model. Defaults to Sustained.
+    #[arg(long, value_enum)]
+    mode: Option<ModeArg>,
+    /// The target's Armor Class. Defaults to the Encounter Baseline's for the level.
+    #[arg(long)]
+    ac: Option<i32>,
+    /// The target's hit points. Defaults to the Encounter Baseline's for the level.
+    #[arg(long)]
+    hp: Option<NonZeroU32>,
+    /// Whether attack rolls have disadvantage, advantage or neither. Defaults to none.
+    #[arg(long, value_enum)]
+    adv: Option<AdvArg>,
+    /// Whether the target resists the damage dealt. Defaults to off.
+    #[arg(long, value_enum, num_args = 0..=1, default_missing_value = "on")]
+    resist: Option<ResistArg>,
+    /// A Content ID every Build must name. Repeatable; replaces the file's list.
+    #[arg(long, value_parser = ContentId::parse)]
+    require: Vec<ContentId>,
+    /// A Content ID no Build may name. Repeatable; replaces the file's list.
+    #[arg(long, value_parser = ContentId::parse)]
+    forbid: Vec<ContentId>,
+    /// How many Builds to show.
+    #[arg(long, default_value_t = Options::default().top)]
+    top: NonZeroUsize,
+    /// A Ruling Set file (RON): a map from Ruling id to the option chosen. Rulings it
+    /// does not name take the pack's default.
+    #[arg(long)]
+    rulings: Option<PathBuf>,
+    /// A directory of records and encodings to load into the pack. Repeatable.
+    #[arg(long = "pack-dir")]
+    pack_dirs: Vec<PathBuf>,
+    /// The output format.
+    #[arg(long, value_enum, default_value_t = Format::Text)]
+    format: Format,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ModeArg {
+    Nova,
+    Sustained,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum AdvArg {
+    Dis,
+    None,
+    Adv,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ResistArg {
+    Off,
+    On,
+}
+
+/// The level a Query without a file or `--level` asks for.
+const DEFAULT_LEVEL: u8 = 1;
+
+/// The base arrays a Query without a file starts from: the standard array (15, 14, 13,
+/// 12, 10, 8) placed for Str first and for Dex first.
+const DEFAULT_BASE_ARRAYS: [AbilityScores; 2] = [
+    AbilityScores {
+        str: 15,
+        dex: 13,
+        con: 14,
+        int: 8,
+        wis: 12,
+        cha: 10,
+    },
+    AbilityScores {
+        str: 12,
+        dex: 15,
+        con: 14,
+        int: 10,
+        wis: 13,
+        cha: 8,
+    },
+];
+
+pub fn solve(args: &SolveArgs) -> Result<String> {
+    let query = resolve(args)?;
+    let options = Options {
+        top: args.top,
+        rulings: match &args.rulings {
+            Some(path) => read_rulings(path)?,
+            None => RulingSet::default(),
+        },
+        ..Options::default()
+    };
+    let pack = load_pack::<Rules2024>(&args.pack_dirs)?;
+    let result = mm_solver::solve(&pack, &query, &options).context("solving the Query")?;
+    match args.format {
+        Format::Text => Ok(render_text(&query, &result)),
+        Format::Ron => {
+            let mut ron = ron::ser::to_string_pretty(&result, ron::ser::PrettyConfig::default())
+                .context("serialising the Solve's result")?;
+            ron.push('\n');
+            Ok(ron)
+        }
+    }
+}
+
+/// The Query file, or the defaults, with the flags on top.
+fn resolve(args: &SolveArgs) -> Result<Query> {
+    let mut query = match &args.query {
+        Some(path) => read_query(path)?,
+        None => defaults(args.level.unwrap_or(DEFAULT_LEVEL), args.ac, args.hp)?,
+    };
+    if let Some(level) = args.level {
+        query.level = level;
+    }
+    if let Some(class) = &args.class {
+        query.class = Some(class.clone());
+    }
+    if let Some(mode) = args.mode {
+        query.mode = match mode {
+            ModeArg::Nova => Mode::Nova,
+            ModeArg::Sustained => Mode::Sustained,
+        };
+    }
+    let profile = &mut query.assumptions.encounter_profile;
+    if let Some(ac) = args.ac {
+        profile.target_ac = ac;
+    }
+    if let Some(hp) = args.hp {
+        profile.target_hp = hp;
+    }
+    if let Some(adv) = args.adv {
+        query.advantage = match adv {
+            AdvArg::Dis => AdvantageState::Disadvantage,
+            AdvArg::None => AdvantageState::Normal,
+            AdvArg::Adv => AdvantageState::Advantage,
+        };
+    }
+    if let Some(resist) = args.resist {
+        query.resistance = match resist {
+            ResistArg::Off => Resistance::Off,
+            ResistArg::On => Resistance::On,
+        };
+    }
+    if !args.require.is_empty() {
+        query.require.clone_from(&args.require);
+    }
+    if !args.forbid.is_empty() {
+        query.forbid.clone_from(&args.forbid);
+    }
+    Ok(query)
+}
+
+/// The Query in the RON file at `path`.
+fn read_query(path: &Path) -> Result<Query> {
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    ron::Options::default()
+        .from_str(&text)
+        .with_context(|| format!("parsing the Query in {}", path.display()))
+}
+
+/// The Query with no file: the defaults at `level`, against the Encounter Baseline unless
+/// both `ac` and `hp` are given.
+fn defaults(level: u8, ac: Option<i32>, hp: Option<NonZeroU32>) -> Result<Query> {
+    let assumptions = match (ac, hp) {
+        (Some(target_ac), Some(target_hp)) => AssumptionSet::against(EncounterProfile {
+            target_ac,
+            target_hp,
+        }),
+        _ => AssumptionSet::baseline(level.into())
+            .context("the level has no default target; give --ac and --hp")?,
+    };
+    Ok(Query {
+        level,
+        class: None,
+        require: Vec::new(),
+        forbid: Vec::new(),
+        base_arrays: DEFAULT_BASE_ARRAYS.to_vec(),
+        mode: Mode::Sustained,
+        assumptions,
+        advantage: AdvantageState::Normal,
+        resistance: Resistance::Off,
+    })
+}
+
+fn render_text(query: &Query, result: &SolveResult) -> String {
+    let mut out = String::new();
+    let class = query
+        .class
+        .as_ref()
+        .map_or_else(|| "any class".to_owned(), ToString::to_string);
+    let mode = match query.mode {
+        Mode::Nova => "Nova DPR",
+        Mode::Sustained => "Sustained DPR",
+    };
+    let EncounterProfile {
+        target_ac,
+        target_hp,
+    } = query.assumptions.encounter_profile;
+    let _ = writeln!(
+        out,
+        "Solve: level {}, {class}, single-class Builds only, ranked by {mode}",
+        query.level
+    );
+    let _ = writeln!(
+        out,
+        "Grid point: AC {target_ac}, {target_hp} HP, {}, {}",
+        match query.advantage {
+            AdvantageState::Disadvantage => "disadvantage",
+            AdvantageState::Normal => "no advantage",
+            AdvantageState::Advantage => "advantage",
+        },
+        match query.resistance {
+            Resistance::Off => "no resistance",
+            Resistance::On => "resistance",
+        }
+    );
+    let _ = writeln!(
+        out,
+        "Every Build of the space screened (no join, no bounds); top {}:",
+        result.ranked.len()
+    );
+    for (i, ranked) in result.ranked.iter().enumerate() {
+        render_ranked(&mut out, i + 1, ranked);
+    }
+    let _ = writeln!(out, "QueryFp {}", query.fp());
+    out
+}
+
+/// One shown Build: its figures, its choices and the Rulings it read.
+fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
+    let band = &ranked.band;
+    let _ = writeln!(
+        out,
+        "#{rank}  E {:.3}  SD {:.3}  p10 {:.1}  p50 {:.1}  p90 {:.1}  Floor {:.1}",
+        ranked.dpr, ranked.sd, band.p10, band.p50, band.p90, band.floor
+    );
+    let build = &ranked.build;
+    let class = build
+        .levels
+        .first()
+        .map_or_else(String::new, ToString::to_string);
+    let mut class = format!("{class} {}", build.level());
+    for subclass in &build.subclasses {
+        let _ = write!(class, ", {subclass}");
+    }
+    let _ = writeln!(out, "    class      {class}");
+    let _ = writeln!(out, "    species    {}", build.species);
+    let _ = writeln!(
+        out,
+        "    background {} with {}",
+        build.background, build.origin_feat
+    );
+    let a = &build.abilities;
+    let _ = writeln!(
+        out,
+        "    abilities  Str {} Dex {} Con {} Int {} Wis {} Cha {}",
+        a.str, a.dex, a.con, a.int, a.wis, a.cha
+    );
+    let feats: Vec<String> = build.feats.iter().map(ToString::to_string).collect();
+    let feats = if feats.is_empty() {
+        "none".to_owned()
+    } else {
+        feats.join(", ")
+    };
+    let _ = writeln!(out, "    feats      {feats}");
+    let _ = writeln!(out, "    weapon     {}", build.loadout.main_hand);
+    let read: Vec<String> = ranked
+        .rulings
+        .chosen
+        .iter()
+        .map(|(id, option)| format!("{id} = {option}"))
+        .collect();
+    let read = if read.is_empty() {
+        "none".to_owned()
+    } else {
+        read.join(", ")
+    };
+    let _ = writeln!(out, "    Rulings read: {read}");
+}

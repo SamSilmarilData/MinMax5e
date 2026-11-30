@@ -97,7 +97,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo xtask stale` | local only | Not a guard: finds each phrase given in the tracked text files, even where a line or comment wraps it, and fails if any is found; with `--issues`, in the open issues' bodies and comments too, through `gh`. For the old wording of a concept a diff changed (CLAUDE.md's "Before review"). Reads the working tree |
 | `cargo xtask amendments` | local only | Each dated amendment on the branch's ticket (the number its name starts with, or `--issue`) is linked from a commit message since the merge base with `main`, as [`CODING_STANDARDS.md`](CODING_STANDARDS.md)'s "Deviations travel with their record" asks; reads the ticket through `gh`, so CI does not run it (CLAUDE.md's "Before review") |
 | `cargo xtask mac-gate` | owner's Mac; local only | A pull request's macOS gate, run on its head at close-out: `cargo test --workspace`, `xhash` and its ignored tests on aarch64 macOS, in a clean worktree of the commit, with the wasmtime `ci.yml` pins. Posts the `mac-gate` commit status, which branch protection on `main` requires, to the commit it tested. Its module doc, `xtask/src/mac_gate.rs`, holds its scope and when it refuses to run |
-| `cargo xtask xhash` | local (`mac-gate`) + CI on main | Evaluation gives the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH. The hashed fixture Builds are listed in `xtask/xhash.toml`, which says how to add one |
+| `cargo xtask xhash` | local (`mac-gate`) + CI on main | Solve Jobs give the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH. The fixed job set, every fixture Build and the fixture Queries' plans, is listed in `xtask/xhash.toml`, which says how to add to it |
 | `cargo run -p mm-cli -- validate-packs` | CI | The 2024 Ruleset's embedded encodings load cleanly |
 | `cargo deny check` | CI | Advisories, licences and banned crates (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)) |
 | `PROPTEST_CASES=2000 cargo test --workspace` | scheduled | The proptests at 2000 cases, against CI's 256 (why: [`CODING_STANDARDS.md`](CODING_STANDARDS.md), "Generate the case; don't filter for it") |
@@ -119,12 +119,13 @@ Snapshot tests use [insta](https://insta.rs). After a deliberate change in outpu
 | `mm-core` | The shared vocabulary: Rulesets, Content IDs, the Effect DSL, records, Builds and fingerprints |
 | `mm-load` | Loads records and RON encodings into a Rules Pack for one Ruleset |
 | `mm-engine` | Compiles a Build into a Combat Kit and evaluates it exactly over AC lanes |
+| `mm-solver` | Solves a Query: plans it into Jobs, runs them and merges their results |
 | `mm-rules-2024` | The 2024 Ruleset: its economy and its embedded encodings |
-| `mm-cli` | The command-line shell |
-| `mm-testkit` | Test oracles and synthetic fixtures, used only from integration tests |
+| `mm-cli` | The command-line shell: `evaluate`, `solve` and `validate-packs` |
+| `mm-testkit` | Test oracles and synthetic fixtures, used only from integration tests, and `xhash-jobs`, the runner `cargo xtask xhash` hashes |
 | `xtask` | The repo guards and the cross-target hash |
 
-The rest of the crate map (`mm-solver`, `mm-import`, `mm-app-core`, `mm-gui`, `mm-worker` and others) arrives with the build-order step that needs it.
+The rest of the crate map (`mm-import`, `mm-app-core`, `mm-gui`, `mm-worker` and others) arrives with the build-order step that needs it.
 
 ### Planned architecture
 

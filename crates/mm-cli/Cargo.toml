@@ -1,7 +1,7 @@
 [package]
 name = "mm-cli"
 version = "0.0.0"
-description = "The command-line shell: evaluate a Build on a Rules Pack."
+description = "The command-line shell: evaluate a Build, or solve for the best Builds, on a Rules Pack."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -11,6 +11,7 @@ publish.workspace = true
 mm-core = { path = "../mm-core" }
 mm-load = { path = "../mm-load" }
 mm-engine = { path = "../mm-engine" }
+mm-solver = { path = "../mm-solver" }
 mm-rules-2024 = { path = "../mm-rules-2024" }
 anyhow.workspace = true
 clap.workspace = true

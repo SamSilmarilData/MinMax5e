@@ -1,8 +1,8 @@
 //! `cargo xtask xhash` as a process (ADR-0050).
 //!
-//! The process tests build `mm-cli` twice and need `wasmtime` on PATH, so they are
-//! `#[ignore]`d in the ordinary test run. `cargo xtask mac-gate` runs them with `--ignored` on
-//! the owner's Mac for a pull request, and CI's macOS test job on `main`.
+//! The process tests build `mm-testkit`'s `xhash-jobs` twice and need `wasmtime` on PATH,
+//! so they are `#[ignore]`d in the ordinary test run. `cargo xtask mac-gate` runs them with
+//! `--ignored` on the owner's Mac for a pull request, and CI's macOS test job on `main`.
 //! The hashed-set test needs neither and runs everywhere.
 
 #![allow(
@@ -31,7 +31,7 @@ fn hashes(stdout: &str) -> (String, String) {
 }
 
 #[test]
-#[ignore = "builds mm-cli for two targets and needs wasmtime; mac-gate and CI on main run it"]
+#[ignore = "builds xhash-jobs for two targets and needs wasmtime; mac-gate and CI on main run it"]
 fn native_and_wasm_hash_alike_and_xhash_passes() {
     let run = xtask(&["xhash"]);
     run.assert_ok();
@@ -41,7 +41,7 @@ fn native_and_wasm_hash_alike_and_xhash_passes() {
 }
 
 #[test]
-#[ignore = "builds mm-cli for two targets and needs wasmtime; mac-gate and CI on main run it"]
+#[ignore = "builds xhash-jobs for two targets and needs wasmtime; mac-gate and CI on main run it"]
 fn a_mismatch_fails_with_exit_code_1_and_prints_both_hashes() {
     let run = xtask(&["xhash", "--mismatch"]);
     // 1 means the hashes differ; 2 would mean xhash itself could not run.

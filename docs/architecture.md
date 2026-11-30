@@ -372,6 +372,8 @@ pub enum Job {
 - **The incumbent is a hint.** A stale hint prunes less but never prunes wrongly (pruning is strict, `bound < hint`). On the web the hint travels by message, which costs work, not correctness.
 - **Job size is 10–30 ms** (ADR-0040's web amendment). Use per-thread scratch for tape values (`map_init`): the spike's per-call allocation is what limited small-kit scaling to 4.3× [measured].
 
+> *Amended 2026-12-01 ([#99](https://github.com/SamSilmarilData/MinMax5e/issues/99#issuecomment-7294982808)):* S1 builds the sketch above with these differences, recorded in ADR-0050's amendment of this date: `plan` also takes `Options` (Job size, top K, Ruling Set); `run_job` takes `&mut SolveCtx` and no hint until S3's bounds; `chunk_ix` is a `usize`; `snapshot` returns a `SolveResult`; and the one `Job` variant is `Screen { builds }`, a block of Builds, until S2's join gives kits for `Screen { shape, kits }` to range over.
+
 ### 6.2 Executors [measured where stated]
 
 | Executor | Where | Notes |
@@ -381,6 +383,8 @@ pub enum Job {
 | `WorkerPool` | web (friends) | coordinator + N compute + interactive workers; postcard over transferable `ArrayBuffer`s; one compiled `WebAssembly.Module` (ADR-0045); 1.0–1.5× native per core [measured, Cranelift proxy] |
 
 ADR-0037's snapshot test becomes `Inline` = `Rayon(N)` = `WorkerPool(N)`, plus a **cross-target result hash**: the same fixed synthetic job set must hash to the same value on native and `wasm32` (research 13 §4 does exactly this). Until `mm-solver` exists, `cargo xtask xhash` hashes fixture Build evaluations instead (ADR-0050, amended 2026-11-28).
+
+> *Amended 2026-12-01 ([#99](https://github.com/SamSilmarilData/MinMax5e/issues/99#issuecomment-7294982808)):* `mm-solver` exists, and `xhash` now hashes a fixed solve job set, `xtask/xhash.toml`, run by `mm-testkit`'s `xhash-jobs` (ADR-0050's amendment of this date).
 
 **What is deterministic, and what is not** [design, after Gurobi and Rapier]:
 

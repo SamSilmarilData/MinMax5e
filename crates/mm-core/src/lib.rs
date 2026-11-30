@@ -39,7 +39,7 @@ pub use build::{Ability, AbilityScores, Build, BuildError, Loadout};
 pub use citation::{Citation, SourceTier};
 pub use fp::{Fp, FpHasher};
 pub use id::{ContentId, ContentIdError, Id};
-pub use query::Query;
+pub use query::{AdvantageState, Query, Resistance};
 pub use ruleset::{ActionEconomy, Refresh, ResourceDecl, Ruleset};
 pub use ruling::{
     Ruling, RulingError, RulingId, RulingIdError, RulingOption, RulingOptionId,
