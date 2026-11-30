@@ -90,6 +90,22 @@ fn read_blobs<'a>(root: &Path, objects: impl Iterator<Item = &'a str>) -> Result
     Ok(blobs)
 }
 
+/// Every tracked file of the repository at `root`, with its contents in the working tree,
+/// staged or not. A tracked file deleted from the working tree is left out.
+pub fn working_files(root: &Path) -> Result<Vec<RepoFile>> {
+    let mut paths = ls_files(root, &[])?;
+    // A conflicted path appears once per stage.
+    paths.dedup();
+    let mut files = Vec::new();
+    for path in paths {
+        // A submodule is a directory, and a deleted file is gone: neither reads.
+        if let Ok(contents) = std::fs::read(root.join(&path)) {
+            files.push(RepoFile { path, contents });
+        }
+    }
+    Ok(files)
+}
+
 /// Files in the working tree that git neither tracks nor ignores, with their contents.
 pub fn untracked_files(root: &Path) -> Result<Vec<RepoFile>> {
     let mut files = Vec::new();

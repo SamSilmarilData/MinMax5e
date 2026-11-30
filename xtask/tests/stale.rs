@@ -74,3 +74,82 @@ fn files_that_are_not_text_are_skipped() {
     tree.track("b.bin", b"one root\0".as_slice());
     stale(&tree, &["one root"]).assert_ok();
 }
+
+#[test]
+fn a_tracked_file_is_read_as_it_stands_in_the_working_tree_staged_or_not() {
+    // #94: right after an edit, the search reported text the edit had already changed.
+    let tree = TempTree::git();
+    tree.track("a.rs", "/// Only `reduced: false` is supported.\n");
+    tree.write("a.rs", "/// The reduced Tape is supported.\n");
+    stale(&tree, &["reduced: false"]).assert_ok();
+    stale(&tree, &["reduced Tape"]).assert_fails_with(&["a.rs:1"]);
+}
+
+#[test]
+fn a_tracked_file_deleted_from_the_working_tree_is_skipped() {
+    let tree = TempTree::git();
+    tree.track("a.md", "one root\n");
+    std::fs::remove_file(tree.path().join("a.md")).unwrap();
+    stale(&tree, &["one root"]).assert_ok();
+}
+
+#[test]
+fn an_untracked_file_is_not_searched() {
+    let tree = TempTree::git();
+    tree.track("a.md", "nothing\n");
+    tree.write("b.md", "one root\n");
+    stale(&tree, &["one root"]).assert_ok();
+}
+
+/// Open issues as `gh issue list --json number,body,comments` gives them, written into `tree`
+/// as `issues.json` and searched with `--issues-json`, in place of asking `gh`.
+fn stale_with_issues(tree: &TempTree, issues: &str, phrases: &[&str]) -> common::XtaskRun {
+    tree.write("issues.json", issues);
+    let root = tree.path().to_str().unwrap();
+    let json = tree.path().join("issues.json");
+    let mut args = vec![
+        "stale",
+        "--root",
+        root,
+        "--issues-json",
+        json.to_str().unwrap(),
+    ];
+    args.extend_from_slice(phrases);
+    xtask(&args)
+}
+
+/// #92's heads-up on #95, which #94 made untrue, wrapped as a comment wraps it.
+const ISSUES: &str = r###"[
+  {"number": 95, "body": "## Current criteria\n\n- [ ] Turn Plan from PolicyRecord\n", "comments": [
+    {"body": "*Amended:* `Tape::backward` now returns `Values`,\nindexed by `NodeIx`.", "url": "https://github.com/o/r/issues/95#issuecomment-1"}
+  ]},
+  {"number": 96, "body": "Replay every path\nof the Tape.", "comments": []}
+]"###;
+
+#[test]
+fn with_issues_a_phrase_in_an_issue_comment_is_found_at_the_comment_and_its_line() {
+    let tree = TempTree::git();
+    tree.track("a.md", "nothing\n");
+    stale_with_issues(&tree, ISSUES, &["returns `Values`, indexed by `NodeIx`"]).assert_fails_with(
+        &[
+            "https://github.com/o/r/issues/95#issuecomment-1:1",
+            "[stale]",
+        ],
+    );
+}
+
+#[test]
+fn with_issues_a_phrase_in_an_issue_body_is_found_at_the_issue_and_its_line() {
+    let tree = TempTree::git();
+    tree.track("a.md", "nothing\n");
+    stale_with_issues(&tree, ISSUES, &["every path of the Tape"]).assert_fails_with(&["#96:1"]);
+    stale_with_issues(&tree, ISSUES, &["Turn Plan"]).assert_fails_with(&["#95:3"]);
+}
+
+#[test]
+fn with_issues_the_tracked_files_are_still_searched() {
+    let tree = TempTree::git();
+    tree.track("a.md", "one root\n");
+    stale_with_issues(&tree, ISSUES, &["one root"]).assert_fails_with(&["a.md:1"]);
+    stale_with_issues(&tree, ISSUES, &["nowhere at all"]).assert_ok();
+}

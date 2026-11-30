@@ -9,16 +9,27 @@
 //! reported at the line it starts on, with that line. Finding a phrase fails, since the
 //! search is for wording that should be gone.
 //!
+//! It reads the working tree, staged or not, since it runs mid-edit, before a commit: read
+//! from the index, as the pre-commit guards are, it reported text an edit had already changed
+//! until the edit was staged (#94). A file git does not track is not searched.
+//!
+//! With `--issues` it searches the open issues too, through `gh`: each body, reported as
+//! `#<n>:<line>`, and each comment, reported at its URL and line. A heads-up on another
+//! ticket can state what a diff made untrue, as #92's on #95 and #96 did after #94. Closed
+//! issues are the record and are not searched.
+//!
 //! A file that is not UTF-8, or holds a NUL byte, is not text and is skipped. Matching is
 //! case-sensitive. A wrap inside a word, or at other markup (a `>` quote, a `-` list
 //! marker), is not folded.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
-use anyhow::{Result, bail};
+use anyhow::{Context as _, Result, bail};
+use serde::Deserialize;
 
 use crate::Outcome;
-use crate::git::tracked_files;
+use crate::git::working_files;
 use crate::report::{Check as _, Report, at_line};
 
 /// The command's name, as its subcommand and its report give it.
@@ -38,36 +49,115 @@ impl crate::report::Check for Check {
     }
 }
 
-/// Searches every tracked text file in the repository at `root` for each of `phrases`.
-pub fn run(root: &Path, phrases: &[String]) -> Result<Outcome> {
+/// Where the open issues come from, when they are searched too.
+#[derive(Debug, Clone)]
+pub enum Issues {
+    /// `gh issue list`, run in the repository.
+    Gh,
+    /// A file holding what `gh issue list --json number,body,comments` prints, for tests.
+    Json(PathBuf),
+}
+
+/// One open issue, as `gh issue list --json number,body,comments` gives it.
+#[derive(Debug, Deserialize)]
+struct Issue {
+    number: u32,
+    body: String,
+    comments: Vec<Comment>,
+}
+
+/// A comment on an issue: its text, and the URL it is reported at.
+#[derive(Debug, Deserialize)]
+struct Comment {
+    body: String,
+    url: String,
+}
+
+/// The most open issues `gh issue list` is asked for: more than this repository has.
+const ISSUE_LIMIT: &str = "1000";
+
+/// Searches every tracked text file in the repository at `root`, as it stands in the working
+/// tree, for each of `phrases`; and the bodies and comments of the open issues, if `issues`
+/// says where they come from. An issue body is reported as `#<n>:<line>`, and a comment at
+/// its URL.
+pub fn run(root: &Path, phrases: &[String], issues: Option<&Issues>) -> Result<Outcome> {
     let phrases: Vec<String> = phrases.iter().map(|phrase| fold(phrase)).collect();
     if phrases.iter().any(String::is_empty) {
         bail!("{NAME}: a phrase must have a word in it");
     }
     let mut report = Report::new(NAME);
     let mut searched = 0;
-    for file in tracked_files(root)? {
-        let Some(text) = Text::of(&file.contents) else {
-            continue;
-        };
-        searched += 1;
-        for phrase in &phrases {
-            for (at, _) in text.joined.match_indices(phrase.as_str()) {
-                let index = text.line_at(at);
-                report.push(Check::Stale.problem(
-                    at_line(&file.path, index),
-                    format!("\"{phrase}\": {}", text.lines[index].trim()),
-                ));
+    for file in working_files(root)? {
+        if search(&mut report, &phrases, &file.path, &file.contents) {
+            searched += 1;
+        }
+    }
+    let mut issue_count = 0;
+    if let Some(issues) = issues {
+        for issue in open_issues(root, issues)? {
+            issue_count += 1;
+            let at = format!("#{}", issue.number);
+            search(&mut report, &phrases, &at, issue.body.as_bytes());
+            for comment in &issue.comments {
+                search(&mut report, &phrases, &comment.url, comment.body.as_bytes());
             }
         }
     }
+    let issues_searched = if issues.is_some() {
+        format!(" or {issue_count} open issue(s)")
+    } else {
+        String::new()
+    };
     Ok(report.finish(
         &format!(
-            "{} phrase(s) found in none of {searched} tracked text file(s)",
+            "{} phrase(s) found in none of {searched} tracked text file(s){issues_searched}",
             phrases.len()
         ),
         "Update or amend each statement of the old wording.",
     ))
+}
+
+/// Reports each of `phrases` in `contents`, found at `at`; whether `contents` is text, and
+/// so was searched.
+fn search(report: &mut Report<Check>, phrases: &[String], at: &str, contents: &[u8]) -> bool {
+    let Some(text) = Text::of(contents) else {
+        return false;
+    };
+    for phrase in phrases {
+        for (start, _) in text.joined.match_indices(phrase.as_str()) {
+            let index = text.line_at(start);
+            report.push(Check::Stale.problem(
+                at_line(at, index),
+                format!("\"{phrase}\": {}", text.lines[index].trim()),
+            ));
+        }
+    }
+    true
+}
+
+/// The open issues, from `gh` run at `root` or from a file.
+fn open_issues(root: &Path, issues: &Issues) -> Result<Vec<Issue>> {
+    let json = match issues {
+        Issues::Json(path) => {
+            std::fs::read(path).with_context(|| format!("{NAME}: reading {}", path.display()))?
+        }
+        Issues::Gh => {
+            let output = Command::new("gh")
+                .args(["issue", "list", "--state", "open", "--limit", ISSUE_LIMIT])
+                .args(["--json", "number,body,comments"])
+                .current_dir(root)
+                .output()
+                .with_context(|| format!("{NAME}: running gh issue list"))?;
+            if !output.status.success() {
+                bail!(
+                    "{NAME}: gh issue list failed: {}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                );
+            }
+            output.stdout
+        }
+    };
+    serde_json::from_slice(&json).with_context(|| format!("{NAME}: reading the open issues"))
 }
 
 /// `text` with every run of whitespace made one space, and none at either end.

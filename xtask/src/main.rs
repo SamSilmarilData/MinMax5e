@@ -13,6 +13,7 @@ mod git;
 mod glossary;
 mod hook;
 mod leak;
+mod proptest_seeds;
 mod report;
 mod snapshot_header;
 mod stale;
@@ -88,15 +89,33 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
-    /// Find each phrase in the tracked text files, as staged, even where a line or comment
-    /// wraps it; fails if any is found. For the old wording of a concept a diff changed.
+    /// Find each phrase in the tracked text files, as they stand in the working tree, even
+    /// where a line or comment wraps it; fails if any is found. For the old wording of a
+    /// concept a diff changed.
     Stale {
         /// The git working tree to search; defaults to this repository.
         #[arg(long)]
         root: Option<PathBuf>,
+        /// Search the bodies and comments of the open issues too, through `gh`.
+        #[arg(long)]
+        issues: bool,
+        /// Read the open issues from this file, as `gh issue list --json number,body,comments`
+        /// prints them, in place of `gh`; implies `--issues`. For tests.
+        #[arg(long, hide = true)]
+        issues_json: Option<PathBuf>,
         /// The phrases to search for, each matched with its spacing folded.
         #[arg(required = true)]
         phrases: Vec<String>,
+    },
+    /// Check that the staged changes touch no proptest seed file the commit message does not
+    /// name: the `commit-msg` hook's guard.
+    ProptestSeeds {
+        /// The git working tree to check; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// The file holding the commit message, as git passes it to `commit-msg`.
+        #[arg(long)]
+        message_file: PathBuf,
     },
     /// Check that every crate but the native CLI and xtask builds for
     /// wasm32-unknown-unknown (ADR-0042), and that simd128 reaches both wasm targets.
@@ -136,7 +155,21 @@ fn main() -> ExitCode {
         Command::Tolerance { root } => tolerance::run(&root.unwrap_or_else(repo_root)),
         Command::CommentWidth { root } => comment_width::run(&root.unwrap_or_else(repo_root)),
         Command::SnapshotHeader { root } => snapshot_header::run(&root.unwrap_or_else(repo_root)),
-        Command::Stale { root, phrases } => stale::run(&root.unwrap_or_else(repo_root), &phrases),
+        Command::Stale {
+            root,
+            issues,
+            issues_json,
+            phrases,
+        } => {
+            let issues = match issues_json {
+                Some(path) => Some(stale::Issues::Json(path)),
+                None => issues.then_some(stale::Issues::Gh),
+            };
+            stale::run(&root.unwrap_or_else(repo_root), &phrases, issues.as_ref())
+        }
+        Command::ProptestSeeds { root, message_file } => {
+            proptest_seeds::run(&root.unwrap_or_else(repo_root), &message_file)
+        }
         Command::Wasm { manifest_path } => {
             wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
         }
@@ -180,7 +213,8 @@ mod tests {
     use clap::CommandFactory as _;
 
     use super::{
-        Cli, adr, comment_width, deps, glossary, leak, snapshot_header, stale, tolerance, wasm,
+        Cli, adr, comment_width, deps, glossary, leak, proptest_seeds, snapshot_header, stale,
+        tolerance, wasm,
     };
 
     #[test]
@@ -192,6 +226,7 @@ mod tests {
             deps::NAME,
             glossary::NAME,
             leak::NAME,
+            proptest_seeds::NAME,
             snapshot_header::NAME,
             stale::NAME,
             tolerance::NAME,

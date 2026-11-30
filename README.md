@@ -68,7 +68,7 @@ The design is written up:
 
 The toolchain is pinned in `rust-toolchain.toml` (Rust 1.100.0, with the `wasm32-unknown-unknown` and `wasm32-wasip1` targets); rustup installs it on first use.
 
-Enable the pre-commit hook once per clone. Before every commit it runs `cargo xtask check`, the fast guards below, on what the commit records:
+Enable the git hooks once per clone. Before every commit the pre-commit hook runs `cargo xtask check`, the fast guards below, on what the commit records, and the commit-msg hook runs `cargo xtask proptest-seeds` against the message:
 
 ```sh
 git config core.hooksPath .githooks
@@ -80,6 +80,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 |---|---|---|
 | `cargo xtask check` | hook; local only | Runs the guards marked _check_, in the table's order, stopping at the first failure and naming it. `wasm` runs only when a staged change touches the build configuration (`touches_build_configuration` in `xtask/src/wasm.rs`) |
 | `cargo xtask hook` | Claude Code hook; local only | `merge-guard` denies a `gh pr merge` that follows anything but `&&`, or whose required checks are failing, unreported, or pending with no `&&`-joined `gh pr checks --watch` gating it. `rust-skills` names the rust-skills that `xtask/rust-skills.toml` maps to a file, on its first edit in a session. Both are registered in `.claude/settings.json` |
+| `cargo xtask proptest-seeds` | commit-msg hook; local only | A commit changes a `*.proptest-regressions` file only when its message names the file's path, so the seeds a hand-made mutation saves stay out ([`docs/agents/mutation-testing.md`](docs/agents/mutation-testing.md)). Reads staged paths |
 | `cargo fmt --all --check` | check, CI | Formatting |
 | `cargo xtask leak-scan` | check, CI | No upstream rules data in tracked files ([ADR-0028](docs/adr/0028-no-upstream-bytes-in-public-repo.md)). Exemptions, each with a reason, live in `xtask/leak-allow.toml`. Reads staged contents |
 | `cargo xtask comment-width` | check, CI | No comment in a tracked Rust file is wider than 100 columns, rustfmt's width for code, which stable rustfmt does not apply to comments. Reads staged contents |
@@ -90,7 +91,7 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo xtask deps` | check, CI | The crate dependency rules of [ADR-0034](docs/adr/0034-cargo-workspace.md), against `cargo metadata` |
 | `cargo xtask wasm` | check (on a build change), CI | Every crate but `mm-cli` and `xtask` builds for `wasm32-unknown-unknown` ([ADR-0042](docs/adr/0042-web-build-kept-possible.md)), and `.cargo/config.toml`'s simd128 reaches both wasm targets |
 | `cargo clippy --workspace --all-targets` | CI | Lints, as `-D warnings` |
-| `cargo xtask stale` | local only | Not a guard: finds each phrase given in the tracked text files, even where a line or comment wraps it, and fails if any is found. For the old wording of a concept a diff changed (CLAUDE.md's "Before review") |
+| `cargo xtask stale` | local only | Not a guard: finds each phrase given in the tracked text files, even where a line or comment wraps it, and fails if any is found; with `--issues`, in the open issues' bodies and comments too, through `gh`. For the old wording of a concept a diff changed (CLAUDE.md's "Before review"). Reads the working tree |
 | `cargo xtask xhash` | CI (macOS) | Evaluation gives the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH. The hashed fixture Builds are listed in `xtask/xhash.toml`, which says how to add one |
 | `cargo run -p mm-cli -- validate-packs` | CI | The 2024 Ruleset's embedded encodings load cleanly |
 | `cargo deny check` | CI | Advisories, licences and banned crates (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)) |
