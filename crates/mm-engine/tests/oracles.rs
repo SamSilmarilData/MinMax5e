@@ -193,8 +193,9 @@ fn rounds<T>(by_encounter: &[Vec<T>]) -> Vec<usize> {
 }
 
 /// A day of three encounters of two rounds, a short rest after the first: every boundary
-/// kind, in half the default day's rounds. On the default day the exact pass over
-/// crusader-5's plain Tape takes about 30 s per AC with optimisation; on this one, 4 s.
+/// kind, in half the default day's rounds. Measured once on the owner's machine, with
+/// optimisation, and unpinned: the exact pass over crusader-5's plain Tape takes about
+/// 30 s per AC on the default day, and 4 s on this one.
 fn short_day() -> Horizons {
     let n = |n| NonZeroU32::new(n).expect("not zero");
     Horizons {

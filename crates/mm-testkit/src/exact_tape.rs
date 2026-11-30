@@ -35,6 +35,14 @@ pub struct ExactMoments {
 }
 
 impl ExactMoments {
+    /// Nothing still to come.
+    fn zero() -> ExactMoments {
+        ExactMoments {
+            mean: Ratio::zero(),
+            second: Ratio::zero(),
+        }
+    }
+
     fn of(pmf: &ExactPmf) -> ExactMoments {
         ExactMoments {
             mean: pmf.mean(),
@@ -52,16 +60,52 @@ impl ExactMoments {
     }
 }
 
-/// An exact damage term's distribution by outcome, in `Outcome::ALL` order.
+/// A value per outcome, in `Outcome::ALL` order.
 type ByOutcome<T> = [T; 3];
+
+/// A value per damage term of a kit's Kit Params, looked up by [`Term`].
+#[derive(Debug)]
+struct ByTerm<T> {
+    rows: Vec<ByOutcome<T>>,
+    /// Per rider, per entry of `RiderParams::by_level`.
+    riders: Vec<Vec<ByOutcome<T>>>,
+}
+
+impl<T> ByTerm<T> {
+    fn get(&self, term: Term) -> &T {
+        match term {
+            Term::Row { row, outcome } => &self.rows[usize::from(row)][index_of(outcome)],
+            Term::Rider {
+                rider,
+                slot,
+                outcome,
+            } => {
+                // Entry 0 for no slot, `level − 1` for a slot of that level.
+                let entry = slot.map_or(0, |level| usize::from(level) - 1);
+                &self.riders[usize::from(rider)][entry][index_of(outcome)]
+            }
+        }
+    }
+
+    fn map<U>(&self, f: impl Fn(&T) -> U) -> ByTerm<U> {
+        let by_outcome =
+            |values: &ByOutcome<T>| -> ByOutcome<U> { std::array::from_fn(|i| f(&values[i])) };
+        ByTerm {
+            rows: self.rows.iter().map(by_outcome).collect(),
+            riders: self
+                .riders
+                .iter()
+                .map(|entries| entries.iter().map(by_outcome).collect())
+                .collect(),
+        }
+    }
+}
 
 /// The terms of a kit's Kit Params, read exactly: what both the backward and forward
 /// passes read.
 #[derive(Debug)]
 struct Terms {
-    rows: Vec<ByOutcome<ExactPmf>>,
-    /// Per rider, per entry of `RiderParams::by_level`.
-    riders: Vec<Vec<ByOutcome<ExactPmf>>>,
+    damage: ByTerm<ExactPmf>,
     /// Per row, the exact odds by outcome at each Lane, without and with advantage.
     odds: Vec<[AcLanes<ByOutcome<Ratio>>; 2]>,
 }
@@ -70,22 +114,24 @@ impl Terms {
     fn new(params: &KitParams) -> Terms {
         let exact = |miss, hit, crit| [miss, hit, crit].map(ExactPmf::of_float);
         Terms {
-            rows: params
-                .rows
-                .iter()
-                .map(|row| exact(&row.miss, &row.hit, &row.crit))
-                .collect(),
-            riders: params
-                .riders
-                .iter()
-                .map(|rider| {
-                    rider
-                        .by_level
-                        .iter()
-                        .map(|damage| exact(&damage.miss, &damage.hit, &damage.crit))
-                        .collect()
-                })
-                .collect(),
+            damage: ByTerm {
+                rows: params
+                    .rows
+                    .iter()
+                    .map(|row| exact(&row.miss, &row.hit, &row.crit))
+                    .collect(),
+                riders: params
+                    .riders
+                    .iter()
+                    .map(|rider| {
+                        rider
+                            .by_level
+                            .iter()
+                            .map(|damage| exact(&damage.miss, &damage.hit, &damage.crit))
+                            .collect()
+                    })
+                    .collect(),
+            },
             odds: params
                 .rows
                 .iter()
@@ -105,17 +151,6 @@ impl Terms {
         }
     }
 
-    fn term(&self, term: Term) -> &ExactPmf {
-        match term {
-            Term::Row { row, outcome } => &self.rows[usize::from(row)][index_of(outcome)],
-            Term::Rider {
-                rider,
-                slot,
-                outcome,
-            } => &self.riders[usize::from(rider)][entry_of(slot)][index_of(outcome)],
-        }
-    }
-
     fn odds(&self, row: u8, advantage: bool, ac: i32) -> &ByOutcome<Ratio> {
         &self.odds[usize::from(row)][usize::from(advantage)][ac]
     }
@@ -126,6 +161,10 @@ fn index_of(outcome: Outcome) -> usize {
         .iter()
         .position(|&o| o == outcome)
         .expect("every outcome is in Outcome::ALL")
+}
+
+fn one() -> Ratio {
+    Ratio::from_integer(BigInt::from(1))
 }
 
 /// `Tape × Rational`: the Moments algebra's backward pass in exact arithmetic, at every
@@ -139,9 +178,8 @@ fn index_of(outcome: Outcome) -> usize {
 #[derive(Debug)]
 pub struct Rational {
     terms: Terms,
-    /// The exact moments of each term, by the same indices as `terms`.
-    rows: Vec<ByOutcome<ExactMoments>>,
-    riders: Vec<Vec<ByOutcome<ExactMoments>>>,
+    /// The exact moments of each term's damage.
+    moments: ByTerm<ExactMoments>,
     /// The Policy followed at each `Decide` node; None to take the exact optimum.
     policy: Option<Policy>,
 }
@@ -151,16 +189,8 @@ impl Rational {
     /// `Decide` node.
     pub fn new(params: &KitParams) -> Rational {
         let terms = Terms::new(params);
-        let moments = |pmfs: &ByOutcome<ExactPmf>| -> ByOutcome<ExactMoments> {
-            std::array::from_fn(|i| ExactMoments::of(&pmfs[i]))
-        };
         Rational {
-            rows: terms.rows.iter().map(moments).collect(),
-            riders: terms
-                .riders
-                .iter()
-                .map(|entries| entries.iter().map(moments).collect())
-                .collect(),
+            moments: terms.damage.map(ExactMoments::of),
             terms,
             policy: None,
         }
@@ -174,33 +204,19 @@ impl Rational {
             ..Rational::new(params)
         }
     }
-
-    fn term(&self, term: Term) -> &ExactMoments {
-        match term {
-            Term::Row { row, outcome } => &self.rows[usize::from(row)][index_of(outcome)],
-            Term::Rider {
-                rider,
-                slot,
-                outcome,
-            } => &self.riders[usize::from(rider)][entry_of(slot)][index_of(outcome)],
-        }
-    }
 }
 
 impl Algebra for Rational {
     type Value = AcLanes<ExactMoments>;
 
     fn leaf(&self) -> Self::Value {
-        AcLanes::from_fn(|_| ExactMoments {
-            mean: Ratio::zero(),
-            second: Ratio::zero(),
-        })
+        AcLanes::from_fn(|_| ExactMoments::zero())
     }
 
     fn edge(&self, terms: &[Term], to: &Self::Value) -> Self::Value {
         AcLanes::from_fn(|ac| {
             terms.iter().fold(to[ac].clone(), |rest, &term| {
-                rest.add_independent(self.term(term))
+                rest.add_independent(self.moments.get(term))
             })
         })
     }
@@ -212,10 +228,7 @@ impl Algebra for Rational {
     fn chance(&self, row: u8, advantage: bool, outcomes: [Self::Value; 3]) -> Self::Value {
         AcLanes::from_fn(|ac| {
             let odds = self.terms.odds(row, advantage, ac);
-            let mut mixed = ExactMoments {
-                mean: Ratio::zero(),
-                second: Ratio::zero(),
-            };
+            let mut mixed = ExactMoments::zero();
             for (p, outcome) in odds.iter().zip(&outcomes) {
                 mixed.mean += p * &outcome[ac].mean;
                 mixed.second += p * &outcome[ac].second;
@@ -241,12 +254,6 @@ impl Algebra for Rational {
             options[choice][ac].clone()
         })
     }
-}
-
-/// The entry of `RiderParams::by_level` a rider step spending a slot of level `slot` reads:
-/// 0 for no slot, `level − 1` for a slot.
-fn entry_of(slot: Option<u8>) -> usize {
-    slot.map_or(0, |level| usize::from(level) - 1)
 }
 
 /// What an exact forward pass gives at one Lane, as `tape::Forward` does.
@@ -323,8 +330,7 @@ pub fn forward(
 
 /// Every share added together.
 fn total(shares: &[(NodeIx, ExactPmf)]) -> ExactPmf {
-    let one = Ratio::from_integer(BigInt::from(1));
-    let all: Vec<(Ratio, &ExactPmf)> = shares.iter().map(|(_, d)| (one.clone(), d)).collect();
+    let all: Vec<(Ratio, &ExactPmf)> = shares.iter().map(|(_, d)| (one(), d)).collect();
     ExactPmf::mix(&all)
 }
 
@@ -356,7 +362,7 @@ impl Pass<'_> {
                     .policy
                     .choice(node, self.ac)
                     .expect("the Policy chose at every Decide node");
-                vec![(Ratio::from_integer(BigInt::from(1)), &edges[choice])]
+                vec![(one(), &edges[choice])]
             }
         }
     }
@@ -401,7 +407,9 @@ impl Pass<'_> {
                     .tape
                     .terms(edge)
                     .iter()
-                    .fold(so_far.clone(), |d, &term| d.convolve(self.terms.term(term)));
+                    .fold(so_far.clone(), |d, &term| {
+                        d.convolve(self.terms.damage.get(term))
+                    });
                 add(&mut held, edge.to(), ExactPmf::mix(&[(weight, &along)]));
                 let left = parents.get_mut(&edge.to()).expect("counted above");
                 *left -= 1;
@@ -416,9 +424,8 @@ impl Pass<'_> {
 
 /// Adds `share` to what `node` holds.
 fn add(held: &mut HashMap<NodeIx, ExactPmf>, node: NodeIx, share: ExactPmf) {
-    let one = Ratio::from_integer(BigInt::from(1));
     let merged = match held.remove(&node) {
-        Some(before) => ExactPmf::mix(&[(one.clone(), &before), (one, &share)]),
+        Some(before) => ExactPmf::mix(&[(one(), &before), (one(), &share)]),
         None => share,
     };
     held.insert(node, merged);

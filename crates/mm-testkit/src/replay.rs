@@ -188,6 +188,8 @@ pub enum TapeFault {
         recorded: Offer,
         allowed: Offer,
     },
+    /// The Tape has no root for `day`, a horizon its shape supports.
+    NoRoot { day: AdventuringDayModel },
     /// The edge out of boundary node `node` deals damage, which crossing never does.
     CrossingDeals {
         day: AdventuringDayModel,
@@ -221,6 +223,7 @@ impl fmt::Display for TapeFault {
                 f,
                 "{day:?}, round {round}: {node:?} at {state:?} offers {recorded:?}, where {allowed:?} is allowed"
             ),
+            TapeFault::NoRoot { day } => write!(f, "{day:?}: the Tape has no root"),
             TapeFault::CrossingDeals { day, round, node } => write!(
                 f,
                 "{day:?}, round {round}: crossing out of {node:?} deals damage"
@@ -253,7 +256,7 @@ impl fmt::Display for TapeFault {
 pub fn replay_tape(shape: &KitShape, tape: &Tape, traced: Traced) -> Result<(), Box<TapeFault>> {
     for day in shape.horizons.days() {
         let Some(root) = tape.root(&day) else {
-            continue;
+            return Err(Box::new(TapeFault::NoRoot { day }));
         };
         let start = traced.turn_start(shape, &day, 0, TurnState::start(shape));
         let mut seen = HashSet::new();

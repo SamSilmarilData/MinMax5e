@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-30 ([#96](https://github.com/SamSilmarilData/MinMax5e/issues/96#issuecomment-7282295371)):* **The replay test that keeps the tape a recording of `legal_steps`/`apply` runs on the unreduced Tape,** plain and canonical. Reduction bypasses each pass-through `Decide` and keeps one merged node's steps, so a reduced Tape's paths do not replay; it is held to the unreduced Tape by its roots' values instead (ADR-0056's amendment of this date).
+
 > *Amended 2026-11-30 ([#95](https://github.com/SamSilmarilData/MinMax5e/issues/95#issuecomment-7278960019)):* **The node kinds gain `Boundary`,** an ended turn before the day's end, whose one edge crosses to the next turn's start, so round and encounter ends are nodes an algebra sees. **Reduction is bit-identical for the backward values (E and E²), not for the Pmf pass:** merged nodes reorder its sums. So `evaluate` also traces the plain, unreduced Tape for the Pmf pass and the Round 1 Turn Plan, beside the Screen tape; why is in `crates/mm-engine/src/tape/pmf.rs`.
 
 > *Amended 2026-11-29 (#24):* **A Combat Kit also carries Kit Labels:** a name for each row and rider of its shape, so a Turn Plan can be shown in words. They are neither shape nor params. No result depends on them, so neither fingerprint covers them, and two Builds that differ only in feature names still share a `ShapeKey`.
