@@ -1,5 +1,5 @@
 //! The Monte Carlo oracle (ADR-0056): sampled days of combat, the differential reference
-//! for the interpreter's moments.
+//! for the moments `evaluate` gives on each engine, the interpreter and the Tape.
 //!
 //! It walks the public [`turn`](mm_engine::turn) state machine under the Policy the
 //! interpreter recorded ([`Exploration::policy`]), and shares none of the interpreter's

@@ -523,8 +523,10 @@ Differential checks; the spike has already run each one marked with a result:
 | To-hit / AC duality | E(to-hit + 1, AC) | E(to-hit, AC − 1) | bit-exact |
 | Metamorphic relations | any evaluation | the relation itself | 0 violations in ~57k checks |
 | Script rule cost | Occupancy under the rule | brute-force rule evaluation | to do |
-| Exact arithmetic | `Tape × Pmf`/`Moments` | `Tape × Rational` | to do (step 4) |
-| Legality | every tape path | `apply` replay | to do (step 4) |
+| Exact arithmetic | `Tape × Pmf`/`Moments` | `Tape × Rational` | done (step 4, #96) |
+| Legality | every tape path | `apply` replay | done (step 4, #96) |
+
+> *Amended 2026-11-30 ([#96](https://github.com/SamSilmarilData/MinMax5e/issues/96#issuecomment-7282295371)):* the two step-4 rows are done, in `mm-testkit`. `Tape × Rational` (`exact_tape`) checks `Tape × Moments` on every Tape, plain and canonical, reduced and not: E against the exact optimum, and E and E² under the Policy the float pass recorded, since options can tie in E exactly and differ in E². An exact forward pass checks `Tape × Pmf` under that Policy on the plain Tape, over a shorter day than the default. The legality replay (`replay::replay_tape`) runs on the unreduced Tapes only, since a reduced Tape's paths do not replay by design (ADR-0047). The golden, relation and Monte Carlo tests run on both the interpreter and the default Tape (`mm_testkit::evaluation`). Each check's argument is in its module doc.
 
 - **Synthetic mini-corpus.** CI never fetches the corpus (ADR-0028), so `mm-testkit` ships a small corpus in 5e.tools *shape* with invented content (`Test Blade|TST`, `"_fixture": "synthetic"`). The whole pipeline (import → pack → solve → snapshot) runs in CI on it.
 - **Proptest strategies** generate random Kit Shapes, ResourceDecls and Params for every row of the table above.

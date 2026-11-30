@@ -4,6 +4,8 @@
 //! The kit is the crusader's in miniature: two Attack-action attacks a turn, a smite that
 //! spends the Bonus Action and a slot once per turn, two level-1 slots spent one a turn,
 //! and a crit that offers a Bonus Action attack.
+//!
+//! Each test that calls `evaluate` runs on both engines (`mm_testkit::evaluation`).
 
 use mm_core::effect::{Cost, Limit, Stage};
 use std::num::NonZeroU32;
@@ -15,6 +17,7 @@ use mm_engine::{
     AttackSource, Branch, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, Mode,
     OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape, TurnPlan,
 };
+use mm_testkit::evaluation::on_each_engine;
 
 const ATTACK: Step = Step::Attack { row: 0 };
 const BONUS_ATTACK: Step = Step::Attack { row: 1 };
@@ -177,8 +180,9 @@ fn an_illegal_step_on_any_branch_is_found() {
     );
 }
 
-/// The Round 1 Turn Plan of `kit` in `mode` at AC 16, over one-round encounters.
-fn round_1_plan(kit: &CombatKit, mode: Mode) -> TurnPlan {
+/// The Round 1 Turn Plan of `kit` in `mode` at AC 16, over one-round encounters, on
+/// `engine`.
+fn round_1_plan(engine: Engine, kit: &CombatKit, mode: Mode) -> TurnPlan {
     let assumptions = AssumptionSet {
         nova_rounds: NonZeroU32::MIN,
         ..AssumptionSet::against(EncounterProfile {
@@ -186,7 +190,7 @@ fn round_1_plan(kit: &CombatKit, mode: Mode) -> TurnPlan {
             target_hp: NonZeroU32::MIN,
         })
     };
-    let evaluation = mm_engine::evaluate(kit, &assumptions, mode, Engine::default());
+    let evaluation = mm_engine::evaluate(kit, &assumptions, mode, engine);
     let result = match mode {
         Mode::Nova => evaluation.nova,
         Mode::Sustained | Mode::Both => evaluation.sustained,
@@ -214,52 +218,58 @@ fn roll(steps: &[Step], miss: TurnPlan, hit: TurnPlan, crit: TurnPlan) -> TurnPl
 
 #[test]
 fn the_round_1_plan_holds_the_one_slot_after_a_first_hit_and_spends_it_on_a_crit() {
-    // One slot, two attacks, no offered attack: smite.rs works the choices by hand. After
-    // a first-attack hit, holding the slot (10.5) beats smiting (10); a crit smites (20);
-    // the second attack smites whatever connects if the slot is left.
-    let mut kit = kit();
-    kit.shape.rows[0].crit_offers = None;
-    kit.shape.slots.per_level = vec![1];
-    let end = || path(&[Step::EndTurn]);
-    let smite_and_end = || path(&[SMITE_1, Step::EndTurn]);
-    let second = || roll(&[ATTACK], end(), smite_and_end(), smite_and_end());
-    let expected = roll(
-        &[ATTACK],
-        second(),
-        second(),
-        roll(&[SMITE_1, ATTACK], end(), end(), end()),
-    );
-    assert_eq!(round_1_plan(&kit, Mode::Nova), expected);
+    on_each_engine(|engine| {
+        // One slot, two attacks, no offered attack: smite.rs works the choices by hand. After
+        // a first-attack hit, holding the slot (10.5) beats smiting (10); a crit smites (20);
+        // the second attack smites whatever connects if the slot is left.
+        let mut kit = kit();
+        kit.shape.rows[0].crit_offers = None;
+        kit.shape.slots.per_level = vec![1];
+        let end = || path(&[Step::EndTurn]);
+        let smite_and_end = || path(&[SMITE_1, Step::EndTurn]);
+        let second = || roll(&[ATTACK], end(), smite_and_end(), smite_and_end());
+        let expected = roll(
+            &[ATTACK],
+            second(),
+            second(),
+            roll(&[SMITE_1, ATTACK], end(), end(), end()),
+        );
+        assert_eq!(round_1_plan(engine, &kit, Mode::Nova), expected);
+    });
 }
 
 #[test]
 fn sustained_holds_the_one_slot_on_a_round_1_hit_where_nova_spends_it() {
-    // One attack a turn and one slot. Over Nova's one round, a hit has nothing to hold the
-    // slot for, so it smites. Over the Sustained day of 12 rounds, holding it for a crit
-    // in the 11 attacks left is worth more than 10, at least 20 · (1 − (18/20)^11) ≈ 13.7,
-    // so a hit holds it and only a crit smites.
-    let mut kit = kit();
-    kit.shape.attacks_per_action = 1;
-    kit.shape.rows[0].crit_offers = None;
-    kit.shape.slots.per_level = vec![1];
-    let end = || path(&[Step::EndTurn]);
-    let smite_and_end = || path(&[SMITE_1, Step::EndTurn]);
-    assert_eq!(
-        round_1_plan(&kit, Mode::Nova),
-        roll(&[ATTACK], end(), smite_and_end(), smite_and_end())
-    );
-    assert_eq!(
-        round_1_plan(&kit, Mode::Sustained),
-        roll(&[ATTACK], end(), end(), smite_and_end())
-    );
+    on_each_engine(|engine| {
+        // One attack a turn and one slot. Over Nova's one round, a hit has nothing to hold the
+        // slot for, so it smites. Over the Sustained day of 12 rounds, holding it for a crit
+        // in the 11 attacks left is worth more than 10, at least 20 · (1 − (18/20)^11) ≈ 13.7,
+        // so a hit holds it and only a crit smites.
+        let mut kit = kit();
+        kit.shape.attacks_per_action = 1;
+        kit.shape.rows[0].crit_offers = None;
+        kit.shape.slots.per_level = vec![1];
+        let end = || path(&[Step::EndTurn]);
+        let smite_and_end = || path(&[SMITE_1, Step::EndTurn]);
+        assert_eq!(
+            round_1_plan(engine, &kit, Mode::Nova),
+            roll(&[ATTACK], end(), smite_and_end(), smite_and_end())
+        );
+        assert_eq!(
+            round_1_plan(engine, &kit, Mode::Sustained),
+            roll(&[ATTACK], end(), end(), smite_and_end())
+        );
+    });
 }
 
 #[test]
 fn the_plan_evaluate_gives_validates() {
-    for mode in [Mode::Nova, Mode::Sustained] {
-        assert_eq!(
-            mm_engine::validate(&kit(), &round_1_plan(&kit(), mode)),
-            Ok(())
-        );
-    }
+    on_each_engine(|engine| {
+        for mode in [Mode::Nova, Mode::Sustained] {
+            assert_eq!(
+                mm_engine::validate(&kit(), &round_1_plan(engine, &kit(), mode)),
+                Ok(())
+            );
+        }
+    });
 }

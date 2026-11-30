@@ -5,11 +5,17 @@
 //!   (ADR-0023).
 //! - [`monte_carlo`]: the seeded Monte Carlo oracle, sampled days over the public turn state
 //!   machine under the interpreter's recorded Policy, with the in-tree
-//!   [`SplitMix64`](monte_carlo::SplitMix64) generator; the reference for the interpreter's
-//!   moments (ADR-0056).
-//! - [`replay`]: the replay oracle, every path the interpreter explores sent through
-//!   `turn::apply` (ADR-0012).
-//! - [`day`]: the Adventuring Day Model's boundaries, as both oracles cross them.
+//!   [`SplitMix64`](monte_carlo::SplitMix64) generator; the reference for the moments
+//!   `evaluate` gives on each engine (ADR-0056).
+//! - [`exact_tape`]: `Tape × Rational`, the Moments algebra in exact arithmetic, and an
+//!   exact forward pass under a recorded Policy: the oracles for the Tape's Moments and Pmf
+//!   passes (architecture §9).
+//! - [`replay`]: the replay oracles, every path the interpreter explores and every path of
+//!   an unreduced Tape sent through `turn::apply` (ADR-0012).
+//! - [`evaluation`]: the engines every `evaluate` test runs on, the interpreter and the
+//!   default Tape, and the AC-Lane lookup those tests share.
+//! - [`day`]: the Adventuring Day Model's boundaries, as the Monte Carlo and both replay
+//!   oracles cross them.
 //! - [`fixtures`]: where the synthetic fixtures live (source `tst`, ADR-0028), and each
 //!   fixture Build compiled on the fixture pack under the 2024 Ruleset, or mirrored under
 //!   another Ruleset's prefix ([`fixtures::kit_under`]), with any Ruling Set
@@ -32,8 +38,9 @@
 //!
 //! Most of this crate is tested from the crate it checks, since its tests run it against
 //! that crate: the relation catalogue and `strategy` in `crates/mm-engine/tests/relations.rs`,
-//! the Monte Carlo and replay oracles in `crates/mm-engine/tests/oracles.rs`, and
-//! [`rational`] in `crates/mm-dice/tests/oracle.rs`. A test that needs only this crate goes in
+//! the Monte Carlo, interpreter replay and [`exact_tape`] oracles in
+//! `crates/mm-engine/tests/oracles.rs`, the Tape replay in `crates/mm-engine/tests/tape.rs`,
+//! and [`rational`] in `crates/mm-dice/tests/oracle.rs`. A test that needs only this crate goes in
 //! `crates/mm-testkit/tests/`, as `splitmix.rs` does.
 //!
 //! A test file there that uses `strategy` or proptest needs its own `[[test]]` entry in this
@@ -44,6 +51,8 @@
 //! proptest`.
 
 pub mod day;
+pub mod evaluation;
+pub mod exact_tape;
 pub mod fixtures;
 pub mod keys;
 pub mod monte_carlo;

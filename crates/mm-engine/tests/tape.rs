@@ -12,13 +12,15 @@ use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, AssumptionSet, EncounterProfile, Refresh, RulingSet};
 use mm_dice::Pmf;
 use mm_engine::tape::{self, NodeIx, NodeKind, Tape};
-use mm_engine::turn::{self, Boundary, Outcome, Step, TurnState};
+use mm_engine::turn::{self, TurnState};
 use mm_engine::{
     AttackSource, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, Mode, OutcomeDamage,
     RiderParams, RiderShape, RowParams, RowShape, SlotShape, TapeCache,
 };
+use mm_testkit::evaluation::{ENGINES, lane};
 use mm_testkit::fixtures;
 use mm_testkit::keys::Keys;
+use mm_testkit::replay::{self, Traced};
 use mm_testkit::strategy;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::tolerance::{assert_rounds_to, assert_spike_parity};
@@ -58,123 +60,18 @@ fn horizon_sets() -> Vec<Horizons> {
     ]
 }
 
-/// How a Tape was traced: plain, or canonical, each turn starting with its slots clamped.
-#[derive(Debug, Clone, Copy)]
-enum Traced {
-    Plain,
-    Canonical,
-}
-
-impl Traced {
-    const BOTH: [Traced; 2] = [Traced::Plain, Traced::Canonical];
-
-    fn trace(self, shape: &KitShape) -> Tape {
-        match self {
-            Traced::Plain => tape::trace(shape),
-            Traced::Canonical => tape::trace_canonical(shape),
-        }
-    }
-
-    /// `state`, the start of round `round` (from 0) of `day`, as this Tape records it.
-    fn turn_start(
-        self,
-        shape: &KitShape,
-        day: &AdventuringDayModel,
-        round: u32,
-        state: TurnState,
-    ) -> TurnState {
-        match self {
-            Traced::Plain => state,
-            Traced::Canonical => state.clamp_slots(shape, day.rounds().get() - round),
-        }
-    }
-}
-
-/// Walks every path of `tape`, traced as `traced`, from `node`, in step with the turn
-/// state machine from `state` in round `round` (from 0) of `day`, and checks that each
-/// node offers exactly what `legal_steps` and `apply` allow there, that a leaf is the
-/// day's last turn, and that a boundary node is an ended turn crossing its round's
-/// boundary. `seen` holds what has been walked already, so each node is walked
-/// once per way in.
-fn walk(
-    (shape, tape, traced): (&KitShape, &Tape, Traced),
-    day: &AdventuringDayModel,
-    (node, round, state): (NodeIx, u32, TurnState),
-    seen: &mut HashSet<(NodeIx, u32, TurnState)>,
-) {
-    if !seen.insert((node, round, state)) {
-        return;
-    }
-    let steps: Vec<Option<Step>> = tape.edges(node).iter().map(tape::Edge::step).collect();
-    let taken = |steps: Vec<Step>| steps.into_iter().map(Some).collect::<Vec<_>>();
-    match tape.kind(node) {
-        NodeKind::Leaf => {
-            assert!(state.ended(), "a leaf is an ended turn");
-            assert_eq!(
-                Boundary::after(day, round),
-                Boundary::End,
-                "a leaf ends the day's last round"
-            );
-            assert_eq!(steps, []);
-        }
-        NodeKind::Boundary(boundary) => {
-            assert!(state.ended(), "a boundary node is an ended turn");
-            assert_eq!(
-                boundary,
-                Boundary::after(day, round),
-                "the round's own boundary"
-            );
-            assert_ne!(boundary, Boundary::End);
-            assert_eq!(steps, [None], "one edge, which takes no step");
-            let edge = &tape.edges(node)[0];
-            assert_eq!(tape.terms(edge), [], "crossing deals no damage");
-            let crossed = boundary.cross(shape, state).expect("not the day's end");
-            let next = traced.turn_start(shape, day, round + 1, crossed);
-            walk(
-                (shape, tape, traced),
-                day,
-                (edge.to(), round + 1, next),
-                seen,
-            );
-            return;
-        }
-        NodeKind::Chance { row, advantage } => {
-            assert_eq!(state.pending_roll(), Some(row));
-            assert_eq!(state.has_advantage(), advantage);
-            assert_eq!(steps, taken(Outcome::ALL.map(Step::Roll).to_vec()));
-        }
-        NodeKind::Decide => {
-            assert_eq!(state.pending_roll(), None);
-            assert!(!state.ended());
-            assert_eq!(steps, taken(turn::legal_steps(shape, state)));
-        }
-    }
-    for edge in tape.edges(node) {
-        let step = edge.step().expect("only a boundary's edge takes no step");
-        let next = turn::apply(shape, state, step).expect("the Tape records legal steps");
-        walk((shape, tape, traced), day, (edge.to(), round, next), seen);
-    }
-}
-
 #[test]
 fn every_node_under_every_root_offers_exactly_the_steps_the_turn_state_machine_allows() {
+    // On the unreduced Tapes alone: a reduced Tape's paths do not replay, by design
+    // (`replay::replay_tape`).
     for (build, kit) in fixture_kits() {
         for horizons in horizon_sets() {
-            let kit = kit.with_horizons(horizons.clone());
+            let kit = kit.with_horizons(horizons);
             for traced in Traced::BOTH {
                 let tape = traced.trace(&kit.shape);
-                for day in horizons.days() {
-                    let root = tape.root(&day).expect("a root per horizon");
-                    let start =
-                        traced.turn_start(&kit.shape, &day, 0, TurnState::start(&kit.shape));
-                    walk(
-                        (&kit.shape, &tape, traced),
-                        &day,
-                        (root, 0, start),
-                        &mut HashSet::new(),
-                    );
+                if let Err(fault) = replay::replay_tape(&kit.shape, &tape, traced) {
+                    panic!("{build}, {traced:?}: {fault}");
                 }
-                assert!(!tape.is_empty(), "{build}");
             }
         }
     }
@@ -329,8 +226,9 @@ fn evaluate_on_every_tape_gives_the_interpreters_whole_evaluation_bit_for_bit() 
 }
 
 #[test]
-fn the_default_engine_is_the_canonical_reduced_tape() {
+fn the_default_engine_is_the_canonical_reduced_tape_and_the_tests_second_engine() {
     assert_eq!(Engine::default(), REDUCED[1].1);
+    assert_eq!(ENGINES, [Engine::Interp, Engine::default()]);
 }
 
 /// Where Tape `b` of `kit`'s shape values a root differently from Tape `a`: the first root
@@ -582,11 +480,7 @@ fn the_canonical_tape_matches_the_tape_spikes_smite_model() {
         .nova
         .expect("Nova mode");
     assert_eq!(nova.rounds, 2);
-    let lane = nova
-        .lanes
-        .iter()
-        .find(|lane| lane.ac == 16)
-        .expect("an AC 16 lane");
+    let lane = lane(&nova.lanes, 16);
     let rounds = f64::from(nova.rounds);
     // The note gives E to seven places, so it is a rounded figure.
     assert_rounds_to("E", lane.dpr * rounds, 48.764_269_6, 1e-7);
