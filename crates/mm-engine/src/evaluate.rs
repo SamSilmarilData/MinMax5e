@@ -44,9 +44,9 @@ pub enum Mode {
 
 /// Which evaluator computes the numbers (spec #89, seam 2).
 ///
-/// The default is the canonical (ADR-0048), reduced (ADR-0047) Tape. The other variants
-/// are hidden: the plain or unreduced Tape, for the differentials, and the interpreter,
-/// the Tape's permanent reference (ADR-0056).
+/// The default is the canonical (ADR-0048), reduced (ADR-0047) Tape. The plain or
+/// unreduced Tape serves the differentials. The interpreter, the Tape's permanent
+/// reference (ADR-0056), is the hidden variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[expect(
     clippy::manual_non_exhaustive,

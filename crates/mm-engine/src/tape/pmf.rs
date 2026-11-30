@@ -1,7 +1,9 @@
-//! The Pmf algebra (architecture §2.4): a forward pass from a root under a recorded
-//! [`Policy`], carrying each reached node's share of the Damage Distribution of the damage
-//! dealt so far (research 03 §3.1). It gives, at one Lane, the distribution of the total
-//! from each encounter's start after each of its rounds, and of one round's own damage.
+//! The Pmf algebra (architecture §2.4), an algebra in that table's sense but not an
+//! implementation of [`Algebra`](super::Algebra), which is backward: a forward pass from a
+//! root under a recorded [`Policy`], carrying each reached node's share of the Damage
+//! Distribution of the damage dealt so far (research 03 §3.1). It gives, at one Lane, the
+//! distribution of the total from each encounter's start after each of its rounds, and of
+//! one round's own damage.
 //!
 //! Rounds and encounters are Tape structure: a round ends at its turns' ended nodes, a
 //! [`NodeKind::Boundary`] or the day's [`NodeKind::Leaf`], and a new encounter starts
@@ -17,6 +19,10 @@
 //! So `evaluate` runs it on that Tape alone. On a canonical or reduced Tape, merged nodes
 //! add the same masses in another order: a one-off probe in #95 found the Floor and Kill
 //! probability off by up to 2e-15 relative, and no test pins that figure.
+//!
+//! `scaled` and `Frontier` copy the interpreter's, keyed by node instead of state, on
+//! purpose: the interpreter is the Tape's reference (ADR-0056), so it shares no code with
+//! the pass it checks.
 
 use mm_dice::{AcLanes, OutcomeOdds};
 use rustc_hash::FxHashMap;
