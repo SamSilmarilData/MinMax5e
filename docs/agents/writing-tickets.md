@@ -16,4 +16,6 @@ Check each criterion against the synthetic fixture encodings it relies on (`crat
 
 A criterion that claims two computations agree bit for bit states why they do the same float operations in the same order, or the ticket probes that first. Floating-point sums regrouped in another order differ in the last bits. #95's criterion 4 promised bit-identical goldens on a reduced Tape whose merged nodes regroup the Pmf sums, so bit equality was impossible by construction. A probe after the forward pass found it, and it cost an owner decision mid-ticket ([amendment](https://github.com/SamSilmarilData/MinMax5e/issues/95#issuecomment-7278960019)).
 
+A criterion about a Claude Code hook or setting states the behaviour (which calls must trigger it) and leaves the mechanism to the implementer, who probes it live. #120's named an `if` rule's command, and a probe found the rule blind to heredoc bodies, #95's own case.
+
 A criterion that checks against a figure in a research note names the fixture the note measured: read the note's section for it. #93 named `crusader-5.ron` for research 13 §6's figures, which were measured on `crusader-5-sideblade.ron`.

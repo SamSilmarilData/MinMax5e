@@ -14,7 +14,8 @@
 //!   redirection of the watch's output (`> /dev/null`) is not one of its arguments.
 //!
 //! Every other command passes untouched, with no `gh` call. Claude Code's `if` filter in
-//! `.claude/settings.json` already skips most of them before this process starts.
+//! `.claude/settings.json` already skips most of them before this process starts, and
+//! `xtask/hook.sh` runs it.
 
 use std::process::Command;
 
