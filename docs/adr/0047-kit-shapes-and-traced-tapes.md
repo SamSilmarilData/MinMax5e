@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-30 ([#95](https://github.com/SamSilmarilData/MinMax5e/issues/95#issuecomment-7278960019)):* **The node kinds gain `Boundary`,** an ended turn before the day's end, whose one edge crosses to the next turn's start, so round and encounter ends are nodes an algebra sees. **Reduction is bit-identical for the backward values (E and E²), not for the Pmf pass:** merged nodes reorder its sums. So `evaluate` also traces the plain, unreduced Tape for the Pmf pass and the Round 1 Turn Plan, beside the Screen tape; why is in `crates/mm-engine/src/tape/pmf.rs`.
+
 > *Amended 2026-11-29 (#24):* **A Combat Kit also carries Kit Labels:** a name for each row and rider of its shape, so a Turn Plan can be shown in words. They are neither shape nor params. No result depends on them, so neither fingerprint covers them, and two Builds that differ only in feature names still share a `ShapeKey`.
 
 > *Amended 2026-11-28 (#19):* **Kit Params carry each damage term as its Damage Distribution, not its moments.** The `Pmf` algebra needs the distributions, and moments cannot give them back. The `Moments` algebra reads each term's E and E² from its distribution, so its results are unchanged. `ParamsFp` fingerprints every term by its support and the mass at each total in it, so two terms with equal moments but different spreads no longer share a fingerprint.

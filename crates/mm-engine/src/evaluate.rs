@@ -7,13 +7,15 @@
 //! they refresh on a short rest.
 
 use mm_core::{AdventuringDayModel, AssumptionSet, Fp, RulingSet};
-use mm_dice::{AcLanes, Moments, Pmf};
+use mm_dice::{AcLanes, LANE_ACS, Moments, Pmf};
+use rustc_hash::FxHashMap;
 use serde::Serialize;
 
 use crate::interp;
-use crate::kit::CombatKit;
+use crate::kit::{CombatKit, KitParams, KitShape};
 use crate::plan::TurnPlan;
 use crate::tape;
+use crate::totals::LaneTotals;
 
 /// The result of evaluating one kit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -40,22 +42,34 @@ pub enum Mode {
     Both,
 }
 
-/// Which evaluator computes the numbers (spec #89, seam 2). The interpreter stays as the
-/// Tape's differential reference (ADR-0056).
+/// Which evaluator computes the numbers (spec #89, seam 2).
 ///
-/// The Tape is plain or canonical, reduced or not, and it gives only E and SD, Nova and
-/// Sustained: the Reliability Band, Time-to-kill and the Turn Plan still come from the
-/// interpreter on either engine. The canonical, reduced Tape becomes the default once it
-/// gives them too.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// The default is the canonical (ADR-0048), reduced (ADR-0047) Tape. The plain or
+/// unreduced Tape serves the differentials. The interpreter, the Tape's permanent
+/// reference (ADR-0056), is the hidden variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::manual_non_exhaustive,
+    reason = "the interpreter is hidden as an engine (spec #89, seam 2), not as a placeholder"
+)]
 pub enum Engine {
     /// The interpreter: a hash-map DP over turn states.
-    #[default]
-    Interp,
-    /// The Tape, traced once per Kit Shape and read by the Moments algebra; canonicalised
-    /// (ADR-0048) or not, and reduced (ADR-0047, [`tape::reduce`]) or not.
     #[doc(hidden)]
+    Interp,
+    /// The Tape, traced once per Kit Shape, canonicalised or not, and reduced
+    /// ([`tape::reduce`]) or not. The Moments and `PolicyRecord` algebras give E, SD and
+    /// the Policy, the Pmf algebra the Reliability Band, Time-to-kill and Kill probability,
+    /// and the Round 1 Turn Plan is read from the Policy on the unreduced Tape.
     Tape { canonical: bool, reduced: bool },
+}
+
+impl Default for Engine {
+    fn default() -> Engine {
+        Engine::Tape {
+            canonical: true,
+            reduced: true,
+        }
+    }
 }
 
 /// One mode's results at every AC lane.
@@ -124,87 +138,227 @@ const P10: f64 = 0.1;
 const P50: f64 = 0.5;
 const P90: f64 = 0.9;
 
-/// Evaluates `kit` in `mode` under `assumptions`, on `engine`.
-///
-/// The Assumption Set's horizons select roots of the Tape of `kit`'s shape: its Nova
-/// horizon one of the Nova roots, and its Adventuring Day Model the day's. A shape that
-/// does not support them is first grown to cover them
-/// ([`Horizons::covering`](crate::Horizons::covering)), so the reported `ShapeKey` is that
-/// of the shape the Tape is traced for, on either engine.
-///
-/// # Panics
-/// Never: the shape is grown to cover the horizons first, so its Tape has a root for each.
+/// Evaluates `kit` in `mode` under `assumptions`, on `engine`, with a fresh
+/// [`TapeCache`]: see [`TapeCache::evaluate`].
 pub fn evaluate(
     kit: &CombatKit,
     assumptions: &AssumptionSet,
     mode: Mode,
     engine: Engine,
 ) -> Evaluation {
-    let target_hp = assumptions.encounter_profile.target_hp.get();
-    let traced = match engine {
-        Engine::Interp => None,
-        Engine::Tape { canonical, reduced } => Some((canonical, reduced)),
-    };
-    let horizons = kit.shape.horizons.covering(assumptions);
-    let grown;
-    let kit = if horizons == kit.shape.horizons {
-        kit
-    } else {
-        grown = kit.with_horizons(horizons);
-        &grown
-    };
-    let nova_day = AdventuringDayModel::nova(assumptions.nova_rounds);
-    let day = &assumptions.adventuring_day;
-    // One trace serves both modes: each reads its own root.
-    let tape = traced.map(|(canonical, reduced)| {
-        let tape = if canonical {
-            tape::trace_canonical(&kit.shape)
+    TapeCache::default().evaluate(kit, assumptions, mode, engine)
+}
+
+/// The Tapes [`TapeCache::evaluate`] has traced, kept in memory per `ShapeKey`
+/// (architecture §2.5), so kits of one shape share one trace. The disk cache is build-order
+/// step 9 (ADR-0038).
+#[derive(Debug, Default)]
+pub struct TapeCache {
+    /// Each shape's Tapes, by `ShapeKey` and whether they are canonical. Only looked up.
+    by_shape: FxHashMap<(Fp, bool), Traced>,
+    /// How many Tapes have been traced: a work counter.
+    traced: usize,
+}
+
+/// One shape's Tape, and its reduced Tape once one is asked for.
+#[derive(Debug)]
+struct Traced {
+    tape: tape::Tape,
+    reduced: Option<tape::Tape>,
+}
+
+impl TapeCache {
+    /// How many Tapes the cache has traced: one per `ShapeKey` and canonical or plain,
+    /// however many kits of that shape it has evaluated.
+    pub fn traced(&self) -> usize {
+        self.traced
+    }
+
+    /// Evaluates `kit` in `mode` under `assumptions`, on `engine`, tracing its shape's
+    /// Tape only if this cache holds none.
+    ///
+    /// The Assumption Set's horizons select roots of the Tape of `kit`'s shape: its Nova
+    /// horizon one of the Nova roots, and its Adventuring Day Model the day's. A shape that
+    /// does not support them is first grown to cover them
+    /// ([`Horizons::covering`](crate::Horizons::covering)), so the reported `ShapeKey` is
+    /// that of the shape the Tape is traced for, on either engine.
+    ///
+    /// # Panics
+    /// Never: the shape is grown to cover the horizons first, so its Tape has a root for
+    /// each.
+    pub fn evaluate(
+        &mut self,
+        kit: &CombatKit,
+        assumptions: &AssumptionSet,
+        mode: Mode,
+        engine: Engine,
+    ) -> Evaluation {
+        let target_hp = assumptions.encounter_profile.target_hp.get();
+        let target_ac = assumptions.encounter_profile.target_ac;
+        let horizons = kit.shape.horizons.covering(assumptions);
+        let grown;
+        let kit = if horizons == kit.shape.horizons {
+            kit
         } else {
-            tape::trace(&kit.shape)
+            grown = kit.with_horizons(horizons);
+            &grown
         };
-        if reduced { tape::reduce(&tape) } else { tape }
-    });
-    let values = tape
-        .as_ref()
-        .map(|tape| tape.backward(&tape::Moments::new(&kit.params)));
-    let totals = |horizon: &AdventuringDayModel| {
-        let (tape, values) = tape.as_ref().zip(values.as_ref())?;
-        let root = tape.root(horizon).expect("the shape covers the horizons");
-        Some(values[root])
-    };
-    let nova = || over_day(kit, &nova_day, assumptions, totals(&nova_day).as_ref());
-    let sustained = || over_day(kit, day, assumptions, totals(day).as_ref());
-    let (nova, sustained) = match mode {
-        Mode::Nova => (Some(nova()), None),
-        Mode::Sustained => (None, Some(sustained())),
-        Mode::Both => (Some(nova()), Some(sustained())),
-    };
-    Evaluation {
-        shape_key: kit.shape.key(),
-        params_fp: kit.params.fp(),
-        target_ac: assumptions.encounter_profile.target_ac,
-        target_hp,
-        rulings: kit.rulings_read(),
-        nova,
-        sustained,
+        let nova_day = AdventuringDayModel::nova(assumptions.nova_rounds);
+        let day = &assumptions.adventuring_day;
+        let source = match engine {
+            Engine::Interp => Source::Interp,
+            Engine::Tape { canonical, reduced } => {
+                self.hold(&kit.shape, canonical, reduced);
+                self.hold(&kit.shape, false, false);
+                let scored =
+                    (canonical || reduced).then(|| self.held(&kit.shape, canonical, reduced));
+                Source::Tape(OnTape::new(
+                    kit,
+                    scored,
+                    self.held(&kit.shape, false, false),
+                ))
+            }
+        };
+        let totals = |day: &AdventuringDayModel| match &source {
+            Source::Interp => interp::totals(&kit.shape, &kit.params, day, target_ac),
+            Source::Tape(on_tape) => on_tape.totals(day, target_ac),
+        };
+        let nova = || over_day(&nova_day, assumptions, totals(&nova_day));
+        let sustained = || over_day(day, assumptions, totals(day));
+        let (nova, sustained) = match mode {
+            Mode::Nova => (Some(nova()), None),
+            Mode::Sustained => (None, Some(sustained())),
+            Mode::Both => (Some(nova()), Some(sustained())),
+        };
+        Evaluation {
+            shape_key: kit.shape.key(),
+            params_fp: kit.params.fp(),
+            target_ac,
+            target_hp,
+            rulings: kit.rulings_read(),
+            nova,
+            sustained,
+        }
+    }
+
+    /// Traces `shape`'s Tape, canonical or plain, and reduces it if `reduced`, unless the
+    /// cache holds it already.
+    fn hold(&mut self, shape: &KitShape, canonical: bool, reduced: bool) {
+        let traced = self
+            .by_shape
+            .entry((shape.key(), canonical))
+            .or_insert_with(|| {
+                self.traced += 1;
+                let tape = if canonical {
+                    tape::trace_canonical(shape)
+                } else {
+                    tape::trace(shape)
+                };
+                Traced {
+                    tape,
+                    reduced: None,
+                }
+            });
+        if reduced && traced.reduced.is_none() {
+            traced.reduced = Some(tape::reduce(&traced.tape));
+        }
+    }
+
+    /// `shape`'s Tape, canonical or plain, reduced or not, from what [`TapeCache::hold`]
+    /// holds.
+    ///
+    /// # Panics
+    /// If the cache does not hold it.
+    fn held(&self, shape: &KitShape, canonical: bool, reduced: bool) -> &tape::Tape {
+        let traced = &self.by_shape[&(shape.key(), canonical)];
+        if reduced {
+            traced.reduced.as_ref().expect("held reduced")
+        } else {
+            &traced.tape
+        }
     }
 }
 
-/// One mode's results: `kit` over every round of `day`, against the target of
-/// `assumptions`. The moments of the total at each lane are `totals` if given (from the
-/// Tape), and otherwise the interpreter's; everything else is the interpreter's.
+/// Where an evaluation's numbers come from.
+enum Source<'a> {
+    Interp,
+    Tape(OnTape<'a>),
+}
+
+/// One kit on its shape's Tapes, after the backward passes, which serve every root.
+///
+/// E and SD come from the Tape the engine names, and the Reliability Band, Time-to-kill,
+/// Kill probability and Round 1 Turn Plan from the plain, unreduced Tape under its
+/// recorded Policy: the one Tape the Pmf pass gives the interpreter's bits on
+/// ([`tape::Pmf`]).
+struct OnTape<'a> {
+    params: &'a KitParams,
+    /// The Tape E and SD come from, and its roots' values.
+    scored: &'a tape::Tape,
+    values: tape::Values<AcLanes<Moments>>,
+    /// The plain, unreduced Tape, and the Policy recorded on it.
+    plain: &'a tape::Tape,
+    policy: tape::Policy,
+}
+
+impl<'a> OnTape<'a> {
+    /// `kit` on `plain`, the plain unreduced Tape, and `scored`, the Tape E and SD come
+    /// from if it is another.
+    fn new(
+        kit: &'a CombatKit,
+        scored: Option<&'a tape::Tape>,
+        plain: &'a tape::Tape,
+    ) -> OnTape<'a> {
+        let mut record = tape::PolicyRecord::new(&kit.params, plain);
+        let recorded = plain.backward(&mut record);
+        let values = match scored {
+            Some(scored) => scored.backward(&mut tape::Moments::new(&kit.params)),
+            None => recorded,
+        };
+        OnTape {
+            params: &kit.params,
+            scored: scored.unwrap_or(plain),
+            values,
+            plain,
+            policy: record.into_policy(),
+        }
+    }
+
+    /// Every Lane's totals over `day`, and the Round 1 Turn Plan at Lane `plan_ac`, if it
+    /// has one.
+    fn totals(
+        &self,
+        day: &AdventuringDayModel,
+        plan_ac: i32,
+    ) -> (AcLanes<LaneTotals>, Option<TurnPlan>) {
+        let root = |tape: &tape::Tape| tape.root(day).expect("the shape covers the horizons");
+        let moments = &self.values[root(self.scored)];
+        let start = root(self.plain);
+        let pmf = tape::Pmf::new(self.params);
+        let lanes = AcLanes::from_fn(|ac| {
+            let forward = pmf.forward(self.plain, start, &self.policy, ac);
+            LaneTotals {
+                moments: moments[ac],
+                by_encounter: forward.by_encounter,
+                one_round: forward.one_round,
+            }
+        });
+        let plan = LANE_ACS
+            .contains(&plan_ac)
+            .then(|| self.policy.turn_plan(self.plain, start, plan_ac));
+        (lanes, plan)
+    }
+}
+
+/// One mode's results over every round of `day`, against the target of `assumptions`,
+/// from the engine's totals and Round 1 Turn Plan.
 fn over_day(
-    kit: &CombatKit,
     day: &AdventuringDayModel,
     assumptions: &AssumptionSet,
-    totals: Option<&AcLanes<Moments>>,
+    (lanes, turn_plan): (AcLanes<LaneTotals>, Option<TurnPlan>),
 ) -> ModeResult {
-    let profile = &assumptions.encounter_profile;
-    let hp = profile.target_hp.get();
+    let hp = assumptions.encounter_profile.target_hp.get();
     let rounds = day.rounds().get();
-    let per_encounter = usize::try_from(day.rounds_per_encounter().get())
-        .expect("an encounter's rounds fit a usize");
-    let (lanes, turn_plan) = interp::totals(&kit.shape, &kit.params, day, profile.target_ac);
     let per_round = f64::from(rounds);
     ModeResult {
         rounds,
@@ -212,7 +366,7 @@ fn over_day(
         lanes: lanes
             .iter()
             .map(|(ac, lane)| {
-                let total = totals.map_or(lane.moments, |totals| totals[ac]);
+                let total = lane.moments;
                 let one_round = &lane.one_round;
                 // E[X²] − E[X]² can round a little below zero when the spread is nil.
                 let variance = total.variance();
@@ -229,8 +383,8 @@ fn over_day(
                         floor: one_round.mean_of_lowest(FLOOR_SHARE),
                     },
                     kill: lane
-                        .by_round
-                        .chunks(per_encounter)
+                        .by_encounter
+                        .iter()
                         .map(|encounter| kill_odds(encounter, hp))
                         .collect(),
                 }

@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-11-30 ([#95](https://github.com/SamSilmarilData/MinMax5e/issues/95#issuecomment-7278960019)):* **"Bit-identical to the unclamped tape" holds for the backward values (E and E²), not for the Pmf pass:** clamping merges states, which reorders its sums. `evaluate` runs the Pmf pass on the plain Tape (ADR-0047's amendment of this date).
+
 Every resource kind in a Ruleset's economy declares a `ResourceDecl`:
 
 - a **spend cap per turn** (2024 spell slots: 1, from the one-slot rule; Action Surge: 1; …);

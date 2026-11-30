@@ -14,8 +14,8 @@ use mm_dice::Pmf;
 use mm_engine::tape::{self, NodeIx, NodeKind, Tape};
 use mm_engine::turn::{self, Boundary, Outcome, Step, TurnState};
 use mm_engine::{
-    AttackSource, CombatKit, Engine, Evaluation, Horizons, KitLabels, KitParams, KitShape,
-    LaneResult, Mode, OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape,
+    AttackSource, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, Mode, OutcomeDamage,
+    RiderParams, RiderShape, RowParams, RowShape, SlotShape, TapeCache,
 };
 use mm_testkit::fixtures;
 use mm_testkit::keys::Keys;
@@ -92,8 +92,9 @@ impl Traced {
 
 /// Walks every path of `tape`, traced as `traced`, from `node`, in step with the turn
 /// state machine from `state` in round `round` (from 0) of `day`, and checks that each
-/// node offers exactly what `legal_steps` and `apply` allow there, and that a leaf is the
-/// day's last turn. `seen` holds what has been walked already, so each node is walked
+/// node offers exactly what `legal_steps` and `apply` allow there, that a leaf is the
+/// day's last turn, and that a boundary node is an ended turn crossing its round's
+/// boundary. `seen` holds what has been walked already, so each node is walked
 /// once per way in.
 fn walk(
     (shape, tape, traced): (&KitShape, &Tape, Traced),
@@ -104,7 +105,8 @@ fn walk(
     if !seen.insert((node, round, state)) {
         return;
     }
-    let steps: Vec<Step> = tape.edges(node).iter().map(tape::Edge::step).collect();
+    let steps: Vec<Option<Step>> = tape.edges(node).iter().map(tape::Edge::step).collect();
+    let taken = |steps: Vec<Step>| steps.into_iter().map(Some).collect::<Vec<_>>();
     match tape.kind(node) {
         NodeKind::Leaf => {
             assert!(state.ended(), "a leaf is an ended turn");
@@ -115,27 +117,41 @@ fn walk(
             );
             assert_eq!(steps, []);
         }
+        NodeKind::Boundary(boundary) => {
+            assert!(state.ended(), "a boundary node is an ended turn");
+            assert_eq!(
+                boundary,
+                Boundary::after(day, round),
+                "the round's own boundary"
+            );
+            assert_ne!(boundary, Boundary::End);
+            assert_eq!(steps, [None], "one edge, which takes no step");
+            let edge = &tape.edges(node)[0];
+            assert_eq!(tape.terms(edge), [], "crossing deals no damage");
+            let crossed = boundary.cross(shape, state).expect("not the day's end");
+            let next = traced.turn_start(shape, day, round + 1, crossed);
+            walk(
+                (shape, tape, traced),
+                day,
+                (edge.to(), round + 1, next),
+                seen,
+            );
+            return;
+        }
         NodeKind::Chance { row, advantage } => {
             assert_eq!(state.pending_roll(), Some(row));
             assert_eq!(state.has_advantage(), advantage);
-            assert_eq!(steps, Outcome::ALL.map(Step::Roll).to_vec());
+            assert_eq!(steps, taken(Outcome::ALL.map(Step::Roll).to_vec()));
         }
         NodeKind::Decide => {
             assert_eq!(state.pending_roll(), None);
             assert!(!state.ended());
-            assert_eq!(steps, turn::legal_steps(shape, state));
+            assert_eq!(steps, taken(turn::legal_steps(shape, state)));
         }
     }
     for edge in tape.edges(node) {
-        let next = turn::apply(shape, state, edge.step()).expect("the Tape records legal steps");
-        // An ended turn before the day's end leads to the next one's start, which is the
-        // node the edge points to.
-        let (round, next) = match Boundary::after(day, round).cross(shape, next) {
-            Some(crossed) if next.ended() => {
-                (round + 1, traced.turn_start(shape, day, round + 1, crossed))
-            }
-            _ => (round, next),
-        };
+        let step = edge.step().expect("only a boundary's edge takes no step");
+        let next = turn::apply(shape, state, step).expect("the Tape records legal steps");
         walk((shape, tape, traced), day, (edge.to(), round, next), seen);
     }
 }
@@ -209,7 +225,7 @@ fn the_moments_algebra_at_each_root_gives_the_interpreters_e_over_that_horizon_b
         for horizons in horizon_sets() {
             let kit = kit.with_horizons(horizons.clone());
             let tape = tape::trace(&kit.shape);
-            let values = tape.backward(&tape::Moments::new(&kit.params));
+            let values = tape.backward(&mut tape::Moments::new(&kit.params));
             for day in horizons.days() {
                 let root = &values[tape.root(&day).expect("a root per horizon")];
                 let per_round = f64::from(day.rounds().get());
@@ -294,71 +310,36 @@ fn assumption_sets() -> Vec<(&'static str, AssumptionSet)> {
     ]
 }
 
-/// Each lane's E and SD of damage per round, as bits.
-fn e_and_sd_bits(lanes: &[LaneResult]) -> Vec<(i32, u64, u64)> {
-    lanes
-        .iter()
-        .map(|lane| (lane.ac, lane.dpr.to_bits(), lane.sd.to_bits()))
-        .collect()
-}
-
-/// The E and SD rows of both modes.
-fn both_rows(evaluation: &Evaluation) -> [Vec<(i32, u64, u64)>; 2] {
-    [&evaluation.nova, &evaluation.sustained]
-        .map(|mode| e_and_sd_bits(&mode.as_ref().expect("both modes").lanes))
-}
+/// Every Tape engine: plain and canonical, reduced and not.
+const TAPES: [Engine; 4] = [PLAIN, CANONICAL, REDUCED[0].1, REDUCED[1].1];
 
 #[test]
-fn evaluate_on_the_tape_gives_the_interpreters_nova_and_sustained_e_and_sd_bit_for_bit() {
-    for (build, kit) in fixture_kits() {
-        for (name, assumptions) in assumption_sets() {
-            let on = |engine| mm_engine::evaluate(&kit, &assumptions, Mode::Both, engine);
-            assert_eq!(
-                both_rows(&on(PLAIN)),
-                both_rows(&on(Engine::Interp)),
-                "{build}, {name}"
-            );
-        }
-    }
-}
-
-#[test]
-fn what_is_not_yet_on_the_tape_falls_back_to_the_interpreter() {
-    // The Reliability Band, Time-to-kill and the Turn Plan come from the interpreter on
-    // either engine, so the whole Evaluation is the same.
+fn evaluate_on_every_tape_gives_the_interpreters_whole_evaluation_bit_for_bit() {
+    // E and SD come from the Tape the engine names; the Reliability Band, Time-to-kill,
+    // Kill probability and the Turn Plan from the plain Tape's Policy and Pmf passes.
     for (build, kit) in fixture_kits() {
         for (name, assumptions) in assumption_sets() {
             let on = |engine| mm_engine::evaluate(&kit, &assumptions, Mode::Both, engine);
             let interp = on(Engine::Interp);
-            assert_eq!(on(PLAIN), interp, "{build}, {name}");
-            assert_eq!(on(CANONICAL), interp, "{build}, {name}, canonical");
+            for engine in TAPES {
+                assert_eq!(on(engine), interp, "{build}, {name}, {engine:?}");
+            }
         }
     }
 }
 
 #[test]
-fn evaluate_on_the_reduced_tape_gives_the_unreduced_tapes_nova_and_sustained_e_and_sd() {
-    for (build, kit) in fixture_kits() {
-        for (name, assumptions) in assumption_sets() {
-            let on = |engine| mm_engine::evaluate(&kit, &assumptions, Mode::Both, engine);
-            for (unreduced, reduced) in REDUCED {
-                assert_eq!(
-                    both_rows(&on(reduced)),
-                    both_rows(&on(unreduced)),
-                    "{build}, {name}, {reduced:?}"
-                );
-            }
-        }
-    }
+fn the_default_engine_is_the_canonical_reduced_tape() {
+    assert_eq!(Engine::default(), REDUCED[1].1);
 }
 
 /// Where Tape `b` of `kit`'s shape values a root differently from Tape `a`: the first root
 /// and Lane whose E or E² differ in any bit, or None if every root of every horizon the
 /// shape supports agrees. Equal E and E² give equal SD.
 fn mismatch(kit: &CombatKit, a: &Tape, b: &Tape) -> Option<String> {
-    let algebra = tape::Moments::new(&kit.params);
-    let a_values = a.backward(&algebra);
-    let b_values = b.backward(&algebra);
+    let mut algebra = tape::Moments::new(&kit.params);
+    let a_values = a.backward(&mut algebra);
+    let b_values = b.backward(&mut algebra);
     for day in kit.shape.horizons.days() {
         let root = |tape: &Tape| tape.root(&day).expect("a root per horizon");
         let a_root = &a_values[root(a)];
@@ -397,20 +378,6 @@ fn the_canonical_tape_values_every_root_of_every_fixture_bit_for_bit_as_the_plai
         for horizons in horizon_sets() {
             let kit = kit.with_horizons(horizons);
             assert_eq!(canonical_mismatch(&kit), None, "{build}");
-        }
-    }
-}
-
-#[test]
-fn evaluate_on_the_canonical_tape_gives_the_plain_tapes_nova_and_sustained_e_and_sd() {
-    for (build, kit) in fixture_kits() {
-        for (name, assumptions) in assumption_sets() {
-            let on = |engine| mm_engine::evaluate(&kit, &assumptions, Mode::Both, engine);
-            assert_eq!(
-                both_rows(&on(CANONICAL)),
-                both_rows(&on(PLAIN)),
-                "{build}, {name}"
-            );
         }
     }
 }
@@ -740,4 +707,172 @@ fn shape_key_differential_kits_whose_traced_tapes_differ_have_different_shape_ke
         }
     }
     assert!(differing > 0, "the kits trace more than one Tape");
+}
+
+/// Each Lane's E and E² at every root of `tape`, as bits, under `algebra`.
+fn root_bits<A>(tape: &Tape, days: &[AdventuringDayModel], algebra: &mut A) -> Vec<Vec<(u64, u64)>>
+where
+    A: tape::Algebra<Value = mm_dice::AcLanes<mm_dice::Moments>>,
+{
+    let values = tape.backward(algebra);
+    days.iter()
+        .map(|day| {
+            let root = &values[tape.root(day).expect("a root per horizon")];
+            root.iter()
+                .map(|(_, m)| (m.mean().to_bits(), m.second().to_bits()))
+                .collect()
+        })
+        .collect()
+}
+
+/// Every Tape of `shape`: plain and canonical, unreduced and reduced.
+fn every_tape(shape: &KitShape) -> Vec<(&'static str, Tape)> {
+    let [plain, canonical] = [tape::trace(shape), tape::trace_canonical(shape)];
+    vec![
+        ("plain reduced", tape::reduce(&plain)),
+        ("canonical reduced", tape::reduce(&canonical)),
+        ("plain", plain),
+        ("canonical", canonical),
+    ]
+}
+
+#[test]
+fn the_policy_record_algebra_values_every_root_as_the_moments_algebra_does() {
+    for (build, kit) in fixture_kits() {
+        for horizons in horizon_sets() {
+            let days = horizons.days();
+            let kit = kit.with_horizons(horizons);
+            for (traced, tape) in every_tape(&kit.shape) {
+                let mut record = tape::PolicyRecord::new(&kit.params, &tape);
+                assert_eq!(
+                    root_bits(&tape, &days, &mut record),
+                    root_bits(&tape, &days, &mut tape::Moments::new(&kit.params)),
+                    "{build}, {traced}"
+                );
+            }
+        }
+    }
+}
+
+/// Every node of the plain `tape` reachable from `day`'s root, with its round (from 0) and
+/// the turn state it records, each once.
+fn plain_states(
+    shape: &KitShape,
+    tape: &Tape,
+    day: &AdventuringDayModel,
+) -> Vec<(NodeIx, u32, TurnState)> {
+    let root = tape.root(day).expect("a root per horizon");
+    let mut seen = HashSet::new();
+    let mut todo = vec![(root, 0, TurnState::start(shape))];
+    let mut found = Vec::new();
+    while let Some((node, round, state)) = todo.pop() {
+        if !seen.insert(node) {
+            continue;
+        }
+        found.push((node, round, state));
+        for edge in tape.edges(node) {
+            todo.push(match (tape.kind(node), edge.step()) {
+                (NodeKind::Boundary(boundary), None) => {
+                    let next = boundary.cross(shape, state).expect("not the day's end");
+                    (edge.to(), round + 1, next)
+                }
+                (_, Some(step)) => {
+                    let next = turn::apply(shape, state, step).expect("legal");
+                    (edge.to(), round, next)
+                }
+                (kind, None) => panic!("a {kind:?} edge takes a step"),
+            });
+        }
+    }
+    found
+}
+
+#[test]
+fn on_the_plain_tape_the_recorded_policy_is_the_interpreters_at_every_decision() {
+    for (build, kit) in fixture_kits() {
+        for horizons in horizon_sets() {
+            let kit = kit.with_horizons(horizons.clone());
+            let tape = tape::trace(&kit.shape);
+            let mut record = tape::PolicyRecord::new(&kit.params, &tape);
+            tape.backward(&mut record);
+            let policy = record.into_policy();
+            for day in horizons.days() {
+                let exploration = mm_engine::explore(&kit, &day);
+                for (node, round, state) in plain_states(&kit.shape, &tape, &day) {
+                    for ac in mm_dice::LANE_ACS {
+                        let chosen = policy
+                            .choice(node, ac)
+                            .map(|i| tape.edges(node)[i].step().expect("a decision's step"));
+                        assert_eq!(
+                            chosen,
+                            exploration.policy(round, state, ac),
+                            "{build}, {day:?}, round {round}, {state:?}, AC {ac}"
+                        );
+                        assert_eq!(
+                            chosen.is_some(),
+                            tape.kind(node) == NodeKind::Decide,
+                            "a choice at each Decide node and nowhere else"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn read_on_the_canonical_tape_unreduced_the_round_1_turn_plan_is_the_interpreters() {
+    // Criterion 3 of #95 allows a slot level to differ where two levels tie in E; on these
+    // fixtures none does.
+    for build in ["warrior-5", "crusader-5"] {
+        let kit = fixtures::kit(build);
+        for (name, assumptions) in assumption_sets() {
+            let kit = kit.with_horizons(kit.shape.horizons.covering(&assumptions));
+            let tape = tape::trace_canonical(&kit.shape);
+            let mut record = tape::PolicyRecord::new(&kit.params, &tape);
+            tape.backward(&mut record);
+            let policy = record.into_policy();
+            let interp = mm_engine::evaluate(&kit, &assumptions, Mode::Both, Engine::Interp);
+            let ac = assumptions.encounter_profile.target_ac;
+            let nova_day = AdventuringDayModel::nova(assumptions.nova_rounds);
+            for (day, mode) in [
+                (&nova_day, &interp.nova),
+                (&assumptions.adventuring_day, &interp.sustained),
+            ] {
+                let root = tape.root(day).expect("a root per horizon");
+                let expected = mode.as_ref().expect("both modes").turn_plan.as_ref();
+                assert_eq!(
+                    Some(&policy.turn_plan(&tape, root, ac)),
+                    expected,
+                    "{build}, {name}, {day:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_tape_cache_traces_each_shape_once_however_many_kits_of_it_it_evaluates() {
+    let assumptions = AssumptionSet::against(EncounterProfile {
+        target_ac: 16,
+        target_hp: n(30),
+    });
+    let mut cache = TapeCache::default();
+    let mut shapes = HashSet::new();
+    let kits = fixture_kits();
+    for (build, kit) in &kits {
+        let evaluation = cache.evaluate(kit, &assumptions, Mode::Both, Engine::default());
+        assert_eq!(
+            evaluation,
+            mm_engine::evaluate(kit, &assumptions, Mode::Both, Engine::default()),
+            "{build}: a cached Tape gives what a fresh one does"
+        );
+        shapes.insert(evaluation.shape_key);
+    }
+    assert!(
+        shapes.len() < kits.len(),
+        "some fixture Builds share a shape"
+    );
+    // Two Tapes per shape: the canonical one E and SD come from, and the plain one.
+    assert_eq!(cache.traced(), 2 * shapes.len());
 }

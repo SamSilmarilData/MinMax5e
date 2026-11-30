@@ -29,19 +29,8 @@ use crate::explore::Explored;
 use crate::kit::{KitParams, KitShape};
 use crate::plan::{Branch, TurnPlan};
 use crate::tables::{self, by_outcome, dealt, level_index, outcome_index, weights};
+use crate::totals::LaneTotals;
 use crate::turn::{self, Boundary, Outcome, Step, TurnState};
-
-/// What one evaluation of a kit over a horizon gives at one AC lane: totals, and one round.
-pub(crate) struct LaneTotals {
-    /// The moments of total damage over the horizon, from the backward pass.
-    pub moments: Moments,
-    /// For each round of the horizon, the Damage Distribution of the total from the start
-    /// of its encounter to its end, from the forward pass under the same Policy.
-    pub by_round: Vec<Pmf>,
-    /// The Damage Distribution of one round of the horizon, each equally likely: the
-    /// mixture of every round's own damage.
-    pub one_round: Pmf,
-}
 
 /// Evaluates the kit over every round of `day`: the backward pass, then the forward pass.
 /// Also gives the Round 1 Turn Plan under the Policy at lane `plan_ac`, if it has a lane.
@@ -53,11 +42,16 @@ pub(crate) fn totals(
 ) -> (AcLanes<LaneTotals>, Option<TurnPlan>) {
     let mut dp = Dp::new(shape, params, day);
     let moments = dp.value(0, TurnState::start(shape));
+    let per_encounter = usize::try_from(day.rounds_per_encounter().get())
+        .expect("an encounter's rounds fit a usize");
     let lanes = AcLanes::from_fn(|ac| {
         let (by_round, one_round) = dp.forward(ac);
         LaneTotals {
             moments: moments[ac],
-            by_round,
+            by_encounter: by_round
+                .chunks(per_encounter)
+                .map(<[Pmf]>::to_vec)
+                .collect(),
             one_round,
         }
     });
