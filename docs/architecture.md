@@ -514,17 +514,18 @@ Differential checks, and the spike's result for each one it ran. What each fast 
 |---|---|
 | Tape vs interpretation | bit-identical |
 | Canonicalisation | bit-identical |
-| Moments vs reality (Monte Carlo) | \|z\| ≤ 1.67, SD ≤ 0.17% |
+| Moments vs reality | \|z\| ≤ 1.67, SD ≤ 0.17% |
 | Threads | bit-identical, N = 1…10 |
-| Targets (`wasm32` ± simd128 vs native) | one result hash |
+| Targets | one result hash |
 | Reduction | bit-identical |
 | Attribution | ≤ 7.2e-16 relative |
 | Sensitivities | equal to 4 decimals |
 | To-hit / AC duality | bit-exact |
 | Metamorphic relations | 0 violations in ~57k checks |
+| Projected join | to do |
 | Script rule cost | to do |
-| Exact arithmetic (`Tape × Rational`) | done (step 4, #96) |
-| Legality (`apply` replay) | done (step 4, #96) |
+| Exact arithmetic | done (step 4, #96) |
+| Legality | done (step 4, #96) |
 
 > *Amended 2026-11-30 ([#96](https://github.com/SamSilmarilData/MinMax5e/issues/96#issuecomment-7282295371)):* the two step-4 rows are done, in `mm-testkit`. `Tape × Rational` (`exact_tape`) checks `Tape × Moments` on every Tape, plain and canonical, reduced and not: E against the exact optimum, and E and E² under the Policy the float pass recorded, since options can tie in E exactly and differ in E². An exact forward pass checks `Tape × Pmf` under that Policy on the plain Tape, over a shorter day than the default. The legality replay (`replay::replay_tape`) runs on the unreduced Tapes only, since a reduced Tape's paths do not replay by design (ADR-0047). The golden, relation and Monte Carlo tests run on both the interpreter and the default Tape (`mm_testkit::evaluation`). Each check's argument is in its module doc.
 
