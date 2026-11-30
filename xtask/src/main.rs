@@ -160,7 +160,7 @@ enum Command {
         #[arg(long)]
         manifest_path: Option<PathBuf>,
     },
-    /// Run clippy for CI's lint target, `x86_64-unknown-linux-gnu`, from any host, as CI does.
+    /// Run clippy for CI's Linux lint target from any host, as CI does.
     Lint {
         /// The workspace to lint; defaults to this repository.
         #[arg(long)]
