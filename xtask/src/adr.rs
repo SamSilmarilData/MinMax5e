@@ -20,13 +20,12 @@
 //! with review; the rest is cheap to read off the ADR and left to review too.
 
 use std::path::Path;
-use std::process::Command;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use regex::Regex;
 
-use crate::Outcome;
 use crate::report::{Check as _, Report, at_line};
+use crate::{Outcome, git};
 
 /// The guard's name, as its subcommand and its report give it.
 pub const NAME: &str = "adr-check";
@@ -58,12 +57,14 @@ impl crate::report::Check for Check {
 }
 
 pub fn run(root: &Path, base: &str) -> Result<Outcome> {
-    let base = git(root, &["merge-base", base, "HEAD"])?.trim().to_owned();
+    let base = git::stdout(root, &["merge-base", base, "HEAD"])?
+        .trim()
+        .to_owned();
     let amendment_start = Regex::new(r"^> \*Amended (\d{4}-\d{2}-\d{2})").expect("valid regex");
     let mut report = Report::new(NAME);
     let mut checked = 0;
 
-    for path in git(
+    for path in git::stdout(
         root,
         &["ls-tree", "-r", "--name-only", &base, "--", ADR_DIR],
     )?
@@ -75,7 +76,7 @@ pub fn run(root: &Path, base: &str) -> Result<Outcome> {
         if !markdown {
             continue;
         }
-        let old = git(root, &["show", &format!("{base}:{path}")])?;
+        let old = git::stdout(root, &["show", &format!("{base}:{path}")])?;
         if status(&old) != Some("accepted") {
             continue;
         }
@@ -318,21 +319,4 @@ fn diff(old: &[&str], new: &[&str]) -> (Vec<usize>, Vec<usize>) {
         }
     }
     (removed, added)
-}
-
-fn git(root: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .output()
-        .with_context(|| format!("running git {}", args.join(" ")))?;
-    if !output.status.success() {
-        bail!(
-            "git {} failed in {}: {}",
-            args.join(" "),
-            root.display(),
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

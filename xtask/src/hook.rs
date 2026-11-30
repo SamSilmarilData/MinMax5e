@@ -22,8 +22,9 @@ use serde_json::{Value, json};
 /// The hooks, each a subcommand of `cargo xtask hook`.
 #[derive(Debug, Subcommand)]
 pub enum Hook {
-    /// `PreToolUse` on Bash: deny a `gh pr merge` that follows anything but `&&`, or whose
-    /// required checks are failing, unreported, or pending with no `--watch` gating it.
+    /// `PreToolUse` on Bash: deny a `gh pr merge` that follows anything but `&&`, whose
+    /// required checks are failing, unreported, or pending with no `--watch` gating it, or
+    /// whose head commit has no `mac-gate` status at `success`.
     MergeGuard,
     /// `PreToolUse` on Edit, Write and Bash: name the rust-skills whose area the file is in,
     /// once per session, as `xtask/rust-skills.toml` maps them. A Bash command's files are

@@ -12,7 +12,11 @@
 //!   job a runner fault cancelled, which `gh` can report as `fail` (#97's close-out);
 //! - a required check is pending, unless an earlier `gh pr checks <pr> --watch` joined to
 //!   the merge by `&&` alone gates it: the watch exits non-zero when a check fails. A
-//!   redirection of the watch's output (`> /dev/null`) is not one of its arguments.
+//!   redirection of the watch's output (`> /dev/null`) is not one of its arguments;
+//! - the pull request's head commit has no `mac-gate` commit status, or one that is not
+//!   `success`, or its statuses cannot be read (#129). [`crate::mac_gate`] posts it. Branch
+//!   protection requires it too, but `gh pr checks --watch` may not wait on a required status
+//!   that was never posted, and GitHub's own refusal would not say what to run.
 //!
 //! Every other command passes untouched, with no `gh` call. Claude Code's `if` filter in
 //! `.claude/settings.json` already skips most of them before this process starts, and
@@ -24,6 +28,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use super::shell::{self, Op, Simple};
+use crate::mac_gate;
 
 /// The flags of `gh pr merge` that take a value, so the next word is not the pull request.
 /// `-R`/`--repo` is read separately, as the checks call needs it.
@@ -66,7 +71,7 @@ pub fn decide(command: &str) -> Option<String> {
             ));
         }
         let watched = watched(&commands[..at], &merge);
-        if let Some(reason) = refuse_checks(&merge, watched) {
+        if let Some(reason) = refuse_checks(&merge, watched).or_else(|| refuse_head(&merge)) {
             return Some(reason);
         }
     }
@@ -214,6 +219,79 @@ fn refuse_checks(merge: &Target<'_>, watched: bool) -> Option<String> {
         ));
     }
     None
+}
+
+/// The head commit of a pull request and its checks, as `gh pr view --json
+/// headRefOid,statusCheckRollup` reports them.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Head {
+    head_ref_oid: String,
+    status_check_rollup: Vec<Rollup>,
+}
+
+/// One entry of a commit's rollup: a check run or a commit status. Only a status has a
+/// `context`, and a check run's `name` is not one.
+#[derive(Debug, Deserialize)]
+struct Rollup {
+    #[serde(rename = "__typename")]
+    typename: String,
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    state: String,
+}
+
+/// The reason to refuse merging `merge`, from its head commit's `mac-gate` status.
+fn refuse_head(merge: &Target<'_>) -> Option<String> {
+    let head = match head(merge) {
+        Ok(head) => head,
+        Err(err) => {
+            return Some(format!(
+                "could not read the head commit's statuses, so the merge is refused: {err:#}"
+            ));
+        }
+    };
+    let status = head
+        .status_check_rollup
+        .iter()
+        .find(|entry| entry.typename == "StatusContext" && entry.context == mac_gate::CONTEXT);
+    let run = format!(
+        "Run `cargo xtask mac-gate` on {} (CLAUDE.md, close-out).",
+        head.head_ref_oid
+    );
+    match status {
+        None => Some(format!(
+            "head commit {} has no `{}` status. {run}",
+            head.head_ref_oid,
+            mac_gate::CONTEXT
+        )),
+        Some(status) if status.state != "SUCCESS" => Some(format!(
+            "head commit {}'s `{}` status is {}, not success. {run}",
+            head.head_ref_oid,
+            mac_gate::CONTEXT,
+            status.state.to_lowercase()
+        )),
+        Some(_) => None,
+    }
+}
+
+/// The head commit of `merge`'s pull request and its rollup, from `gh pr view`.
+fn head(merge: &Target<'_>) -> Result<Head> {
+    let mut gh = Command::new("gh");
+    gh.args(["pr", "view"]);
+    gh.args(merge.pr.iter());
+    if let Some(repo) = &merge.repo {
+        gh.args(["--repo", repo]);
+    }
+    gh.args(["--json", "headRefOid,statusCheckRollup"]);
+    let output = gh.output().context("running gh pr view")?;
+    serde_json::from_slice(&output.stdout).with_context(|| {
+        format!(
+            "gh pr view gave no head commit: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+    })
 }
 
 /// The required checks of `merge`'s pull request, from `gh pr checks`.

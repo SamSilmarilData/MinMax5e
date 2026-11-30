@@ -3,7 +3,8 @@
 //! Runs `cargo fmt --all --check`, then the guards in [`FAST_GUARDS`] in order, then `wasm`
 //! when a staged change touches the build configuration
 //! ([`wasm::touches_build_configuration`]). It stops at the first guard that fails or cannot
-//! run, and names it. Clippy, the tests and `xhash` are too slow for a commit and stay in CI.
+//! run, and names it. Clippy, the tests and `xhash` are too slow for a commit: they stay in
+//! CI and `mac-gate`.
 
 use std::ffi::OsString;
 use std::path::Path;

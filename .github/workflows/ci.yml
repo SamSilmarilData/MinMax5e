@@ -1,8 +1,18 @@
 name: CI
 
+# A pull request's commits run once, on `pull_request`; a branch push alone runs nothing.
+# `main` runs on push, with the macOS leg (#129).
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer commit cancels a pull request's older run. Each commit on `main` is a group of its
+# own, so no run of main's is ever cancelled, pending ones included: GitHub cancels a pending
+# run when a newer one joins its group, whatever `cancel-in-progress` says.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -27,7 +37,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macOS runs on `main` only; a pull request gets it from `cargo xtask mac-gate` on the
+        # owner's Mac, as the required `mac-gate` status (#129). It drops out through the
+        # matrix value, not `if:`, since a skipped job would leave a required check pending.
+        # A failure on main blocks nothing: it becomes a ticket.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +50,8 @@ jobs:
       - run: cargo test --workspace --locked
       # The cross-target result hash (ADR-0050): evaluation must give the same bits
       # natively and under wasmtime. The ignored tests show that a mismatch fails.
+      # `cargo xtask mac-gate` runs these steps for a pull request, and checks its wasmtime
+      # against the version pinned here.
       - if: runner.os == 'macOS'
         uses: taiki-e/install-action@v2
         with:
@@ -78,12 +94,11 @@ jobs:
       # (ADR-0028), so ADR-0002's coverage check runs locally, not here.
       - run: cargo run --locked -q -p mm-cli -- validate-packs
       # Accepted ADRs change only by dated amendment. Accepted text is what is on main, so
-      # a branch compares with main (the pull request's base, or origin/main for a push) and
-      # may revise amendments it has not merged yet. A push to main compares with the main
-      # before it.
+      # a pull request compares with its base and may revise amendments it has not merged
+      # yet. A push to main compares with the main before it.
       - name: cargo xtask adr-check
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before || 'origin/main') }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           # No commit before this push: only when main itself is created.
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
