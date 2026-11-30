@@ -648,23 +648,20 @@ impl<'s, R: Ruleset> Loader<'s, R> {
         } in std::mem::take(&mut self.refs)
         {
             let pack = &self.pack;
-            let (known, named_as) = match kind {
+            let (known, named_as, what) = match kind {
                 RefKind::MasteryProperty => (
                     pack.features_def::<kind::MasteryProperty>(&to).is_some(),
                     "mastery property",
+                    "a mastery property",
                 ),
-                RefKind::Class => (pack.class(&to).is_some(), "class"),
+                RefKind::Class => (pack.class(&to).is_some(), "class", "a class"),
                 RefKind::OriginFeat => (
                     pack.features_def::<kind::Feat>(&to).is_some(),
                     "Origin feat",
+                    "a feat",
                 ),
             };
             if !(known && to.ruleset() == R::PREFIX) {
-                let what = match kind {
-                    RefKind::MasteryProperty => "a mastery property",
-                    RefKind::Class => "a class",
-                    RefKind::OriginFeat => "a feat",
-                };
                 self.report_id(
                     source,
                     &to,

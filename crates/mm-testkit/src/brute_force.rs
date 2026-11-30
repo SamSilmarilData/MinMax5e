@@ -32,7 +32,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mm_core::kind;
-use mm_core::query::Mode as QueryMode;
 use mm_core::records::{BackgroundRecord, ClassRecord, FeatRecord, FeatSlot};
 use mm_core::{Ability, AbilityScores, Build, ContentId, Fp, Loadout, Query, Ruleset, RulingSet};
 use mm_engine::{CombatKit, Engine, Evaluation, Mode, TapeCache};
@@ -248,9 +247,10 @@ impl Scored {
     /// # Panics
     /// If the evaluation lacks the mode, or the target AC has no lane.
     pub fn dpr(&self, query: &Query) -> f64 {
-        let result = match query.mode {
-            QueryMode::Nova => &self.evaluation.nova,
-            QueryMode::Sustained => &self.evaluation.sustained,
+        let result = match engine_mode(query.mode) {
+            Mode::Nova => &self.evaluation.nova,
+            Mode::Sustained => &self.evaluation.sustained,
+            Mode::Both => unreachable!("a Query ranks by one mode"),
         };
         let lanes = &result
             .as_ref()
@@ -273,10 +273,7 @@ impl Scored {
 /// # Panics
 /// If a Build does not compile, or two different kits share both fingerprints.
 pub fn evaluate_all<R: Ruleset>(pack: &Pack<R>, query: &Query, rulings: &RulingSet) -> Vec<Scored> {
-    let mode = match query.mode {
-        QueryMode::Nova => Mode::Nova,
-        QueryMode::Sustained => Mode::Sustained,
-    };
+    let mode = engine_mode(query.mode);
     let mut cache = TapeCache::default();
     let mut evaluated: BTreeMap<(Fp, Fp), (CombatKit, Evaluation)> = BTreeMap::new();
     builds(pack, query)
@@ -301,6 +298,14 @@ pub fn evaluate_all<R: Ruleset>(pack: &Pack<R>, query: &Query, rulings: &RulingS
             }
         })
         .collect()
+}
+
+/// The mode that evaluates the DPR a Query ranks by.
+fn engine_mode(mode: mm_core::query::Mode) -> Mode {
+    match mode {
+        mm_core::query::Mode::Nova => Mode::Nova,
+        mm_core::query::Mode::Sustained => Mode::Sustained,
+    }
 }
 
 /// `scored` ranked by the DPR `query` ranks by, highest first; equal DPRs keep their order.

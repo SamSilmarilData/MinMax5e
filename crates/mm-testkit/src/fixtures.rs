@@ -32,7 +32,7 @@ fn own_dir<R: Ruleset>() -> PathBuf {
 /// # Panics
 /// If `builds/` cannot be read.
 pub fn builds() -> Vec<String> {
-    build_names(&dir().join("builds"))
+    ron_names(&dir().join("builds"))
 }
 
 /// The name of every fixture Build under Ruleset `R`, sorted: the shared ones, and then
@@ -44,15 +44,15 @@ pub fn builds_under<R: Ruleset>() -> Vec<String> {
     let mut names = builds();
     let own = own_dir::<R>().join("builds");
     if own.is_dir() {
-        names.extend(build_names(&own));
+        names.extend(ron_names(&own));
     }
     names
 }
 
 /// The name of every `.ron` file in `dir`, without `.ron`, sorted.
-fn build_names(dir: &Path) -> Vec<String> {
+fn ron_names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
-        .expect("the fixture builds directory reads")
+        .expect("the fixture directory reads")
         .map(|entry| entry.expect("a directory entry reads").path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
         .map(|path| {
@@ -195,7 +195,7 @@ pub fn query(name: &str) -> Query {
 /// # Panics
 /// If `queries/` cannot be read.
 pub fn queries() -> Vec<String> {
-    build_names(&dir().join("queries"))
+    ron_names(&dir().join("queries"))
 }
 
 /// The fixture Assumption Set `name` (under `assumptions/`).
