@@ -1,6 +1,7 @@
 // fixture: synthetic
 // A class whose spell slot table reaches the engine's highest slot level, 9, at class
-// level 1, and goes one past it at class level 2 (#97).
+// level 1, and goes one past it at class level 2 (#97). A limit probe with no real
+// counterpart: no real class has a tenth slot level.
 Class((
     class: "test:class/test-archcaster|tst",
     features: [],

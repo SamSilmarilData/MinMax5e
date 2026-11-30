@@ -1,6 +1,8 @@
 // fixture: synthetic
 // A feat whose one rider is mandatory and costs nothing but applies once per turn, so the
-// limit alone makes it a step of its own (#97). It applies under R-TST-HEW-BONUS's default
+// limit alone makes it a step of its own (#97). It follows the shape of the Hunter's
+// Colossus Slayer: extra damage on a hit, at most once a turn, without that feature's
+// condition on the target's hit points. It applies under R-TST-HEW-BONUS's default
 // reading, a stand-in for any Ruling a stepped rider reads: such a read decides the shape.
 Feat((
     id: "test:feat/test-once-strike|tst",

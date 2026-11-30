@@ -4,6 +4,12 @@ Invented content for tests and the CLI (ADR-0028). Every RON file starts with th
 `// fixture: synthetic` marker line and every Content ID uses source `tst`;
 `cargo xtask leak-scan` checks both.
 
+A new fixture follows a real 5e.tools feature where one has the mechanic it needs, and
+its comment names that feature: the fixture keeps a `tst` name and our own paraphrase,
+since upstream text stays in the local cache (ADR-0028), and real features are encoded
+under their own Content IDs in `data/rules-2024/` (ADR-0002, ADR-0035). A fixture that
+probes an engine limit no real feature reaches says so in its comment instead.
+
 This README names, in backticks, each directory below and each entry of `malformed/`,
 `builds/` and `test-only/`; it does not list every encoding file. Every fixture name and
 feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both ways.
