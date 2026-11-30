@@ -184,13 +184,11 @@ pub fn ruling_set(name: &str) -> RulingSet {
 /// # Panics
 /// If it does not read or parse.
 pub fn query(name: &str) -> Query {
-    let text = read(&dir().join("queries").join(format!("{name}.ron")));
-    ron::Options::default()
-        .from_str(&text)
-        .expect("the fixture Query parses")
+    query_under::<Rules2024>(name)
 }
 
-/// The fixture Query `name` under Ruleset `R`: its Content IDs mirrored to `R`'s prefix.
+/// The fixture Query `name` under Ruleset `R`: its Content IDs mirrored to `R`'s prefix
+/// (none, under the 2024 Ruleset).
 ///
 /// # Panics
 /// If it does not read or parse.

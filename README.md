@@ -122,7 +122,7 @@ Snapshot tests use [insta](https://insta.rs). After a deliberate change in outpu
 | `mm-solver` | Solves a Query: plans it into Jobs, runs them and merges their results |
 | `mm-rules-2024` | The 2024 Ruleset: its economy and its embedded encodings |
 | `mm-cli` | The command-line shell: `evaluate`, `solve` and `validate-packs` |
-| `mm-testkit` | Test oracles and synthetic fixtures, used only from integration tests |
+| `mm-testkit` | Test oracles and synthetic fixtures, used only from integration tests, and `xhash-jobs`, the runner `cargo xtask xhash` hashes |
 | `xtask` | The repo guards and the cross-target hash |
 
 The rest of the crate map (`mm-import`, `mm-app-core`, `mm-gui`, `mm-worker` and others) arrives with the build-order step that needs it.

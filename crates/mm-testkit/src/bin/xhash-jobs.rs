@@ -82,7 +82,8 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-/// The Assumption Set `mm-cli evaluate` would use for `build` with these flags.
+/// The `--assumptions` file, or else the Encounter Baseline for `build`'s level, with `--ac`
+/// and `--hp` on top.
 fn assumptions<'a>(
     build: &Build,
     flag: impl Fn(&str) -> Option<&'a str>,
