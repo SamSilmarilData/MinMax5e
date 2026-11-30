@@ -11,9 +11,8 @@ use mm_engine::turn::{MAX_RIDERS, MAX_SLOT_LEVEL};
 use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
 
-/// The flourish's rider exactly as `test-flourish.ron` writes it, which
-/// `fixtures::pack_edited` swaps for a variant: a change to that file's text must be made
-/// here too.
+/// The flourish's rider as `test-flourish.ron` writes it, which `fixtures::pack_edited` swaps
+/// for a variant; `pack_edited` panics if that file no longer holds it.
 const FLOURISH: &str = "(on: AttackHit, optional: true, effect: FlatDamage(1))";
 
 /// `build` taking the feats `ids` as well as its own.
@@ -183,7 +182,8 @@ fn ids(rulings: &RulingSet) -> Vec<&str> {
 #[test]
 fn a_rider_compiles_only_in_the_forms_the_engine_can_run() {
     // Each row stands in for the flourish's rider: whether the engine runs it, from the
-    // reasons `CompileError::UnsupportedRider` gives.
+    // reasons `CompileError::UnsupportedRider` gives. The flourish itself, optional damage
+    // on a hit, compiles in the stepped-rider test.
     let build = with_feats(
         fixtures::build::<TestRules>("crusader-1"),
         &["test:feat/test-flourish|tst"],
@@ -202,7 +202,6 @@ fn a_rider_compiles_only_in_the_forms_the_engine_can_run() {
         }
     };
     for (rider, runs) in [
-        (FLOURISH, true),
         ("(on: AttackHit, effect: FlatDamage(1))", true),
         (
             "(on: AttackHit, costs: [BonusAction], effect: FlatDamage(1))",
@@ -346,4 +345,10 @@ fn a_compiled_shape_has_a_root_for_each_nova_horizon_then_the_day() {
     );
     horizons.day = nova(2);
     assert_eq!(horizons.days(), [nova(1), nova(2)]);
+}
+
+#[test]
+#[should_panic(expected = "the edit changes no file of the fixture pack")]
+fn a_pack_edit_whose_target_text_is_gone_panics_rather_than_load_the_pack_unedited() {
+    fixtures::pack_edited::<TestRules>(|text| text.replace("a rider no fixture writes", "x"));
 }

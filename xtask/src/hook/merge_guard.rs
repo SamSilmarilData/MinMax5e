@@ -8,7 +8,8 @@
 //! - the merge follows the command before it by anything but `&&` (`;`, a newline, `||`, `|`
 //!   or `&`), so a failing step does not stop it;
 //! - `gh pr checks <pr> --required` reports a required check failing or cancelled, or none
-//!   at all, or cannot be read;
+//!   at all, or cannot be read. The refusal links each failing check and says how to rerun a
+//!   job a runner fault cancelled, which `gh` can report as `fail` (#97's close-out);
 //! - a required check is pending, unless an earlier `gh pr checks <pr> --watch` joined to
 //!   the merge by `&&` alone gates it: the watch exits non-zero when a check fails. A
 //!   redirection of the watch's output (`> /dev/null`) is not one of its arguments.
@@ -166,6 +167,9 @@ fn watched(before: &[Simple], merge: &Target<'_>) -> bool {
 struct Check {
     name: String,
     bucket: String,
+    /// The check's run page, where its steps show whether it failed or never started.
+    #[serde(default)]
+    link: String,
 }
 
 /// The reason to refuse merging `merge`, from its required checks.
@@ -188,10 +192,16 @@ fn refuse_checks(merge: &Target<'_>, watched: bool) -> Option<String> {
             .map(|check| check.name.as_str())
             .collect()
     };
-    let failed = named(&["fail", "cancel"]);
+    let failed: Vec<String> = checks
+        .iter()
+        .filter(|check| ["fail", "cancel"].contains(&check.bucket.as_str()))
+        .map(|check| format!("{} ({})", check.name, check.link))
+        .collect();
     if !failed.is_empty() {
         return Some(format!(
-            "required checks failed: {}. Fix them before merging.",
+            "required checks failed: {}. Fix them before merging. A job cancelled with no \
+             steps is a runner fault, not a failure: rerun it with \
+             `gh run rerun <run-id> --failed` (CLAUDE.md, close-out).",
             failed.join(", ")
         ));
     }
@@ -214,7 +224,7 @@ fn required_checks(merge: &Target<'_>) -> Result<Vec<Check>> {
     if let Some(repo) = &merge.repo {
         gh.args(["--repo", repo]);
     }
-    gh.args(["--required", "--json", "name,bucket"]);
+    gh.args(["--required", "--json", "name,bucket,link"]);
     // `gh pr checks` exits non-zero for failing (1) and pending (8) checks, with its JSON
     // still on stdout, so the output decides.
     let output = gh.output().context("running gh pr checks")?;

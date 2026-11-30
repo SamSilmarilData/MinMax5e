@@ -110,15 +110,30 @@ pub fn kit_ruled<R: Ruleset>(name: &str, rulings: &RulingSet) -> CombatKit {
 /// # Panics
 /// If the pack does not read or load.
 pub fn pack<R: Ruleset>() -> Pack<R> {
-    pack_edited::<R>(str::to_owned)
+    load(pack_files::<R>())
 }
 
 /// The fixture pack under Ruleset `R`, as [`pack`] gives it, with `edit` applied to the
 /// text of each of its files: a variant of one encoding, for content the pack lacks.
 ///
 /// # Panics
-/// If the pack does not read, or the edited pack does not load.
+/// If the pack does not read, if `edit` changes no file (its target text has moved, so the
+/// variant would silently be the pack itself), or if the edited pack does not load.
 pub fn pack_edited<R: Ruleset>(edit: impl Fn(&str) -> String) -> Pack<R> {
+    let mut sources = pack_files::<R>();
+    let mut changed = false;
+    for source in &mut sources.files {
+        let edited = edit(&source.text);
+        changed |= edited != source.text;
+        source.text = edited;
+    }
+    assert!(changed, "the edit changes no file of the fixture pack");
+    load(sources)
+}
+
+/// The fixture pack's files under Ruleset `R`: the shared pack mirrored under its prefix,
+/// then the pack only `R` has, if any.
+fn pack_files<R: Ruleset>() -> Sources {
     let mut sources = pack_sources(&dir().join("pack"));
     for source in &mut sources.files {
         source.text = mirror::<R>(&source.text);
@@ -127,9 +142,11 @@ pub fn pack_edited<R: Ruleset>(edit: impl Fn(&str) -> String) -> Pack<R> {
     if own.is_dir() {
         sources = sources.chain(pack_sources(&own));
     }
-    for source in &mut sources.files {
-        source.text = edit(&source.text);
-    }
+    sources
+}
+
+/// `R`'s own encodings and `sources`, loaded as one pack.
+fn load<R: Ruleset>(sources: Sources) -> Pack<R> {
     mm_load::load::<R>(&R::encodings().chain(sources)).expect("the fixture pack loads")
 }
 

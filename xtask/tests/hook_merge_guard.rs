@@ -168,7 +168,10 @@ fn a_merge_whose_required_checks_pass_is_allowed() {
         denial(&gh.run("gh pr merge 44 --merge --delete-branch")),
         None
     );
-    assert_eq!(gh.calls(), ["pr checks 44 --required --json name,bucket"]);
+    assert_eq!(
+        gh.calls(),
+        ["pr checks 44 --required --json name,bucket,link"]
+    );
 }
 
 #[test]
@@ -190,6 +193,24 @@ fn a_merge_with_a_failing_required_check_is_denied_naming_it() {
     let reason = denial(&gh.run("gh pr merge 44 --merge")).unwrap();
     assert!(reason.contains("test (macos-latest)"), "{reason}");
     assert!(!reason.contains("repo guards"), "{reason}");
+}
+
+#[test]
+fn a_failing_check_is_linked_and_the_refusal_says_how_to_rerun_a_runner_fault() {
+    let link = "https://github.com/o/r/actions/runs/9/job/1";
+    let gh = FakeGh::new(
+        &json!([{ "name": "test (macos-latest)", "bucket": "fail", "link": link }]),
+        1,
+    );
+    let reason = denial(&gh.run("gh pr merge 44")).unwrap();
+    assert!(
+        reason.contains(&format!("test (macos-latest) ({link})")),
+        "{reason}"
+    );
+    assert!(
+        reason.contains("gh run rerun <run-id> --failed"),
+        "{reason}"
+    );
 }
 
 #[test]
@@ -235,7 +256,7 @@ fn the_merge_flags_and_repository_reach_the_checks_call() {
     assert_eq!(denial(&gh.run(command)), None);
     assert_eq!(
         gh.calls(),
-        ["pr checks 44 --repo owner/repo --required --json name,bucket"]
+        ["pr checks 44 --repo owner/repo --required --json name,bucket,link"]
     );
 }
 
@@ -243,7 +264,7 @@ fn the_merge_flags_and_repository_reach_the_checks_call() {
 fn a_merge_of_the_current_branch_checks_the_current_branch() {
     let gh = FakeGh::passing();
     assert_eq!(denial(&gh.run("gh pr merge --squash")), None);
-    assert_eq!(gh.calls(), ["pr checks --required --json name,bucket"]);
+    assert_eq!(gh.calls(), ["pr checks --required --json name,bucket,link"]);
 }
 
 #[test]
