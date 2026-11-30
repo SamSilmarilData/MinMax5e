@@ -57,9 +57,10 @@ impl Repo {
     }
 }
 
-/// A directory of fake tools. `gh pr list` prints `pulls`; `gh api` succeeds. `wasmtime
-/// --version` prints `wasmtime_version`. `cargo` runs `cargo_script`, a shell fragment that
-/// sees its arguments as `$*`.
+/// A directory of fake tools. `gh pr list` prints `pulls`; `gh pr checks` prints
+/// `checks.json`, which [`Fakes::with_checks`] sets and is otherwise empty; `gh api` succeeds.
+/// `wasmtime --version` prints `wasmtime_version`. `cargo` runs `cargo_script`, a shell
+/// fragment that sees its arguments as `$*`.
 struct Fakes {
     dir: TempTree,
 }
@@ -68,11 +69,13 @@ impl Fakes {
     fn new(pulls: &Value, wasmtime_version: &str, cargo_script: &str) -> Self {
         let dir = TempTree::new();
         dir.write("pulls.json", pulls.to_string());
+        dir.write("checks.json", "[]");
         let log = "here=$(dirname \"$0\")\necho \"$*\" >> \"$here/$(basename \"$0\").log\"\n";
         dir.write(
             "gh",
             format!(
-                "#!/bin/sh\n{log}if [ \"$1 $2\" = \"pr list\" ]; then cat \"$here/pulls.json\"; fi\n"
+                "#!/bin/sh\n{log}if [ \"$1 $2\" = \"pr list\" ]; then cat \"$here/pulls.json\"; fi\n\
+                 if [ \"$1 $2\" = \"pr checks\" ]; then cat \"$here/checks.json\"; exit 1; fi\n"
             ),
         );
         dir.write(
@@ -87,6 +90,12 @@ impl Fakes {
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         Self { dir }
+    }
+
+    /// Sets what `gh pr checks` prints, as `--json name,bucket,link` does.
+    fn with_checks(self, checks: &Value) -> Self {
+        self.dir.write("checks.json", checks.to_string());
+        self
     }
 
     fn run(&self, repo: &Repo) -> XtaskRun {
@@ -149,6 +158,34 @@ fn a_commit_no_open_pull_request_has_as_its_head_is_refused() {
         fakes.calls("cargo").is_empty(),
         "{:?}",
         fakes.calls("cargo")
+    );
+}
+
+#[test]
+fn a_commit_whose_ci_already_failed_is_refused_naming_the_check() {
+    let repo = Repo::new();
+    repo.push();
+    let link = "https://github.com/o/r/actions/runs/9/job/1";
+    let checks = json!([
+        { "name": "repo guards", "bucket": "pass", "link": "" },
+        { "name": "fmt and clippy", "bucket": "fail", "link": link }
+    ]);
+    let fakes = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", "exit 0").with_checks(&checks);
+    let run = fakes.run(&repo);
+    run.assert_fails_with(&["CI failed", "fmt and clippy", link]);
+    assert!(!run.stderr().contains("repo guards"), "{}", run.stderr());
+    assert!(
+        fakes.calls("cargo").is_empty(),
+        "{:?}",
+        fakes.calls("cargo")
+    );
+    assert!(
+        fakes
+            .calls("gh")
+            .iter()
+            .any(|call| call.starts_with("pr checks 40 ")),
+        "{:?}",
+        fakes.calls("gh")
     );
 }
 
