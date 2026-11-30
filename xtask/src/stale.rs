@@ -13,6 +13,11 @@
 //! from the index, as the pre-commit guards are, it reported text an edit had already changed
 //! until the edit was staged (#94). A file git does not track is not searched.
 //!
+//! With `--issues` it searches the open issues too, through `gh`: each body, reported as
+//! `#<n>:<line>`, and each comment, reported at its URL and line. A heads-up on another
+//! ticket can state what a diff made untrue, as #92's on #95 and #96 did after #94. Closed
+//! issues are the record and are not searched.
+//!
 //! A file that is not UTF-8, or holds a NUL byte, is not text and is skipped. Matching is
 //! case-sensitive. A wrap inside a word, or at other markup (a `>` quote, a `-` list
 //! marker), is not folded.
