@@ -7,10 +7,10 @@
 //! the system temp directory, so nothing is suggested twice.
 //!
 //! A Bash command counts as an edit of each tracked `.rs` file its text names, when the text
-//! also has a write form: `python3`, `sed -i`, `perl -pi` or `perl -i`, the word `tee`, or a
-//! `>` that is not `->`, `=>`, `>=`, `>&` or a redirect to `/dev/null`. #94's edits went
-//! through Bash, and the hook, then on Edit and Write only, never fired; most of #95's did too
-//! (#120). `xtask/hook.sh` runs it, and on Bash passes only a call whose JSON names `.rs`.
+//! also has a write form: an in-place editor, `tee`, or a `>` redirect to a file, as
+//! [`WRITE_FORMS`] and [`writes`] list them. #94's edits went through Bash, and the hook, then
+//! on Edit and Write only, never fired; most of #95's did too (#120). `xtask/hook.sh` runs it,
+//! and on Bash passes only a call whose JSON names `.rs`.
 //! The text is not parsed as shell, so a command that names a file and writes elsewhere, or
 //! only prints the name through `python3`, counts too; the cost is one early suggestion. A
 //! relative path is read from the repository root.
@@ -73,14 +73,7 @@ pub fn suggest(root: &Path, session: &str, input: &ToolInput) -> Result<Option<S
             })
             .into_iter()
             .collect(),
-        (None, Some(command)) => bash_writes(root, command)?
-            .into_iter()
-            .map(|(file, rel)| Edit {
-                file,
-                rel,
-                input: &no_text,
-            })
-            .collect(),
+        (None, Some(command)) => bash_writes(root, command, &no_text)?,
         (None, None) => Vec::new(),
     };
     if edits.is_empty() {
@@ -114,15 +107,15 @@ pub fn suggest(root: &Path, session: &str, input: &ToolInput) -> Result<Option<S
     )))
 }
 
-/// The tracked `.rs` files a Bash `command` names, as absolute and root-relative paths, when
-/// it also has a write form ([`WRITE_FORMS`], `tee`, or a `>` to a file); none otherwise. A
-/// relative path is read from the root.
-fn bash_writes(root: &Path, command: &str) -> Result<Vec<(PathBuf, PathBuf)>> {
+/// An edit of each tracked `.rs` file a Bash `command` names, with `input` as its tool input,
+/// when the command also has a form [`writes`] accepts; none otherwise. A relative path is
+/// read from the root.
+fn bash_writes<'a>(root: &Path, command: &str, input: &'a ToolInput) -> Result<Vec<Edit<'a>>> {
     if !writes(command)? {
         return Ok(Vec::new());
     }
     let rs_path = Regex::new(r"[\w./~-]+\.rs\b").context("the .rs path pattern")?;
-    let mut found: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut found: Vec<Edit<'a>> = Vec::new();
     for named in rs_path.find_iter(command).map(|m| Path::new(m.as_str())) {
         let file = if named.is_absolute() {
             named.to_path_buf()
@@ -135,8 +128,8 @@ fn bash_writes(root: &Path, command: &str) -> Result<Vec<(PathBuf, PathBuf)>> {
         let tracked = rel
             .to_str()
             .map_or(Ok(false), |rel| git::is_tracked(root, rel))?;
-        if tracked && !found.iter().any(|(_, seen)| *seen == rel) {
-            found.push((file, rel));
+        if tracked && !found.iter().any(|seen| seen.rel == rel) {
+            found.push(Edit { file, rel, input });
         }
     }
     Ok(found)

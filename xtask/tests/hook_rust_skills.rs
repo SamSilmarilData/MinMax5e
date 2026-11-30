@@ -376,6 +376,9 @@ fn wrapper(args: &[&str], input: &Value, tmp: &TempTree) -> XtaskRun {
 
 #[test]
 fn the_wrapper_skips_input_without_its_filter_and_passes_the_rest_to_xtask() {
+    // The wrapper runs from this repository, so it reads the live mapping and file:
+    // `tape.rs` lies under m05's `crates/mm-engine/src` path and defines no `…Error`
+    // enum, so it suggests m05 alone.
     let tmp = TempTree::new();
     let tape = repo_root().join("crates/mm-engine/src/tape.rs");
     let unrelated = json!({ "command": "git status" });

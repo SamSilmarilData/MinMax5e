@@ -33,7 +33,7 @@ pub const NAME: &str = "variant-list";
 const ROOT_DOCS: [&str; 2] = ["README.md", "GLOSSARY.md"];
 
 /// The fewest other variants a line names for it to count as a list of them.
-const LIST: usize = 2;
+const MIN_OTHERS: usize = 2;
 
 #[derive(Debug, Clone, Copy)]
 enum Check {
@@ -75,7 +75,7 @@ pub fn run(root: &Path) -> Result<Outcome> {
                     .map(String::as_str)
                     .filter(|other| named.contains(other))
                     .collect();
-                if others.len() >= LIST {
+                if others.len() >= MIN_OTHERS {
                     report.push(Check::MissingVariant.problem(
                         at_line(&file.path, index),
                         format!(
