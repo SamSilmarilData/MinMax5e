@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-12-01 (retro after #129):* **The toolchain also pins `x86_64-unknown-linux-gnu`,** beside the two wasm targets the Conventions bullet below names, so `cargo xtask lint` can run CI's Linux clippy from the owner's Mac. #129's macOS-only tests left a constant dead on Linux, and host clippy could not see it. Why and how are in [`xtask/src/lint.rs`](../../xtask/src/lint.rs)'s module doc.
+
 > *Amended 2026-12-01 (macOS gate, [#129](https://github.com/SamSilmarilData/MinMax5e/issues/129)):*
 >
 > - **CI runs once per pull request commit, and macOS runs on `main` only.** `ci.yml` runs on `pull_request`, and on `push` to `main` only, so a pull request's commit no longer runs twice. A newer commit cancels its pull request's older run; each commit on `main` is a concurrency group of its own, so none of main's runs is cancelled. The test matrix is ubuntu on a pull request, ubuntu and macOS on `main`. The 2026-11-28 (#16) amendment's `xhash` steps in "the macOS leg of the test job" therefore run on `main` only, and a macOS failure there blocks nothing: it becomes a ticket.

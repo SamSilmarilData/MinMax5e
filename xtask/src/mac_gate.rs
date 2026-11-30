@@ -5,10 +5,11 @@
 //! about. `mac-gate` tests the commit at HEAD of the repository at its root:
 //!
 //! 1. It refuses to run, naming each reason, when the commit is not on `origin` (after a
-//!    fetch), when no open pull request has it as its head, when the host is not aarch64
-//!    macOS, or when `wasmtime --version` is not the version the commit's `ci.yml` pins as
-//!    `wasmtime@<version>`. That pin is read as text: `ci.yml` is YAML, and the one pattern
-//!    is all that is needed of it.
+//!    fetch), when no open pull request has it as its head, when a CI check on it has
+//!    already failed or been cancelled (`mac-gate`'s own status aside, so a failed gate can
+//!    run again), when the host is not aarch64 macOS, or when `wasmtime --version` is not
+//!    the version the commit's `ci.yml` pins as `wasmtime@<version>`. That pin is read as
+//!    text: `ci.yml` is YAML, and the one pattern is all that is needed of it.
 //! 2. It checks the commit out, detached, into a worktree at `target/mac-gate`, and resets
 //!    that worktree to it (`checkout --force`, `clean -ffdx`), sparing only the worktree's own
 //!    `target/`. Untracked files, uncommitted edits and the rules cache in `.cache/`
@@ -75,6 +76,8 @@ struct Facts {
     pushed: bool,
     /// The open pull request whose head the commit is.
     pull_request: Option<u64>,
+    /// That pull request's checks so far; none when there is no pull request.
+    checks: Vec<Check>,
     /// The host, as `(os, arch)`.
     host: (&'static str, &'static str),
     /// The version `wasmtime --version` printed, or `None` when it did not run.
@@ -93,6 +96,19 @@ fn refusals(commit: &str, facts: &Facts) -> Vec<String> {
     } else if facts.pull_request.is_none() {
         reasons.push(format!(
             "{commit} is not the head of an open pull request: the status would gate nothing"
+        ));
+    }
+    let failed: Vec<String> = facts
+        .checks
+        .iter()
+        .filter(|check| check.name != CONTEXT && check.bucket.failed())
+        .map(|check| format!("{} ({})", check.name, check.link))
+        .collect();
+    if !failed.is_empty() {
+        reasons.push(format!(
+            "CI failed on {commit}: {}. Fix it and push first: a commit with a red check \
+             cannot merge, whatever the gate posts",
+            failed.join(", ")
         ));
     }
     if facts.host != HOST {
@@ -118,9 +134,14 @@ fn refusals(commit: &str, facts: &Facts) -> Vec<String> {
 /// Runs the gate on HEAD of the repository at `root`.
 pub fn run(root: &Path) -> Result<Outcome> {
     let commit = git_stdout(root, &["rev-parse", "--verify", "HEAD^{commit}"])?;
+    let pull_request = pull_request(root, &commit)?;
     let facts = Facts {
         pushed: pushed(root, &commit)?,
-        pull_request: pull_request(root, &commit)?,
+        pull_request,
+        checks: match pull_request {
+            Some(number) => checks(root, number)?,
+            None => Vec::new(),
+        },
         host: (std::env::consts::OS, std::env::consts::ARCH),
         wasmtime: wasmtime_version(),
         pinned: pinned_wasmtime(root, &commit)?,
@@ -219,6 +240,53 @@ fn pull_request(root: &Path, commit: &str) -> Result<Option<u64>> {
         .map(|pull| pull.number))
 }
 
+/// One check of a pull request, as `gh pr checks --json name,bucket,link` reports it.
+#[derive(Debug, Deserialize)]
+struct Check {
+    name: String,
+    bucket: Bucket,
+    /// The check's run page; empty for a commit status with no target URL.
+    #[serde(default)]
+    link: String,
+}
+
+/// How `gh pr checks` groups a check's state. A value `gh` adds later fails to parse, and the
+/// gate stops, rather than passing as not failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Bucket {
+    Pass,
+    Fail,
+    Pending,
+    Skipping,
+    Cancel,
+}
+
+impl Bucket {
+    /// Whether the check has failed for good: failed, or cancelled.
+    fn failed(self) -> bool {
+        matches!(self, Self::Fail | Self::Cancel)
+    }
+}
+
+/// The checks of pull request `number` so far, through `gh`.
+fn checks(root: &Path, number: u64) -> Result<Vec<Check>> {
+    let output = Command::new("gh")
+        .args(["pr", "checks", &number.to_string()])
+        .args(["--json", "name,bucket,link"])
+        .current_dir(root)
+        .output()
+        .context("running gh pr checks")?;
+    // `gh pr checks` exits non-zero for failing (1) and pending (8) checks, with its JSON still
+    // on stdout, so the output decides.
+    serde_json::from_slice(&output.stdout).with_context(|| {
+        format!(
+            "gh pr checks gave no check list: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+    })
+}
+
 /// The version `wasmtime --version` prints (`wasmtime 51.0.0 (…)`), or `None` when it does
 /// not run.
 fn wasmtime_version() -> Option<String> {
@@ -305,7 +373,7 @@ fn post(root: &Path, commit: &str, state: &str, description: &str) -> Result<()>
 
 #[cfg(test)]
 mod tests {
-    use super::{CI_WORKFLOW, Facts, HOST, STEPS, refusals};
+    use super::{Bucket, CI_WORKFLOW, CONTEXT, Check, Facts, HOST, STEPS, refusals};
 
     #[test]
     fn each_step_is_a_command_ci_runs() {
@@ -326,6 +394,7 @@ mod tests {
         Facts {
             pushed: true,
             pull_request: Some(129),
+            checks: vec![check("repo guards", Bucket::Pass)],
             host: HOST,
             wasmtime: Some("51.0.0".to_owned()),
             pinned: "51.0.0".to_owned(),
@@ -378,11 +447,53 @@ mod tests {
         assert!(reasons[0].contains("wasmtime did not run"), "{reasons:?}");
     }
 
+    fn check(name: &str, bucket: Bucket) -> Check {
+        Check {
+            name: name.to_owned(),
+            bucket,
+            link: format!("https://example.invalid/{name}"),
+        }
+    }
+
+    #[test]
+    fn a_failed_or_cancelled_ci_check_is_refused_naming_each() {
+        let facts = Facts {
+            checks: vec![
+                check("repo guards", Bucket::Pass),
+                check("fmt and clippy", Bucket::Fail),
+                check("cargo deny", Bucket::Cancel),
+                check("test (ubuntu-latest)", Bucket::Pending),
+            ],
+            ..ready()
+        };
+        let reasons = refusals(COMMIT, &facts);
+        assert_eq!(reasons.len(), 1, "{reasons:?}");
+        for named in [
+            "fmt and clippy",
+            "cargo deny",
+            "https://example.invalid/cargo deny",
+        ] {
+            assert!(reasons[0].contains(named), "{reasons:?}");
+        }
+        assert!(!reasons[0].contains("repo guards"), "{reasons:?}");
+        assert!(!reasons[0].contains("test (ubuntu-latest)"), "{reasons:?}");
+    }
+
+    #[test]
+    fn an_earlier_mac_gate_failure_does_not_block_a_rerun() {
+        let facts = Facts {
+            checks: vec![check(CONTEXT, Bucket::Fail)],
+            ..ready()
+        };
+        assert_eq!(refusals(COMMIT, &facts), Vec::<String>::new());
+    }
+
     #[test]
     fn every_reason_is_named_at_once() {
         let facts = Facts {
             pushed: false,
             pull_request: None,
+            checks: Vec::new(),
             host: ("linux", "x86_64"),
             wasmtime: None,
             pinned: "51.0.0".to_owned(),

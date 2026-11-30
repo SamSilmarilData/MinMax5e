@@ -14,6 +14,7 @@ mod git;
 mod glossary;
 mod hook;
 mod leak;
+mod lint;
 mod mac_gate;
 mod oracle_day;
 mod proptest_seeds;
@@ -159,6 +160,12 @@ enum Command {
         #[arg(long)]
         manifest_path: Option<PathBuf>,
     },
+    /// Run clippy for CI's Linux lint target from any host, as CI does.
+    Lint {
+        /// The workspace to lint; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Run the macOS gate on HEAD, on the owner's Mac, and post its `mac-gate` commit status
     /// (#129): the tests, `xhash` and its ignored tests, in a clean worktree of the commit.
     ///
@@ -231,6 +238,7 @@ fn main() -> ExitCode {
         Command::Wasm { manifest_path } => {
             wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
         }
+        Command::Lint { root } => lint::run(&root.unwrap_or_else(repo_root)),
         Command::MacGate { root } => mac_gate::run(&root.unwrap_or_else(repo_root)),
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
         Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
@@ -272,7 +280,7 @@ mod tests {
     use clap::CommandFactory as _;
 
     use super::{
-        Cli, adr, comment_width, deps, glossary, leak, mac_gate, oracle_day, proptest_seeds,
+        Cli, adr, comment_width, deps, glossary, leak, lint, mac_gate, oracle_day, proptest_seeds,
         snapshot_header, stale, tolerance, variant_list, wasm,
     };
 
@@ -285,6 +293,7 @@ mod tests {
             deps::NAME,
             glossary::NAME,
             leak::NAME,
+            lint::NAME,
             mac_gate::NAME,
             oracle_day::NAME,
             proptest_seeds::NAME,
