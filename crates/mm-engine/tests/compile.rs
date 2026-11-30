@@ -378,11 +378,12 @@ fn a_subclass_grants_its_features_from_its_level_in_the_class() {
     let spellblade = "test:subclass/test-warrior/test-spellblade|tst";
     assert_eq!(compile(3, vanguard).labels.riders, ["Test Prey Strike"]);
     assert_eq!(compile(8, vanguard).labels.riders, ["Test Prey Strike"]);
-    assert!(
-        compile(2, vanguard).labels.riders.is_empty(),
+    assert_eq!(
+        compile(2, vanguard).labels.riders,
+        [""; 0],
         "before level 3"
     );
-    assert!(compile(8, spellblade).labels.riders.is_empty());
+    assert_eq!(compile(8, spellblade).labels.riders, [""; 0]);
     assert_ne!(
         compile(8, vanguard).shape.key(),
         compile(8, spellblade).shape.key()

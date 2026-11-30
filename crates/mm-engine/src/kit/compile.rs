@@ -65,9 +65,10 @@ pub enum CompileError {
 /// defaults for the rest.
 ///
 /// # Errors
-/// If the Build is not for `R`, names content the pack lacks or has not encoded, or gains
-/// a rider the engine cannot run yet; or if `rulings` names a Ruling the pack lacks, or an
-/// option its Ruling does not offer, whether or not the Build reads it.
+/// If the Build is not for `R`, names content the pack lacks or has not encoded, or a
+/// subclass of a class it takes no levels in, or gains a rider the engine cannot run yet;
+/// or if `rulings` names a Ruling the pack lacks, or an option its Ruling does not offer,
+/// whether or not the Build reads it.
 pub fn compile<R: Ruleset>(
     pack: &Pack<R>,
     build: &Build,

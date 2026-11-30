@@ -884,17 +884,17 @@ fn the_vex_like_sideblade_gives_the_next_turn_s_attack_advantage_after_a_hit() {
 
 #[test]
 fn a_build_past_its_class_slot_table_is_a_compile_error() {
-    // The synthetic crusader's slot table covers class levels 1 to 5.
+    // The synthetic crusader's slot table covers class levels 1 to 8.
     let class = "\"2024:class/test-crusader|tst\"";
     let build = fixture_text("builds/crusader-1.ron").replace(
         &format!("levels: [{class}]"),
-        &format!("levels: [{}]", [class; 6].join(", ")),
+        &format!("levels: [{}]", [class; 9].join(", ")),
     );
-    let build = scratch_file("past-slot-table", "crusader-6.ron", &build);
+    let build = scratch_file("past-slot-table", "crusader-9.ron", &build);
     let stderr = stderr_of_failure(&evaluate_with(&build, &fixture("pack"), &[]));
     assert!(
         stderr.contains(
-            "2024:class/test-crusader|tst's spell slot table has no row for class level 6"
+            "2024:class/test-crusader|tst's spell slot table has no row for class level 9"
         ),
         "{stderr}"
     );

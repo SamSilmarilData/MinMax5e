@@ -186,7 +186,7 @@ fn the_plainblade_is_dominated_by_the_greatblade() {
         .filter(|s| s.build.loadout.main_hand == plainblade)
     {
         let better = twin(&scored, &one.build, |b| {
-            b.loadout.main_hand = greatblade.clone()
+            b.loadout.main_hand = greatblade.clone();
         });
         for (worse, better) in lanes(one).iter().zip(lanes(better)) {
             assert!(better.dpr >= worse.dpr, "AC {} {:?}", worse.ac, one.build);
