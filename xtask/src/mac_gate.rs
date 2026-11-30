@@ -43,7 +43,8 @@ pub const CONTEXT: &str = "mac-gate";
 /// The host the gate accepts, as `std::env::consts` names it.
 const HOST: (&str, &str) = ("macos", "aarch64");
 
-/// The steps, as `cargo` arguments: CI's macOS test job before #129.
+/// The steps, as `cargo` arguments: the commands of CI's macOS test job, which runs on `main`
+/// only. A test holds each to a `run:` line of `ci.yml`.
 const STEPS: [&[&str]; 3] = [
     &["test", "--workspace", "--locked"],
     &["xtask", "xhash"],
@@ -171,8 +172,19 @@ fn first_failure(tree: &Path, target: &Path) -> Result<Option<String>> {
 
 /// Whether `commit` is on a branch of `origin`, after fetching it.
 fn pushed(root: &Path, commit: &str) -> Result<bool> {
-    git_stdout(root, &["fetch", "--quiet", "origin"])?;
-    let branches = git_stdout(root, &["branch", "--remotes", "--contains", commit])?;
+    // Pruned, so a branch deleted on `origin` no longer counts.
+    git_stdout(root, &["fetch", "--quiet", "--prune", "origin"])?;
+    let branches = git_stdout(
+        root,
+        &[
+            "branch",
+            "--remotes",
+            "--list",
+            "origin/*",
+            "--contains",
+            commit,
+        ],
+    )?;
     Ok(!branches.is_empty())
 }
 
@@ -305,7 +317,20 @@ fn git_stdout(dir: &Path, args: &[&str]) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Facts, HOST, refusals};
+    use super::{CI_WORKFLOW, Facts, HOST, STEPS, refusals};
+
+    #[test]
+    fn each_step_is_a_command_ci_runs() {
+        let ci = std::fs::read_to_string(crate::repo_root().join(CI_WORKFLOW)).unwrap();
+        for step in STEPS {
+            let run = format!("run: cargo {}", step.join(" "));
+            assert!(
+                ci.lines()
+                    .any(|line| line.trim_start_matches([' ', '-']) == run),
+                "{CI_WORKFLOW} has no `{run}`: keep mac-gate's steps and CI's in step"
+            );
+        }
+    }
 
     const COMMIT: &str = "3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39";
 
