@@ -1,6 +1,6 @@
 //! `cargo xtask hook merge-guard` as a process: Claude Code's `PreToolUse` JSON for a Bash
 //! call on stdin, its decision on stdout, and a fake `gh` on `PATH` that answers
-//! `gh pr checks` and logs every call.
+//! `gh pr checks` and `gh pr view` and logs every call.
 
 #![allow(
     clippy::unwrap_used,
@@ -29,20 +29,43 @@ fn bash_call(command: &str) -> String {
     .to_string()
 }
 
-/// A directory holding a fake `gh` that prints `checks` for `gh pr checks`, exits with
-/// `status`, and appends its arguments to `gh.log`.
+/// The head commit `gh pr view` reports in these tests.
+const HEAD: &str = "3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39";
+
+/// `gh pr view --json headRefOid,statusCheckRollup` for a head commit whose rollup holds
+/// `rollup`.
+fn view(rollup: &Value) -> Value {
+    json!({ "headRefOid": HEAD, "statusCheckRollup": rollup })
+}
+
+/// A rollup with one commit status, `mac-gate`, in `state`, beside a check run.
+fn mac_gate(state: &str) -> Value {
+    json!([
+        { "__typename": "CheckRun", "name": "repo guards", "conclusion": "SUCCESS" },
+        { "__typename": "StatusContext", "context": "mac-gate", "state": state }
+    ])
+}
+
+/// A directory holding a fake `gh` that prints `checks` for `gh pr checks` and exits with
+/// `status`, prints `view` for `gh pr view`, and appends its arguments to `gh.log`.
 struct FakeGh {
     dir: TempTree,
 }
 
 impl FakeGh {
     fn new(checks: &Value, status: i32) -> Self {
+        Self::with_view(checks, status, &view(&mac_gate("SUCCESS")))
+    }
+
+    fn with_view(checks: &Value, status: i32, view: &Value) -> Self {
         let dir = TempTree::new();
         dir.write("checks.json", checks.to_string());
+        dir.write("view.json", view.to_string());
         dir.write(
             "gh",
             format!(
                 "#!/bin/sh\nhere=$(dirname \"$0\")\necho \"$*\" >> \"$here/gh.log\"\n\
+                 if [ \"$2\" = view ]; then cat \"$here/view.json\"; exit 0; fi\n\
                  cat \"$here/checks.json\"\nexit {status}\n"
             ),
         );
@@ -55,14 +78,15 @@ impl FakeGh {
         Self { dir }
     }
 
+    fn passing_checks() -> Value {
+        json!([
+            { "name": "repo guards", "bucket": "pass" },
+            { "name": "fmt and clippy", "bucket": "pass" }
+        ])
+    }
+
     fn passing() -> Self {
-        Self::new(
-            &json!([
-                { "name": "repo guards", "bucket": "pass" },
-                { "name": "fmt and clippy", "bucket": "pass" }
-            ]),
-            0,
-        )
+        Self::new(&Self::passing_checks(), 0)
     }
 
     fn run(&self, command: &str) -> XtaskRun {
@@ -170,7 +194,10 @@ fn a_merge_whose_required_checks_pass_is_allowed() {
     );
     assert_eq!(
         gh.calls(),
-        ["pr checks 44 --required --json name,bucket,link"]
+        [
+            "pr checks 44 --required --json name,bucket,link",
+            "pr view 44 --json headRefOid,statusCheckRollup"
+        ]
     );
 }
 
@@ -186,12 +213,12 @@ fn a_merge_with_a_failing_required_check_is_denied_naming_it() {
     let gh = FakeGh::new(
         &json!([
             { "name": "repo guards", "bucket": "pass" },
-            { "name": "test (macos-latest)", "bucket": "fail" }
+            { "name": "test (ubuntu-latest)", "bucket": "fail" }
         ]),
         1,
     );
     let reason = denial(&gh.run("gh pr merge 44 --merge")).unwrap();
-    assert!(reason.contains("test (macos-latest)"), "{reason}");
+    assert!(reason.contains("test (ubuntu-latest)"), "{reason}");
     assert!(!reason.contains("repo guards"), "{reason}");
 }
 
@@ -199,12 +226,12 @@ fn a_merge_with_a_failing_required_check_is_denied_naming_it() {
 fn a_failing_check_is_linked_and_the_refusal_says_how_to_rerun_a_runner_fault() {
     let link = "https://github.com/o/r/actions/runs/9/job/1";
     let gh = FakeGh::new(
-        &json!([{ "name": "test (macos-latest)", "bucket": "fail", "link": link }]),
+        &json!([{ "name": "test (ubuntu-latest)", "bucket": "fail", "link": link }]),
         1,
     );
     let reason = denial(&gh.run("gh pr merge 44")).unwrap();
     assert!(
-        reason.contains(&format!("test (macos-latest) ({link})")),
+        reason.contains(&format!("test (ubuntu-latest) ({link})")),
         "{reason}"
     );
     assert!(
@@ -256,7 +283,10 @@ fn the_merge_flags_and_repository_reach_the_checks_call() {
     assert_eq!(denial(&gh.run(command)), None);
     assert_eq!(
         gh.calls(),
-        ["pr checks 44 --repo owner/repo --required --json name,bucket,link"]
+        [
+            "pr checks 44 --repo owner/repo --required --json name,bucket,link",
+            "pr view 44 --repo owner/repo --json headRefOid,statusCheckRollup"
+        ]
     );
 }
 
@@ -264,7 +294,13 @@ fn the_merge_flags_and_repository_reach_the_checks_call() {
 fn a_merge_of_the_current_branch_checks_the_current_branch() {
     let gh = FakeGh::passing();
     assert_eq!(denial(&gh.run("gh pr merge --squash")), None);
-    assert_eq!(gh.calls(), ["pr checks --required --json name,bucket,link"]);
+    assert_eq!(
+        gh.calls(),
+        [
+            "pr checks --required --json name,bucket,link",
+            "pr view --json headRefOid,statusCheckRollup"
+        ]
+    );
 }
 
 #[test]
@@ -276,6 +312,48 @@ fn a_merge_is_denied_when_its_checks_cannot_be_read() {
     let none = FakeGh::new(&json!([]), 0);
     let reason = denial(&none.run("gh pr merge 44")).unwrap();
     assert!(reason.contains("no required checks"), "{reason}");
+}
+
+#[test]
+fn a_merge_whose_head_has_no_mac_gate_status_is_denied_naming_the_commit() {
+    // A required status never posted may not show in `gh pr checks` at all (#129).
+    let rollup = json!([
+        { "__typename": "CheckRun", "name": "repo guards", "conclusion": "SUCCESS" }
+    ]);
+    let gh = FakeGh::with_view(&FakeGh::passing_checks(), 0, &view(&rollup));
+    let close_out =
+        "gh pr checks 44 --watch --fail-fast > /dev/null && gh pr merge 44 --merge --delete-branch";
+    let reason = denial(&gh.run(close_out)).unwrap();
+    assert!(reason.contains("no `mac-gate` status"), "{reason}");
+    assert!(reason.contains(HEAD), "{reason}");
+    assert!(reason.contains("cargo xtask mac-gate"), "{reason}");
+}
+
+#[test]
+fn a_merge_whose_mac_gate_status_is_not_success_is_denied_naming_its_state() {
+    for state in ["FAILURE", "PENDING", "ERROR"] {
+        let gh = FakeGh::with_view(&FakeGh::passing_checks(), 0, &view(&mac_gate(state)));
+        let reason = denial(&gh.run("gh pr merge 44 --merge")).unwrap();
+        assert!(reason.contains("`mac-gate`"), "{reason}");
+        assert!(reason.contains(&state.to_lowercase()), "{reason}");
+    }
+}
+
+#[test]
+fn a_check_run_named_mac_gate_is_not_the_status() {
+    let rollup = json!([
+        { "__typename": "CheckRun", "name": "mac-gate", "conclusion": "SUCCESS" }
+    ]);
+    let gh = FakeGh::with_view(&FakeGh::passing_checks(), 0, &view(&rollup));
+    let reason = denial(&gh.run("gh pr merge 44")).unwrap();
+    assert!(reason.contains("no `mac-gate` status"), "{reason}");
+}
+
+#[test]
+fn a_merge_is_denied_when_its_head_statuses_cannot_be_read() {
+    let gh = FakeGh::with_view(&FakeGh::passing_checks(), 0, &json!("not a pull request"));
+    let reason = denial(&gh.run("gh pr merge 44")).unwrap();
+    assert!(reason.contains("could not read"), "{reason}");
 }
 
 #[test]

@@ -14,6 +14,7 @@ mod git;
 mod glossary;
 mod hook;
 mod leak;
+mod mac_gate;
 mod oracle_day;
 mod proptest_seeds;
 mod report;
@@ -158,6 +159,16 @@ enum Command {
         #[arg(long)]
         manifest_path: Option<PathBuf>,
     },
+    /// Run the macOS gate on HEAD, on the owner's Mac, and post its `mac-gate` commit status
+    /// (#129): the tests, `xhash` and its ignored tests, in a clean worktree of the commit.
+    ///
+    /// Refuses to run unless HEAD is pushed and the head of an open pull request, the host is
+    /// aarch64 macOS, and wasmtime is the version `ci.yml` pins.
+    MacGate {
+        /// The repository whose HEAD to test; defaults to this one.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Run a Claude Code hook: read its JSON on stdin and answer on stdout (local only).
     Hook {
         #[command(subcommand)]
@@ -220,6 +231,7 @@ fn main() -> ExitCode {
         Command::Wasm { manifest_path } => {
             wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
         }
+        Command::MacGate { root } => mac_gate::run(&root.unwrap_or_else(repo_root)),
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
         Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
         Command::Hook { hook } => {
@@ -260,8 +272,8 @@ mod tests {
     use clap::CommandFactory as _;
 
     use super::{
-        Cli, adr, comment_width, deps, glossary, leak, oracle_day, proptest_seeds, snapshot_header,
-        stale, tolerance, variant_list, wasm,
+        Cli, adr, comment_width, deps, glossary, leak, mac_gate, oracle_day, proptest_seeds,
+        snapshot_header, stale, tolerance, variant_list, wasm,
     };
 
     #[test]
@@ -273,6 +285,7 @@ mod tests {
             deps::NAME,
             glossary::NAME,
             leak::NAME,
+            mac_gate::NAME,
             oracle_day::NAME,
             proptest_seeds::NAME,
             snapshot_header::NAME,

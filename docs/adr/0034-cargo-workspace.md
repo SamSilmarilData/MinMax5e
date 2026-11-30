@@ -6,6 +6,12 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-12-01 (macOS gate, [#129](https://github.com/SamSilmarilData/MinMax5e/issues/129)):*
+>
+> - **CI runs once per pull request commit, and macOS runs on `main` only.** `ci.yml` runs on `pull_request`, and on `push` to `main` only, so a pull request's commit no longer runs twice. A newer commit cancels its pull request's older run; each commit on `main` is a concurrency group of its own, so none of main's runs is cancelled. The test matrix is ubuntu on a pull request, ubuntu and macOS on `main`. The 2026-11-28 (#16) amendment's `xhash` steps in "the macOS leg of the test job" therefore run on `main` only, and a macOS failure there blocks nothing: it becomes a ticket.
+> - **A pull request's macOS gate is `cargo xtask mac-gate`,** run on the owner's Mac: the workspace tests, `xhash` and its ignored tests, in a clean worktree of the head commit, posting a `mac-gate` commit status. Branch protection on `main` requires that status, from any source, in place of `test (macos-latest)`, and the merge guard refuses a merge without it. Its scope is in [`xtask/src/mac_gate.rs`](../../xtask/src/mac_gate.rs)'s module doc.
+> - **The retro-19 amendment's `adr-check` base for a branch push (`origin/main`) is gone,** as a branch push no longer runs CI. A pull request compares with its base, and a push to `main` with the main before it.
+
 > *Amended 2026-11-30 (Tape module, #91):* **`mm-engine`'s Tape lives in one public module, `tape`,** where the 2026-11-27 amendment below named `trace` and `algebra` modules. `mm_engine::tape` holds `trace`, the `Tape` and the `Algebra` trait, and each algebra is a submodule of it (`tape::moments` first), as spec #89's seam 3 names it ([amendment](https://github.com/SamSilmarilData/MinMax5e/issues/91#issuecomment-7263787266)). `reduce` and `script` are unchanged.
 
 > *Amended 2026-11-30 (ADR index, #75):* **`cargo xtask adr-check` also keeps the ADR index, [`docs/adr/README.md`](README.md), in step with the ADRs:** a row per ADR, each under its ADR's title. Sessions read several ADRs in full just to find the ones a ticket touches; the index lets them read one file instead. Its scope and limits are in [`xtask/src/adr.rs`](../../xtask/src/adr.rs)'s module doc.

@@ -1,0 +1,249 @@
+//! `cargo xtask mac-gate` as a process (#129), against a throwaway repository whose `origin`
+//! is a local bare one, with fake `gh`, `cargo` and `wasmtime` first on `PATH`. Each fake
+//! appends its arguments to a log.
+//!
+//! The refusals for an unpushed commit and for one no open pull request has as its head run
+//! on every host. A gate that gets past them runs only on aarch64 macOS, the host it accepts;
+//! the host and wasmtime refusals are unit tests in `xtask/src/mac_gate.rs`.
+
+#![allow(
+    clippy::unwrap_used,
+    reason = "test code: a panic is the failure report"
+)]
+
+mod common;
+
+use std::ffi::OsString;
+use std::path::Path;
+use std::process::Command;
+
+use common::{TempTree, XtaskRun, xtask_with};
+use serde_json::{Value, json};
+
+/// A repository with one commit, which pins wasmtime as `ci.yml` does, and a bare `origin`.
+struct Repo {
+    tree: TempTree,
+    _origin: TempTree,
+}
+
+impl Repo {
+    fn new() -> Self {
+        let origin = TempTree::new();
+        origin.run_git(&["init", "--quiet", "--bare"]);
+        let tree = TempTree::git();
+        tree.track(
+            ".github/workflows/ci.yml",
+            "      - uses: taiki-e/install-action@v2\n        with:\n          tool: wasmtime@51.0.0\n",
+        )
+        .commit("first");
+        tree.run_git(&["remote", "add", "origin", origin.path().to_str().unwrap()]);
+        Self {
+            tree,
+            _origin: origin,
+        }
+    }
+
+    fn push(&self) {
+        self.tree
+            .run_git(&["push", "--quiet", "origin", "HEAD:refs/heads/129-gate"]);
+    }
+
+    fn head(&self) -> String {
+        let output = Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(self.tree.path())
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    }
+}
+
+/// A directory of fake tools. `gh pr list` prints `pulls`; `gh api` succeeds. `wasmtime
+/// --version` prints `wasmtime_version`. `cargo` runs `cargo_script`, a shell fragment that
+/// sees its arguments as `$*`.
+struct Fakes {
+    dir: TempTree,
+}
+
+impl Fakes {
+    fn new(pulls: &Value, wasmtime_version: &str, cargo_script: &str) -> Self {
+        let dir = TempTree::new();
+        dir.write("pulls.json", pulls.to_string());
+        let log = "here=$(dirname \"$0\")\necho \"$*\" >> \"$here/$(basename \"$0\").log\"\n";
+        dir.write(
+            "gh",
+            format!(
+                "#!/bin/sh\n{log}if [ \"$1 $2\" = \"pr list\" ]; then cat \"$here/pulls.json\"; fi\n"
+            ),
+        );
+        dir.write(
+            "wasmtime",
+            format!("#!/bin/sh\n{log}echo 'wasmtime {wasmtime_version} (0a1b2c3 2025-11-20)'\n"),
+        );
+        dir.write("cargo", format!("#!/bin/sh\n{log}{cargo_script}\n"));
+        #[cfg(unix)]
+        for tool in ["gh", "wasmtime", "cargo"] {
+            use std::os::unix::fs::PermissionsExt as _;
+            let path = dir.path().join(tool);
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        Self { dir }
+    }
+
+    fn run(&self, repo: &Repo) -> XtaskRun {
+        let mut path = OsString::from(self.dir.path());
+        path.push(":");
+        path.push(std::env::var_os("PATH").unwrap_or_default());
+        let root = repo.tree.path().to_str().unwrap();
+        xtask_with(&["mac-gate", "--root", root], "", &[("PATH", &path)])
+    }
+
+    /// Each call of `tool`, as its arguments.
+    fn calls(&self, tool: &str) -> Vec<String> {
+        std::fs::read_to_string(self.dir.path().join(format!("{tool}.log")))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+/// The open pull requests, as `gh pr list --json number,headRefOid` prints them.
+fn pulls(heads: &[&str]) -> Value {
+    Value::Array(
+        heads
+            .iter()
+            .zip(40..)
+            .map(|(head, number)| json!({ "number": number, "headRefOid": head }))
+            .collect(),
+    )
+}
+
+#[test]
+fn an_unpushed_commit_is_refused_and_nothing_runs() {
+    let repo = Repo::new();
+    let fakes = Fakes::new(&pulls(&[]), "51.0.0", "exit 0");
+    let run = fakes.run(&repo);
+    run.assert_fails_with(&["is not pushed", &repo.head()]);
+    assert!(
+        fakes.calls("cargo").is_empty(),
+        "{:?}",
+        fakes.calls("cargo")
+    );
+    assert!(
+        !fakes.calls("gh").iter().any(|call| call.starts_with("api")),
+        "{:?}",
+        fakes.calls("gh")
+    );
+}
+
+#[test]
+fn a_commit_no_open_pull_request_has_as_its_head_is_refused() {
+    let repo = Repo::new();
+    repo.push();
+    let other = "0123456789abcdef0123456789abcdef01234567";
+    let fakes = Fakes::new(&pulls(&[other]), "51.0.0", "exit 0");
+    let run = fakes.run(&repo);
+    run.assert_fails_with(&["not the head of an open pull request"]);
+    assert!(!run.stderr().contains("is not pushed"), "{}", run.stderr());
+    assert!(
+        fakes.calls("cargo").is_empty(),
+        "{:?}",
+        fakes.calls("cargo")
+    );
+}
+
+/// The three steps `mac-gate` runs, as `cargo`'s arguments.
+const STEPS: [&str; 3] = [
+    "test --workspace --locked",
+    "xtask xhash",
+    "test --locked --package xtask --test xhash -- --ignored",
+];
+
+#[test]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn a_passing_gate_posts_success_to_the_commit_it_tested_from_a_clean_checkout() {
+    let repo = Repo::new();
+    repo.push();
+    let tested = repo.head();
+    // Neither an untracked file nor an uncommitted edit reaches the checkout.
+    repo.tree.write("untracked.txt", "x");
+    repo.tree.write(".github/workflows/ci.yml", "edited");
+    // The first step moves the repository's HEAD on, as a commit made meanwhile would.
+    let root = repo.tree.path().to_str().unwrap();
+    let script = format!(
+        "test -e untracked.txt && exit 3\n\
+         grep -q wasmtime@ .github/workflows/ci.yml || exit 4\n\
+         if [ \"$1\" = test ] && [ \"$2\" = --workspace ]; then \
+         git -C '{root}' -c user.name=t -c user.email=t@example.invalid \
+         commit --quiet --no-verify --allow-empty -m later; fi\n\
+         exit 0"
+    );
+    let fakes = Fakes::new(&pulls(&[&tested]), "51.0.0", &script);
+    fakes.run(&repo).assert_ok();
+    assert_eq!(fakes.calls("cargo"), STEPS);
+    assert_ne!(repo.head(), tested);
+    let posts: Vec<String> = fakes
+        .calls("gh")
+        .into_iter()
+        .filter(|call| call.starts_with("api"))
+        .collect();
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    assert!(
+        posts[0].starts_with(&format!(
+            "api --method POST repos/{{owner}}/{{repo}}/statuses/{tested} \
+             -f state=success -f context=mac-gate"
+        )),
+        "{posts:?}"
+    );
+}
+
+#[test]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn a_failing_step_posts_failure_stops_and_exits_non_zero() {
+    let repo = Repo::new();
+    repo.push();
+    let tested = repo.head();
+    let script = "if [ \"$1 $2\" = \"xtask xhash\" ]; then exit 1; fi\nexit 0";
+    let fakes = Fakes::new(&pulls(&[&tested]), "51.0.0", script);
+    fakes.run(&repo).assert_fails_with(&["xtask xhash"]);
+    assert_eq!(fakes.calls("cargo"), STEPS[..2]);
+    let posts: Vec<String> = fakes
+        .calls("gh")
+        .into_iter()
+        .filter(|call| call.starts_with("api"))
+        .collect();
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    assert!(
+        posts[0].contains(&format!(
+            "statuses/{tested} -f state=failure -f context=mac-gate"
+        )),
+        "{posts:?}"
+    );
+}
+
+#[test]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn a_second_run_reuses_the_checkout_and_its_build_directory() {
+    let repo = Repo::new();
+    repo.push();
+    let script = "echo \"$(pwd) $CARGO_TARGET_DIR\" >> \"$(dirname \"$0\")/where.log\"\nexit 0";
+    let fakes = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", script);
+    fakes.run(&repo).assert_ok();
+    // A build left in the checkout would be cleaned away; the build directory is outside it.
+    let where_log = std::fs::read_to_string(fakes.dir.path().join("where.log")).unwrap();
+    let places: Vec<&str> = where_log.lines().collect();
+    repo.tree.write("second.txt", "y");
+    repo.tree.track("second.txt", "y").commit("second");
+    repo.push();
+    let fakes_again = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", script);
+    fakes_again.run(&repo).assert_ok();
+    let again = std::fs::read_to_string(fakes_again.dir.path().join("where.log")).unwrap();
+    assert_eq!(places[0], again.lines().next().unwrap());
+    let (checkout, target) = places[0].split_once(' ').unwrap();
+    assert!(
+        !Path::new(target).starts_with(checkout),
+        "{target} in {checkout}"
+    );
+    assert!(Path::new(checkout).join("second.txt").exists());
+}
