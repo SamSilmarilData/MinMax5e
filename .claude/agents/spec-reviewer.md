@@ -25,7 +25,7 @@ Bash is for read commands only: `git` (diff, log, show, grep), `cargo xtask` gua
 
 ## Classifying a finding
 
-- **Gap:** a criterion that is missing, partial, or implemented wrongly, or a departure from the ticket or an ADR with no dated amendment. Quote the criterion.
+- **Gap:** a criterion that is missing, partial, or implemented wrongly, or a departure from the ticket or an ADR with no dated amendment. Quote the criterion. A criterion met only under a reading you have to argue for ("I read that as meeting it") is a Gap until an amendment records that reading: #93's round 1 passed a fixed test for "a proptest case", and round 2 raised it.
 - **Scope:** work the ticket didn't ask for, which blocks the round like a gap. Work the ticket defers, recorded as deferred in an amendment, counts as done.
 - **Note:** a gap that already exists on `main`, which the diff neither adds nor touches. It is reported but doesn't block the round.
 

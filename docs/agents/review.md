@@ -6,6 +6,8 @@ A round runs two project agents, `standards-reviewer` and `spec-reviewer` (`.cla
 
 The loop ends on a clean round: one that reviewed the latest commit and found no breaches and no gaps.
 
+Before each round, re-read every amendment the ticket has against the diff as it now stands, and edit any the fix commit made untrue (before merge, edit the comment in place, as [`issue-tracker.md`](issue-tracker.md#corrections) shows). #21's amendments missed its fixes, and #93's still described a check its round-1 fix had replaced.
+
 ## The input block
 
 Give each agent this block and nothing else.

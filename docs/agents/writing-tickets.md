@@ -13,3 +13,5 @@ Read when you write a ticket, or before you mark one `ready-for-agent`.
 Check a criterion that names a signature or a type against `main` and the spec's Gate order: each input it needs exists by the ticket's turn, or the criterion names the earlier ticket that adds it, and a smell it fixes is still in the code. #91's `trace(&KitShape)` needed the horizon T2a had yet to put in the Kit Shape, and its "`Mode` is an enum" was already true.
 
 Check each criterion against the synthetic fixture encodings it relies on (`crates/mm-testkit/fixtures/pack/encodings/`). An encoding's limits and costs decide which `Illegal` reason a plan meets first. For example, a once-per-turn smite never reaches the spend cap. This check caught unreachable criteria in #24 and #27.
+
+A criterion that checks against a figure in a research note names the fixture the note measured: read the note's section for it. #93 named `crusader-5.ron` for research 13 §6's figures, which were measured on `crusader-5-sideblade.ron`.
