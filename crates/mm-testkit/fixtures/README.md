@@ -79,9 +79,11 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   level past it at class level 2; the blank weapon, whose attacks deal nothing of their
   own; the flourish feat, one optional rider a Build may take many times, to reach the
   limit of stepped riders; and the once-strike feat, a mandatory rider stepped only for
-  its once-a-turn limit. The striker's and the archcaster's slot tables stop at class
-  level 2, so a Query under `TestRules` above level 2 names a class or forbids both, as
-  `crates/mm-solver/tests/solve.rs` does. `builds/` holds `striker-1`, the hand count for the spend cap.
+  its once-a-turn limit. The striker and the archcaster compile at class level 1 only
+  (the striker's slot table has one row, and the archcaster's second is past slot level
+  9), so a Query under `TestRules` above level 1 names a class or forbids both, as
+  `crates/mm-solver/tests/solve.rs` does. `builds/` holds `striker-1`, the hand count
+  for the spend cap.
   `xtask xhash` hashes them through mm-testkit's xhash-jobs binary, which loads `TestRules`.
 - `builds/`: Build files. `warrior-1` is #15's level-1 warrior, wielding the plainblade,
   and `warrior-1-sideblade` the same warrior with the sideblade, the hand count for its

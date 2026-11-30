@@ -72,8 +72,8 @@ fn the_plan_screens_every_brute_force_build_once() {
 fn the_top_3_are_brute_forces_top_3_to_the_bit() {
     let pack = fixtures::pack::<TestRules>();
     for name in fixtures::queries() {
-        // `TestRules`'s own classes, the archcaster and the striker, have slot tables to
-        // class level 2 only, so they compile at levels 1 and 2 alone.
+        // `TestRules`'s own classes, the archcaster and the striker, compile at class level
+        // 1 only (the fixtures README says why).
         let mut query = fixtures::query_under::<TestRules>(&name);
         for own in [
             "test:class/test-archcaster|tst",
