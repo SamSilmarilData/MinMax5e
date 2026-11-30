@@ -183,7 +183,8 @@ fn ids(rulings: &RulingSet) -> Vec<&str> {
 fn a_rider_compiles_only_in_the_forms_the_engine_can_run() {
     // Each row stands in for the flourish's rider: whether the engine runs it, from the
     // reasons `CompileError::UnsupportedRider` gives. The flourish itself, optional damage
-    // on a hit, compiles in the stepped-rider test.
+    // on a hit, compiles in
+    // `a_damage_rider_is_a_step_of_its_own_when_optional_limited_or_costly`.
     let build = with_feats(
         fixtures::build::<TestRules>("crusader-1"),
         &["test:feat/test-flourish|tst"],
