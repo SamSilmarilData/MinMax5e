@@ -9,13 +9,15 @@
 //!    macOS, or when `wasmtime --version` is not the version the commit's `ci.yml` pins as
 //!    `wasmtime@<version>`. That pin is read as text: `ci.yml` is YAML, and the one pattern
 //!    is all that is needed of it.
-//! 2. It checks the commit out, detached, into a worktree at `target/mac-gate/tree`, and
-//!    resets that worktree to it (`checkout --force`, `clean -ffdx`). Untracked files,
-//!    uncommitted edits and the rules cache in `.cache/` (ADR-0028) stay in the main tree,
-//!    so none can make the gate pass.
+//! 2. It checks the commit out, detached, into a worktree at `target/mac-gate`, and resets
+//!    that worktree to it (`checkout --force`, `clean -ffdx`), sparing only the worktree's own
+//!    `target/`. Untracked files, uncommitted edits and the rules cache in `.cache/`
+//!    (ADR-0028) stay in the main tree, so none can make the gate pass.
 //! 3. In the worktree it runs CI's macOS steps in order, stopping at the first that fails:
-//!    [`STEPS`]. The build directory is `target/mac-gate/target`, outside the worktree, and
-//!    the worktree's path never changes, so a run rebuilds only what changed since the last.
+//!    [`STEPS`]. They build into the worktree's `target/`, which the reset keeps, and the
+//!    worktree's path never changes, so a run rebuilds only what changed since the last.
+//!    `CARGO_TARGET_DIR` is unset for them, as in CI: the workspace tests build throwaway
+//!    workspaces, which must not share one build directory.
 //! 4. It posts a commit status, context [`CONTEXT`], to the commit it tested, which may no
 //!    longer be HEAD by then: `success` when every step passed, `failure` otherwise. Branch
 //!    protection on `main` requires that status, and the merge guard
@@ -60,8 +62,8 @@ const STEPS: [&[&str]; 3] = [
     ],
 ];
 
-/// Where the gate keeps its worktree and build directory, relative to the root.
-const STATE_DIR: &str = "target/mac-gate";
+/// The gate's worktree, relative to the root.
+const WORKTREE: &str = "target/mac-gate";
 
 /// The workflow whose wasmtime pin the gate's wasmtime must match.
 const CI_WORKFLOW: &str = ".github/workflows/ci.yml";
@@ -128,10 +130,9 @@ pub fn run(root: &Path) -> Result<Outcome> {
         bail!("{NAME} refuses to run:\n  - {}", reasons.join("\n  - "));
     }
 
-    let state = root.join(STATE_DIR);
-    let tree = state.join("tree");
+    let tree = root.join(WORKTREE);
     check_out(root, &tree, &commit)?;
-    if let Some(failed) = first_failure(&tree, &state.join("target"))? {
+    if let Some(failed) = first_failure(&tree)? {
         if let Err(err) = post(root, &commit, "failure", &format!("{failed} failed")) {
             eprintln!("{NAME}: posting the failure status failed too: {err:#}");
         }
@@ -147,16 +148,16 @@ pub fn run(root: &Path) -> Result<Outcome> {
     Ok(Outcome::Clean)
 }
 
-/// Runs [`STEPS`] in the worktree at `tree`, building into `target`, and returns the first
-/// that fails, as its command line, or `None` when all pass.
-fn first_failure(tree: &Path, target: &Path) -> Result<Option<String>> {
+/// Runs [`STEPS`] in the worktree at `tree` and returns the first that fails, as its command
+/// line, or `None` when all pass.
+fn first_failure(tree: &Path) -> Result<Option<String>> {
     for step in STEPS {
         let shown = format!("cargo {}", step.join(" "));
         eprintln!("{NAME}: {shown}");
         let status = Command::new("cargo")
             .args(step)
             .current_dir(tree)
-            .env("CARGO_TARGET_DIR", target)
+            .env_remove("CARGO_TARGET_DIR")
             // The commit's rust-toolchain.toml chooses the toolchain, not the one xtask runs on.
             .env_remove("RUSTUP_TOOLCHAIN")
             .env_remove("CARGO")
@@ -257,7 +258,7 @@ fn check_out(root: &Path, tree: &Path, commit: &str) -> Result<()> {
             tree,
             &["checkout", "--quiet", "--force", "--detach", commit],
         )?;
-        git_stdout(tree, &["clean", "-ffdxq"])?;
+        git_stdout(tree, &["clean", "-ffdxq", "--exclude=/target"])?;
     } else {
         // A worktree whose directory was deleted is still registered until pruned.
         git_stdout(root, &["worktree", "prune"])?;

@@ -14,7 +14,6 @@
 mod common;
 
 use std::ffi::OsString;
-use std::path::Path;
 use std::process::Command;
 
 use common::{TempTree, XtaskRun, xtask_with};
@@ -224,26 +223,24 @@ fn a_failing_step_posts_failure_stops_and_exits_non_zero() {
 
 #[test]
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-fn a_second_run_reuses_the_checkout_and_its_build_directory() {
+fn a_second_run_keeps_the_build_directory_and_cleans_the_rest() {
     let repo = Repo::new();
     repo.push();
-    let script = "echo \"$(pwd) $CARGO_TARGET_DIR\" >> \"$(dirname \"$0\")/where.log\"\nexit 0";
-    let fakes = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", script);
+    // The first run leaves a build and a stray file in the checkout, and records where it ran.
+    // `CARGO_TARGET_DIR` stays unset, as in CI: the workspace tests build throwaway workspaces
+    // of their own, which must not share a build directory (#129's first real run).
+    let first = "test -z \"$CARGO_TARGET_DIR\" || exit 5\n\
+                 mkdir -p target && touch target/built stray.txt\n\
+                 pwd >> \"$(dirname \"$0\")/where.log\"\nexit 0";
+    let fakes = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", first);
     fakes.run(&repo).assert_ok();
-    // A build left in the checkout would be cleaned away; the build directory is outside it.
-    let where_log = std::fs::read_to_string(fakes.dir.path().join("where.log")).unwrap();
-    let places: Vec<&str> = where_log.lines().collect();
-    repo.tree.write("second.txt", "y");
     repo.tree.track("second.txt", "y").commit("second");
     repo.push();
-    let fakes_again = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", script);
-    fakes_again.run(&repo).assert_ok();
-    let again = std::fs::read_to_string(fakes_again.dir.path().join("where.log")).unwrap();
-    assert_eq!(places[0], again.lines().next().unwrap());
-    let (checkout, target) = places[0].split_once(' ').unwrap();
-    assert!(
-        !Path::new(target).starts_with(checkout),
-        "{target} in {checkout}"
-    );
-    assert!(Path::new(checkout).join("second.txt").exists());
+    let second = "test -e target/built || exit 6\ntest -e stray.txt && exit 7\n\
+                  test -e second.txt || exit 8\n\
+                  pwd >> \"$(dirname \"$0\")/where.log\"\nexit 0";
+    let again = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", second);
+    again.run(&repo).assert_ok();
+    let read = |fakes: &Fakes| std::fs::read_to_string(fakes.dir.path().join("where.log")).unwrap();
+    assert_eq!(read(&fakes).lines().next(), read(&again).lines().next());
 }
