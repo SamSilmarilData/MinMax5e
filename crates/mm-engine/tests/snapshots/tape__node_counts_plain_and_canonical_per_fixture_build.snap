@@ -2,33 +2,33 @@
 source: crates/mm-engine/tests/tape.rs
 expression: report
 ---
-crusader-1, horizons 0: plain 144, canonical 144
-crusader-1, horizons 1: plain 144, canonical 144
-crusader-1, horizons 2: plain 144, canonical 144
-crusader-5, horizons 0: plain 4034, canonical 2985
-crusader-5, horizons 1: plain 4034, canonical 2985
-crusader-5, horizons 2: plain 4034, canonical 2985
-crusader-5-sideblade, horizons 0: plain 2768, canonical 1985
-crusader-5-sideblade, horizons 1: plain 2768, canonical 1985
-crusader-5-sideblade, horizons 2: plain 2792, canonical 2003
-warrior-1, horizons 0: plain 62, canonical 62
-warrior-1, horizons 1: plain 62, canonical 62
-warrior-1, horizons 2: plain 62, canonical 62
-warrior-1-sideblade, horizons 0: plain 80, canonical 80
-warrior-1-sideblade, horizons 1: plain 80, canonical 80
-warrior-1-sideblade, horizons 2: plain 82, canonical 82
-warrior-5, horizons 0: plain 257, canonical 257
-warrior-5, horizons 1: plain 257, canonical 257
-warrior-5, horizons 2: plain 257, canonical 257
-warrior-5-no-graze, horizons 0: plain 257, canonical 257
-warrior-5-no-graze, horizons 1: plain 257, canonical 257
-warrior-5-no-graze, horizons 2: plain 257, canonical 257
-warrior-5-no-hew, horizons 0: plain 111, canonical 111
-warrior-5-no-hew, horizons 1: plain 111, canonical 111
-warrior-5-no-hew, horizons 2: plain 111, canonical 111
-warrior-5-no-style, horizons 0: plain 257, canonical 257
-warrior-5-no-style, horizons 1: plain 257, canonical 257
-warrior-5-no-style, horizons 2: plain 257, canonical 257
-striker-1, horizons 0: plain 528, canonical 528
-striker-1, horizons 1: plain 528, canonical 528
-striker-1, horizons 2: plain 528, canonical 528
+crusader-1, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 144, canonical 144
+crusader-1, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 144, canonical 144
+crusader-1, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 144, canonical 144
+crusader-5, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 4034, canonical 2985
+crusader-5, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 4034, canonical 2985
+crusader-5, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 4034, canonical 2985
+crusader-5-sideblade, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 2768, canonical 1985
+crusader-5-sideblade, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 2768, canonical 1985
+crusader-5-sideblade, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 2792, canonical 2003
+warrior-1, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 62, canonical 62
+warrior-1, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 62, canonical 62
+warrior-1, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 62, canonical 62
+warrior-1-sideblade, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 80, canonical 80
+warrior-1-sideblade, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 80, canonical 80
+warrior-1-sideblade, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 82, canonical 82
+warrior-5, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 257, canonical 257
+warrior-5, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 257, canonical 257
+warrior-5, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 257, canonical 257
+warrior-5-no-graze, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 257, canonical 257
+warrior-5-no-graze, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 257, canonical 257
+warrior-5-no-graze, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 257, canonical 257
+warrior-5-no-hew, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 111, canonical 111
+warrior-5-no-hew, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 111, canonical 111
+warrior-5-no-hew, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 111, canonical 111
+warrior-5-no-style, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 257, canonical 257
+warrior-5-no-style, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 257, canonical 257
+warrior-5-no-style, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 257, canonical 257
+striker-1, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: plain 528, canonical 528
+striker-1, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: plain 528, canonical 528
+striker-1, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: plain 528, canonical 528

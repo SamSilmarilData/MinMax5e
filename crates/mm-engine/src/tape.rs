@@ -233,8 +233,8 @@ pub fn trace(shape: &KitShape) -> Tape {
 }
 
 /// As [`trace`], but canonical: each turn starts with its slots clamped to what the rest
-/// of the day can spend (ADR-0048). Its values equal the plain Tape's bit for bit only if
-/// the shape's `SlotShape` declares its resource truly.
+/// of the day can spend ([`TurnState::clamp_slots`], which says when that changes no
+/// value).
 ///
 /// # Panics
 /// As [`trace`] does.
@@ -268,8 +268,8 @@ fn trace_with(shape: &KitShape, canonical: bool) -> Tape {
 
 /// The rest of a day from some round on, by its id: the [`Boundary`] after that round, the
 /// rest of the day after it (meaningless after [`Boundary::End`]), and how many rounds it
-/// holds. Two rounds of any
-/// horizons with the same boundaries still to come share an id, and so share their nodes.
+/// holds. Two rounds of any horizons with the same boundaries still to come share an id,
+/// and so share their nodes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct RestOfDay(u32);
 

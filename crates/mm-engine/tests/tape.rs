@@ -21,7 +21,7 @@ use mm_testkit::fixtures;
 use mm_testkit::keys::Keys;
 use mm_testkit::strategy;
 use mm_testkit::test_rules::TestRules;
-use mm_testkit::tolerance::assert_spike_parity;
+use mm_testkit::tolerance::{assert_rounds_to, assert_spike_parity};
 use proptest::prelude::*;
 
 fn n(n: u32) -> NonZeroU32 {
@@ -459,7 +459,8 @@ fn the_canonical_tape_matches_the_tape_spikes_smite_model() {
         .find(|lane| lane.ac == 16)
         .expect("an AC 16 lane");
     let rounds = f64::from(nova.rounds);
-    assert_spike_parity("E", lane.dpr * rounds, 48.764_269_6);
+    // The note gives E to seven places, so it is a rounded figure.
+    assert_rounds_to("E", lane.dpr * rounds, 48.764_269_6, 1e-7);
     assert_spike_parity("SD", lane.sd * rounds, 17.463_565_262_764_9);
 }
 
@@ -467,16 +468,21 @@ fn the_canonical_tape_matches_the_tape_spikes_smite_model() {
 fn node_counts_plain_and_canonical_per_fixture_build() {
     let mut report = String::new();
     for (build, kit) in fixture_kits() {
-        for (i, horizons) in horizon_sets().into_iter().enumerate() {
+        for horizons in horizon_sets() {
+            let day = &horizons.day;
+            let named = format!(
+                "{build}, Nova to {} rounds, day of {}×{} rounds, short rests after {:?}",
+                horizons.nova,
+                day.encounters(),
+                day.rounds_per_encounter(),
+                day.short_rests_after(),
+            );
             let shape = kit.with_horizons(horizons).shape;
             let plain = tape::trace(&shape).len();
             let canonical = tape::trace_canonical(&shape).len();
-            assert!(canonical <= plain, "{build}, horizons {i}");
-            writeln!(
-                report,
-                "{build}, horizons {i}: plain {plain}, canonical {canonical}"
-            )
-            .expect("writing to a String");
+            assert!(canonical <= plain, "{named}");
+            writeln!(report, "{named}: plain {plain}, canonical {canonical}")
+                .expect("writing to a String");
         }
     }
     insta::assert_snapshot!(report);

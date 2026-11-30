@@ -637,6 +637,8 @@ The level-5 warrior reproduces research 03 §7.2 end to end; the crusader mirror
 
 Spike parity (within 1e-9) is a one-off check recorded in research 13, not a gate.
 
+> *Amended 2026-11-30 ([#93](https://github.com/SamSilmarilData/MinMax5e/issues/93#issuecomment-7266728862)):* spike parity is now a permanent test, per spec #89. The canonical Tape of `crusader-5-sideblade`, the spike's smite model, matches research 13 §6's E and SD at AC 16, within `mm_testkit::tolerance`'s bounds (`the_canonical_tape_matches_the_tape_spikes_smite_model` in `crates/mm-engine/tests/tape.rs`).
+
 ## 12. Problems ahead, and the method for each
 
 [Research 15](research/15-problems-ahead-and-methods.md) lists the problems real content and real users will raise. For each, it gives the method with the best support in the literature:
