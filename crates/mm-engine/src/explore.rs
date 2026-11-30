@@ -31,7 +31,12 @@ pub struct Exploration {
 }
 
 /// Runs the interpreter's backward pass of `kit` over every round of `day`, the pass
-/// [`evaluate`](crate::evaluate) runs for each mode.
+/// [`evaluate`](crate::evaluate) runs for each mode on [`Engine::Interp`](crate::Engine).
+///
+/// It runs the interpreter alone, whatever engine `evaluate` defaults to: the interpreter
+/// is the oracles' reference (ADR-0056). The Monte Carlo oracle samples days under the
+/// Policy it records here, and the Tape is checked against the interpreter, so an
+/// exploration on the Tape would check the Tape against itself.
 pub fn explore(kit: &CombatKit, day: &AdventuringDayModel) -> Exploration {
     let (policy, explored) = interp::explore(&kit.shape, &kit.params, day);
     Exploration { policy, explored }

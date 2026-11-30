@@ -2,12 +2,15 @@
 //! facade). Its economy differs from 2024's only in the spend cap: two slots a turn
 //! instead of one. The fixtures are mirrored under its prefix, so a hidden 2024
 //! assumption in the engine shows up as a difference here (ADR-0008).
+//!
+//! Each test that calls `evaluate` runs on both engines (`mm_testkit::evaluation`).
 
 use std::num::NonZeroU32;
 
 use mm_core::{AssumptionSet, Build, BuildError, ContentId, EncounterProfile, RulingSet};
 use mm_engine::turn::{Outcome, Step};
 use mm_engine::{CombatKit, CompileError, Engine, Evaluation, Mode, TurnPlan};
+use mm_testkit::evaluation::{lane, on_each_engine};
 use mm_testkit::fixtures;
 use mm_testkit::keys::Keys;
 use mm_testkit::test_rules::TestRules;
@@ -21,8 +24,8 @@ fn against(ac: i32) -> AssumptionSet {
     })
 }
 
-fn evaluate(kit: &CombatKit) -> Evaluation {
-    mm_engine::evaluate(kit, &against(16), Mode::Both, Engine::default())
+fn evaluate(engine: Engine, kit: &CombatKit) -> Evaluation {
+    mm_engine::evaluate(kit, &against(16), Mode::Both, engine)
 }
 
 /// Every lane's DPR, Nova then Sustained.
@@ -36,18 +39,20 @@ fn dprs(evaluation: &Evaluation) -> Vec<f64> {
 
 #[test]
 fn every_mirrored_fixture_build_evaluates_under_test_rules_with_the_dpr_it_has_under_2024() {
-    // No fixture Build can spend a second slot in a turn: only the crusader has slots,
-    // and its smite costs the Bonus Action and is once per turn. So the cap of 2 has
-    // nothing to bind, and every lane matches 2024's bit for bit.
-    for build in fixtures::builds() {
-        let under_2024 = fixtures::kit(&build);
-        let under_test = fixtures::kit_under::<TestRules>(&build);
-        assert_eq!(
-            dprs(&evaluate(&under_test)),
-            dprs(&evaluate(&under_2024)),
-            "{build}"
-        );
-    }
+    on_each_engine(|engine| {
+        // No fixture Build can spend a second slot in a turn: only the crusader has slots,
+        // and its smite costs the Bonus Action and is once per turn. So the cap of 2 has
+        // nothing to bind, and every lane matches 2024's bit for bit.
+        for build in fixtures::builds() {
+            let under_2024 = fixtures::kit(&build);
+            let under_test = fixtures::kit_under::<TestRules>(&build);
+            assert_eq!(
+                dprs(&evaluate(engine, &under_test)),
+                dprs(&evaluate(engine, &under_2024)),
+                "{build}"
+            );
+        }
+    });
 }
 
 #[test]
@@ -85,19 +90,18 @@ fn striker_under_both_caps() -> (CombatKit, CombatKit) {
     (under_test, one_slot)
 }
 
-/// Nova over one round at AC 10: the DPR, and the most slots any path of its Round 1 Turn
-/// Plan spends.
-fn round_1_at_ac_10(kit: &CombatKit) -> (f64, usize) {
+/// Nova over one round at AC 10 on `engine`: the DPR, and the most slots any path of its
+/// Round 1 Turn Plan spends.
+fn round_1_at_ac_10(engine: Engine, kit: &CombatKit) -> (f64, usize) {
     let assumptions = AssumptionSet {
         nova_rounds: NonZeroU32::MIN,
         ..against(10)
     };
-    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova, Engine::default())
+    let nova = mm_engine::evaluate(kit, &assumptions, Mode::Nova, engine)
         .nova
         .expect("Nova mode");
-    let lane = nova.lanes.iter().find(|lane| lane.ac == 10).expect("lane");
     (
-        lane.dpr,
+        lane(&nova.lanes, 10).dpr,
         most_slots(&nova.turn_plan.expect("AC 10 is a lane")),
     )
 }
@@ -118,22 +122,24 @@ fn most_slots(plan: &TurnPlan) -> usize {
 
 #[test]
 fn a_slot_only_rider_spends_two_slots_in_one_turn_under_test_rules_and_one_under_2024() {
-    // The striker (test-only content): two attacks at +2 with a weapon that deals 0, two
-    // slots, and a rider costing only a slot that deals 10 on a hit and 20 on a crit. At
-    // AC 10 an attack misses 7/20 (1–7), hits 12/20 (8–19) and crits 1/20, so a slot
-    // spent on one attack is worth 12/20 · 10 + 1/20 · 20 = 7.
-    // Cap 2: both attacks strike whatever connects: 2 · 7 = 14.
-    // Cap 1: a first hit strikes (10 beats holding for 7), a crit strikes (20), a miss
-    // holds for the second attack: 12/20 · 10 + 1/20 · 20 + 7/20 · 7 = 9.45.
-    // mm-engine's tests/smite.rs works a like case on a raw kit, where every attack hits
-    // on 2–20 and crits on 19–20, so a held slot is worth 10.5: 21 and 11.45.
-    let (under_test, one_slot) = striker_under_both_caps();
-    let (dpr, slots) = round_1_at_ac_10(&under_test);
-    assert_close(dpr, 14.0);
-    assert_eq!(slots, 2, "two slots in one turn");
-    let (dpr, slots) = round_1_at_ac_10(&one_slot);
-    assert_close(dpr, 9.45);
-    assert_eq!(slots, 1, "one slot a turn");
+    on_each_engine(|engine| {
+        // The striker (test-only content): two attacks at +2 with a weapon that deals 0, two
+        // slots, and a rider costing only a slot that deals 10 on a hit and 20 on a crit. At
+        // AC 10 an attack misses 7/20 (1–7), hits 12/20 (8–19) and crits 1/20, so a slot
+        // spent on one attack is worth 12/20 · 10 + 1/20 · 20 = 7.
+        // Cap 2: both attacks strike whatever connects: 2 · 7 = 14.
+        // Cap 1: a first hit strikes (10 beats holding for 7), a crit strikes (20), a miss
+        // holds for the second attack: 12/20 · 10 + 1/20 · 20 + 7/20 · 7 = 9.45.
+        // mm-engine's tests/smite.rs works a like case on a raw kit, where every attack hits
+        // on 2–20 and crits on 19–20, so a held slot is worth 10.5: 21 and 11.45.
+        let (under_test, one_slot) = striker_under_both_caps();
+        let (dpr, slots) = round_1_at_ac_10(engine, &under_test);
+        assert_close(dpr, 14.0);
+        assert_eq!(slots, 2, "two slots in one turn");
+        let (dpr, slots) = round_1_at_ac_10(engine, &one_slot);
+        assert_close(dpr, 9.45);
+        assert_eq!(slots, 1, "one slot a turn");
+    });
 }
 
 #[test]

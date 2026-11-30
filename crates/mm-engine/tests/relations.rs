@@ -6,6 +6,8 @@
 //! Below them, worked kits the catalogue excludes, each showing a relation it would break,
 //! and a table of what each kind declares. A catalogue that declares less only skips kits,
 //! so only the table catches it.
+//!
+//! Each test that calls `evaluate` runs on both engines (`mm_testkit::evaluation`).
 
 use std::num::NonZeroU32;
 
@@ -21,6 +23,7 @@ use mm_engine::{
     AttackSource, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, LaneResult, Mode,
     OutcomeDamage, RiderParams, RiderShape, RowParams, RowShape, SlotShape,
 };
+use mm_testkit::evaluation::{ENGINES, on_each_engine};
 use mm_testkit::fixtures;
 use mm_testkit::relations::{self, Relation};
 use mm_testkit::strategy::{self, Sizes};
@@ -47,17 +50,17 @@ fn assumptions(nova_rounds: u32) -> AssumptionSet {
     }
 }
 
-/// Nova lanes of `kit` over `rounds` rounds.
-fn nova(kit: &CombatKit, rounds: u32) -> Vec<LaneResult> {
-    mm_engine::evaluate(kit, &assumptions(rounds), Mode::Nova, Engine::default())
+/// Nova lanes of `kit` over `rounds` rounds, on `engine`.
+fn nova(engine: Engine, kit: &CombatKit, rounds: u32) -> Vec<LaneResult> {
+    mm_engine::evaluate(kit, &assumptions(rounds), Mode::Nova, engine)
         .nova
         .expect("Nova mode")
         .lanes
 }
 
-/// Sustained lanes of `kit` over the day of [`assumptions`].
-fn sustained(kit: &CombatKit) -> Vec<LaneResult> {
-    mm_engine::evaluate(kit, &assumptions(1), Mode::Sustained, Engine::default())
+/// Sustained lanes of `kit` over the day of [`assumptions`], on `engine`.
+fn sustained(engine: Engine, kit: &CombatKit) -> Vec<LaneResult> {
+    mm_engine::evaluate(kit, &assumptions(1), Mode::Sustained, engine)
         .sustained
         .expect("Sustained mode")
         .lanes
@@ -123,31 +126,42 @@ proptest! {
     #[test]
     fn one_more_to_hit_equals_one_less_ac_bit_for_bit(kit in strategy::kits()) {
         let sharper = one_more_to_hit(&kit);
-        let before = nova(&kit, 2);
-        let after = nova(&sharper, 2);
-        // Lane `i` is AC 10 + i: AC `a` with one more to-hit is AC `a − 1` without it.
-        for (lower, higher) in before.iter().zip(&after[1..]) {
-            prop_assert_eq!(higher.dpr.to_bits(), lower.dpr.to_bits(), "E at AC {}", higher.ac);
-            prop_assert_eq!(higher.sd.to_bits(), lower.sd.to_bits(), "SD at AC {}", higher.ac);
-            prop_assert_eq!(&higher.kill, &lower.kill, "kill odds at AC {}", higher.ac);
-            prop_assert_eq!(higher.band, lower.band, "band at AC {}", higher.ac);
+        for engine in ENGINES {
+            let before = nova(engine, &kit, 2);
+            let after = nova(engine, &sharper, 2);
+            // Lane `i` is AC 10 + i: AC `a` with one more to-hit is AC `a − 1` without it.
+            for (lower, higher) in before.iter().zip(&after[1..]) {
+                let at = format!("on {engine:?} at AC {}", higher.ac);
+                prop_assert_eq!(higher.dpr.to_bits(), lower.dpr.to_bits(), "E {}", at);
+                prop_assert_eq!(higher.sd.to_bits(), lower.sd.to_bits(), "SD {}", at);
+                prop_assert_eq!(&higher.kill, &lower.kill, "kill odds {}", at);
+                prop_assert_eq!(higher.band, lower.band, "band {}", at);
+            }
         }
     }
 
     #[test]
     fn one_more_ac_never_raises_e(kit in strategy::kits()) {
         prop_assume!(relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
-        let lanes = nova(&kit, 2);
-        for (lower, higher) in lanes.iter().zip(&lanes[1..]) {
-            assert_at_least(&format!("E at AC {}", lower.ac), lower.dpr, higher.dpr);
-        }
+        on_each_engine(|engine| {
+            let lanes = nova(engine, &kit, 2);
+            for (lower, higher) in lanes.iter().zip(&lanes[1..]) {
+                assert_at_least(&format!("E at AC {}", lower.ac), lower.dpr, higher.dpr);
+            }
+        });
     }
 
     #[test]
     fn one_more_to_hit_never_lowers_e(kit in strategy::kits()) {
         prop_assume!(relations::of_kit(&kit.shape).contains(&Relation::ToHitPlusOne));
         let sharper = one_more_to_hit(&kit);
-        assert_never_lower("one more to-hit", &nova(&sharper, 2), &nova(&kit, 2));
+        on_each_engine(|engine| {
+            assert_never_lower(
+                "one more to-hit",
+                &nova(engine, &sharper, 2),
+                &nova(engine, &kit, 2),
+            );
+        });
     }
 
     #[test]
@@ -160,22 +174,26 @@ proptest! {
         let per_level = &mut more.shape.slots.per_level;
         let level = level.index(per_level.len());
         per_level[level] += 1;
-        assert_never_lower("one more slot", &nova(&more, 2), &nova(&kit, 2));
+        on_each_engine(|engine| {
+            assert_never_lower("one more slot", &nova(engine, &more, 2), &nova(engine, &kit, 2));
+        });
     }
 
     #[test]
     fn one_more_round_never_lowers_optimal_e(kit in strategy::kits(), rounds in 1..=2_u32) {
         prop_assume!(relations::of_kit(&kit.shape).contains(&Relation::ExtraRound));
         // DPR is the total over the horizon per round, so compare totals.
-        let shorter = nova(&kit, rounds);
-        let longer = nova(&kit, rounds + 1);
-        for (longer, shorter) in longer.iter().zip(&shorter) {
-            assert_at_least(
-                &format!("one more round, AC {}", longer.ac),
-                longer.dpr * f64::from(rounds + 1),
-                shorter.dpr * f64::from(rounds),
-            );
-        }
+        on_each_engine(|engine| {
+            let shorter = nova(engine, &kit, rounds);
+            let longer = nova(engine, &kit, rounds + 1);
+            for (longer, shorter) in longer.iter().zip(&shorter) {
+                assert_at_least(
+                    &format!("one more round, AC {}", longer.ac),
+                    longer.dpr * f64::from(rounds + 1),
+                    shorter.dpr * f64::from(rounds),
+                );
+            }
+        });
     }
 
     #[test]
@@ -192,7 +210,13 @@ proptest! {
                 *pmf = pmf.shift(extra);
             }
         }
-        assert_never_lower("more rider damage", &nova(&more, 2), &nova(&kit, 2));
+        on_each_engine(|engine| {
+            assert_never_lower(
+                "more rider damage",
+                &nova(engine, &more, 2),
+                &nova(engine, &kit, 2),
+            );
+        });
     }
 
     #[test]
@@ -213,7 +237,13 @@ proptest! {
         without.shape.rows[row].riders.retain(|&r| r != index);
         let mut with = without.clone();
         with.shape.rows[row].riders.push(index);
-        assert_never_lower("enabling a rider", &nova(&with, 2), &nova(&without, 2));
+        on_each_engine(|engine| {
+            assert_never_lower(
+                "enabling a rider",
+                &nova(engine, &with, 2),
+                &nova(engine, &without, 2),
+            );
+        });
     }
 
     #[test]
@@ -223,7 +253,13 @@ proptest! {
         prop_assume!(relations::of_row(&kit.shape.rows[1]).contains(&Relation::EnableOfferedAttack));
         let mut without = kit.clone();
         without.shape.rows[0].crit_offers = None;
-        assert_never_lower("enabling the offered attack", &nova(&kit, 2), &nova(&without, 2));
+        on_each_engine(|engine| {
+            assert_never_lower(
+                "enabling the offered attack",
+                &nova(engine, &kit, 2),
+                &nova(engine, &without, 2),
+            );
+        });
     }
 
     #[test]
@@ -238,7 +274,13 @@ proptest! {
         short.shape.slots.refresh = Refresh::ShortRest;
         let mut long = kit;
         long.shape.slots.refresh = Refresh::LongRest;
-        assert_never_lower("slots back on a short rest", &sustained(&short), &sustained(&long));
+        on_each_engine(|engine| {
+            assert_never_lower(
+                "slots back on a short rest",
+                &sustained(engine, &short),
+                &sustained(engine, &long),
+            );
+        });
     }
 
     #[test]
@@ -255,9 +297,11 @@ proptest! {
             row.hit_grants_advantage = false;
         }
         prop_assume!(relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
-        for (day, round) in sustained(&kit).iter().zip(&nova(&kit, 1)) {
-            assert_close(day.dpr, round.dpr);
-        }
+        on_each_engine(|engine| {
+            for (day, round) in sustained(engine, &kit).iter().zip(&nova(engine, &kit, 1)) {
+                assert_close(day.dpr, round.dpr);
+            }
+        });
     }
 }
 
@@ -361,98 +405,106 @@ fn kit_with(
 
 #[test]
 fn a_mandatory_once_per_turn_rider_can_make_one_more_ac_raise_e() {
-    // One round of two attacks with to-hit +0 that deal nothing, and a rider that must take
-    // the first hit and deals 0 on a hit, 100 on a crit. A first-attack hit spends it for 0;
-    // a miss keeps it for a second-attack crit. At AC 10 an attack misses 9/20, at AC 11
-    // 10/20, and crits 1/20: E = 100 · (1/20 + miss · 1/20) = 7.25, then 7.5.
-    let kit = kit(
-        2,
-        vec![(
-            row_shape(AttackSource::AttackAction, None, vec![0], false),
-            row_params(0, 0),
-        )],
-        mandatory(Some(Limit::OncePerTurn), Vec::new(), 0, 100),
-    );
-    assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
-    let lanes = nova(&kit, 1);
-    assert_close(lanes[0].dpr, 7.25);
-    assert_close(lanes[1].dpr, 7.5);
+    on_each_engine(|engine| {
+        // One round of two attacks with to-hit +0 that deal nothing, and a rider that must take
+        // the first hit and deals 0 on a hit, 100 on a crit. A first-attack hit spends it for 0;
+        // a miss keeps it for a second-attack crit. At AC 10 an attack misses 9/20, at AC 11
+        // 10/20, and crits 1/20: E = 100 · (1/20 + miss · 1/20) = 7.25, then 7.5.
+        let kit = kit(
+            2,
+            vec![(
+                row_shape(AttackSource::AttackAction, None, vec![0], false),
+                row_params(0, 0),
+            )],
+            mandatory(Some(Limit::OncePerTurn), Vec::new(), 0, 100),
+        );
+        assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
+        let lanes = nova(engine, &kit, 1);
+        assert_close(lanes[0].dpr, 7.25);
+        assert_close(lanes[1].dpr, 7.5);
+    });
 }
 
 #[test]
 fn a_mandatory_hit_rider_that_costs_a_bonus_action_can_make_one_more_ac_raise_e() {
-    // The once-per-turn kit above with a Bonus Action in place of the limit: there is one
-    // Bonus Action a turn, so the rider still applies at most once. A crit is a hit, so
-    // the rider takes the first hit or crit; a first-attack hit spends the Bonus Action
-    // for 0, and a miss keeps it for a second-attack crit. The same numbers: 7.25, then
-    // 7.5.
-    let kit = kit(
-        2,
-        vec![(
-            row_shape(AttackSource::AttackAction, None, vec![0], false),
-            row_params(0, 0),
-        )],
-        mandatory(None, vec![Cost::BonusAction], 0, 100),
-    );
-    assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
-    let lanes = nova(&kit, 1);
-    assert_close(lanes[0].dpr, 7.25);
-    assert_close(lanes[1].dpr, 7.5);
+    on_each_engine(|engine| {
+        // The once-per-turn kit above with a Bonus Action in place of the limit: there is one
+        // Bonus Action a turn, so the rider still applies at most once. A crit is a hit, so
+        // the rider takes the first hit or crit; a first-attack hit spends the Bonus Action
+        // for 0, and a miss keeps it for a second-attack crit. The same numbers: 7.25, then
+        // 7.5.
+        let kit = kit(
+            2,
+            vec![(
+                row_shape(AttackSource::AttackAction, None, vec![0], false),
+                row_params(0, 0),
+            )],
+            mandatory(None, vec![Cost::BonusAction], 0, 100),
+        );
+        assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
+        let lanes = nova(engine, &kit, 1);
+        assert_close(lanes[0].dpr, 7.25);
+        assert_close(lanes[1].dpr, 7.5);
+    });
 }
 
 #[test]
 fn enabling_a_mandatory_rider_that_costs_a_bonus_action_can_lower_e() {
-    // One attack that misses only on a 1 and deals nothing; a crit offers a Bonus Action
-    // attack that deals 100 unless it rolls a 1: 1/20 · 19/20 · 100 = 4.75. A rider that
-    // must take every hit and spends the Bonus Action, dealing nothing, takes that attack
-    // away: 0.
-    let without = |riders| {
-        kit(
-            1,
-            vec![
-                (
-                    row_shape(AttackSource::AttackAction, Some(1), riders, false),
-                    row_params(100, 0),
-                ),
-                (
-                    row_shape(AttackSource::BonusActionAfterCrit, None, Vec::new(), false),
-                    row_params(100, 100),
-                ),
-            ],
-            mandatory(None, vec![Cost::BonusAction], 0, 0),
-        )
-    };
-    let with = without(vec![0]);
-    assert!(!relations::of_rider(&with.shape.riders[0]).contains(&Relation::EnableRider));
-    assert_close(nova(&without(Vec::new()), 1)[0].dpr, 4.75);
-    assert_close(nova(&with, 1)[0].dpr, 0.0);
+    on_each_engine(|engine| {
+        // One attack that misses only on a 1 and deals nothing; a crit offers a Bonus Action
+        // attack that deals 100 unless it rolls a 1: 1/20 · 19/20 · 100 = 4.75. A rider that
+        // must take every hit and spends the Bonus Action, dealing nothing, takes that attack
+        // away: 0.
+        let without = |riders| {
+            kit(
+                1,
+                vec![
+                    (
+                        row_shape(AttackSource::AttackAction, Some(1), riders, false),
+                        row_params(100, 0),
+                    ),
+                    (
+                        row_shape(AttackSource::BonusActionAfterCrit, None, Vec::new(), false),
+                        row_params(100, 100),
+                    ),
+                ],
+                mandatory(None, vec![Cost::BonusAction], 0, 0),
+            )
+        };
+        let with = without(vec![0]);
+        assert!(!relations::of_rider(&with.shape.riders[0]).contains(&Relation::EnableRider));
+        assert_close(nova(engine, &without(Vec::new()), 1)[0].dpr, 4.75);
+        assert_close(nova(engine, &with, 1)[0].dpr, 0.0);
+    });
 }
 
 #[test]
 fn a_failing_relation_shrinks_to_a_minimal_kit() {
-    // One more AC, run on every kit whether its kinds declare it or not, fails; proptest
-    // shrinks the kit it fails on to one the catalogue excludes, with one row, one rider,
-    // one attack and no slots.
-    let mut runner = TestRunner::deterministic();
-    let result = runner.run(&strategy::kits(), |kit| {
-        let lanes = nova(&kit, 2);
-        for (lower, higher) in lanes.iter().zip(&lanes[1..]) {
-            prop_assert!(
-                tolerance::at_least(lower.dpr, higher.dpr),
-                "E at AC {} rises",
-                higher.ac
-            );
-        }
-        Ok(())
+    on_each_engine(|engine| {
+        // One more AC, run on every kit whether its kinds declare it or not, fails; proptest
+        // shrinks the kit it fails on to one the catalogue excludes, with one row, one rider,
+        // one attack and no slots.
+        let mut runner = TestRunner::deterministic();
+        let result = runner.run(&strategy::kits(), |kit| {
+            let lanes = nova(engine, &kit, 2);
+            for (lower, higher) in lanes.iter().zip(&lanes[1..]) {
+                prop_assert!(
+                    tolerance::at_least(lower.dpr, higher.dpr),
+                    "E at AC {} rises",
+                    higher.ac
+                );
+            }
+            Ok(())
+        });
+        let Err(TestError::Fail(_, kit)) = result else {
+            panic!("one more AC held on every kit: {result:?}");
+        };
+        assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
+        assert_eq!(kit.shape.attacks_per_action, 1);
+        assert_eq!(kit.shape.rows.len(), 1);
+        assert_eq!(kit.shape.riders.len(), 1);
+        assert_eq!(kit.shape.slots.per_level, Vec::<u8>::new());
     });
-    let Err(TestError::Fail(_, kit)) = result else {
-        panic!("one more AC held on every kit: {result:?}");
-    };
-    assert!(!relations::of_kit(&kit.shape).contains(&Relation::AcPlusOne));
-    assert_eq!(kit.shape.attacks_per_action, 1);
-    assert_eq!(kit.shape.rows.len(), 1);
-    assert_eq!(kit.shape.riders.len(), 1);
-    assert_eq!(kit.shape.slots.per_level, Vec::<u8>::new());
 }
 
 // What outlasts a turn makes the rounds of a day unlike one another, which is why the
@@ -482,45 +534,49 @@ fn slot_rider(damage: i32) -> (RiderShape, RiderParams) {
 
 #[test]
 fn a_slot_that_outlasts_a_turn_makes_sustained_dpr_differ_from_one_round() {
-    // One attack a round dealing nothing, and one level-1 slot for the day that a hit may
-    // spend for 20. One round of Nova spends it on a hit: E = 20 · 19/20 = 19. The day of
-    // [`assumptions`] has 4 rounds and the slot waits for a long rest, so the first hit
-    // spends it, lost only if all 4 rounds miss: E = 20 · (1 − 20⁻⁴) / 4 = 4.99996875.
-    let kit = kit_with(
-        1,
-        vec![(
-            row_shape(AttackSource::AttackAction, None, vec![0], false),
-            row_params(100, 0),
-        )],
-        vec![slot_rider(20)],
-        long_rest_slots(vec![1]),
-    );
-    assert!(!relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
-    for (day, round) in sustained(&kit).iter().zip(&nova(&kit, 1)) {
-        assert_close(round.dpr, 19.0);
-        assert_close(day.dpr, 4.999_968_75);
-    }
+    on_each_engine(|engine| {
+        // One attack a round dealing nothing, and one level-1 slot for the day that a hit may
+        // spend for 20. One round of Nova spends it on a hit: E = 20 · 19/20 = 19. The day of
+        // [`assumptions`] has 4 rounds and the slot waits for a long rest, so the first hit
+        // spends it, lost only if all 4 rounds miss: E = 20 · (1 − 20⁻⁴) / 4 = 4.99996875.
+        let kit = kit_with(
+            1,
+            vec![(
+                row_shape(AttackSource::AttackAction, None, vec![0], false),
+                row_params(100, 0),
+            )],
+            vec![slot_rider(20)],
+            long_rest_slots(vec![1]),
+        );
+        assert!(!relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
+        for (day, round) in sustained(engine, &kit).iter().zip(&nova(engine, &kit, 1)) {
+            assert_close(round.dpr, 19.0);
+            assert_close(day.dpr, 4.999_968_75);
+        }
+    });
 }
 
 #[test]
 fn advantage_that_outlasts_a_turn_makes_sustained_dpr_differ_from_one_round() {
-    // One attack a round dealing 20, whose hit grants advantage on the next attack roll.
-    // One round of Nova has no advantage: E = 20 · 19/20 = 19. Each encounter of the day
-    // has 2 rounds, and round 2 has advantage if round 1 hit: it hits
-    // 19/20 · 399/400 + 1/20 · 19/20 = 7961/8000, so E = 19.9025. Advantage lapses at the
-    // end of an encounter, so each encounter averages (19 + 19.9025) / 2 = 19.45125.
-    let row = row_shape(AttackSource::AttackAction, None, Vec::new(), true);
-    let kit = kit_with(
-        1,
-        vec![(row, row_params(100, 20))],
-        Vec::new(),
-        SlotShape::default(),
-    );
-    assert!(!relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
-    for (day, round) in sustained(&kit).iter().zip(&nova(&kit, 1)) {
-        assert_close(round.dpr, 19.0);
-        assert_close(day.dpr, 19.45125);
-    }
+    on_each_engine(|engine| {
+        // One attack a round dealing 20, whose hit grants advantage on the next attack roll.
+        // One round of Nova has no advantage: E = 20 · 19/20 = 19. Each encounter of the day
+        // has 2 rounds, and round 2 has advantage if round 1 hit: it hits
+        // 19/20 · 399/400 + 1/20 · 19/20 = 7961/8000, so E = 19.9025. Advantage lapses at the
+        // end of an encounter, so each encounter averages (19 + 19.9025) / 2 = 19.45125.
+        let row = row_shape(AttackSource::AttackAction, None, Vec::new(), true);
+        let kit = kit_with(
+            1,
+            vec![(row, row_params(100, 20))],
+            Vec::new(),
+            SlotShape::default(),
+        );
+        assert!(!relations::of_kit(&kit.shape).contains(&Relation::SustainedIsOneRound));
+        for (day, round) in sustained(engine, &kit).iter().zip(&nova(engine, &kit, 1)) {
+            assert_close(round.dpr, 19.0);
+            assert_close(day.dpr, 19.45125);
+        }
+    });
 }
 
 // The catalogue's declarations, kind by kind (the table the relations above are gated

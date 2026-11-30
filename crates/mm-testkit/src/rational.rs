@@ -93,6 +93,13 @@ impl ExactPmf {
         ExactPmf(BTreeMap::from([(value, int(1))]))
     }
 
+    /// A float distribution's masses, each as the exact rational it denotes: the inputs of
+    /// a float computation, so that exact arithmetic on them checks its rounding alone.
+    pub fn of_float(pmf: &mm_dice::Pmf) -> ExactPmf {
+        let (lo, hi) = pmf.support();
+        ExactPmf((lo..=hi).map(|x| (x, exact(pmf.prob(x)))).collect())
+    }
+
     /// One die with faces 1 to `sides`.
     ///
     /// # Panics
