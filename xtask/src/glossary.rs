@@ -37,7 +37,7 @@ use syn::visit::Visit;
 use crate::Outcome;
 use crate::content_id;
 use crate::git::tracked_files;
-use crate::report::{Check as _, Report, at_line};
+use crate::report::{Check as _, Report, at_line, line_of};
 
 /// The guard's name, as its subcommand and its report give it.
 pub const NAME: &str = "glossary";
@@ -267,11 +267,6 @@ impl<'ast> Visit<'ast> for KindRenames<'_> {
             self.0.push(rename.rename.unraw().to_string());
         }
     }
-}
-
-/// The line index of a span's start.
-fn line_of(at: proc_macro2::Span) -> usize {
-    at.start().line.saturating_sub(1)
 }
 
 impl RustNames {
