@@ -22,7 +22,7 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 use crate::Outcome;
 use crate::git::tracked_files;
-use crate::report::{Check as _, Report, at_line};
+use crate::report::{Check as _, Report, at_line, line_of};
 
 /// The guard's name, as its subcommand and its report give it.
 pub const NAME: &str = "oracle-day";
@@ -31,7 +31,7 @@ pub const NAME: &str = "oracle-day";
 const TESTKIT_SOURCE: &str = "crates/mm-testkit/src/";
 
 /// The engine's crossings of the day, as `Boundary::<name>`.
-const PATHS: [&str; 2] = ["after", "cross"];
+const BOUNDARY_FNS: [&str; 2] = ["after", "cross"];
 
 /// Those that are also methods, as `.<name>(`.
 const METHODS: [&str; 1] = ["cross"];
@@ -102,7 +102,7 @@ fn scan(tokens: TokenStream, found: &mut Vec<(usize, String)>) {
         match tree {
             TokenTree::Group(group) => scan(group.stream(), found),
             TokenTree::Ident(ident) => {
-                let Some(name) = PATHS.iter().find(|name| ident == *name) else {
+                let Some(name) = BOUNDARY_FNS.iter().find(|name| ident == *name) else {
                     continue;
                 };
                 let before = |back: usize| i.checked_sub(back).map(|at| &trees[at]);
@@ -126,9 +126,4 @@ fn scan(tokens: TokenStream, found: &mut Vec<(usize, String)>) {
             TokenTree::Punct(_) | TokenTree::Literal(_) => {}
         }
     }
-}
-
-/// The line index of a span's start.
-fn line_of(at: proc_macro2::Span) -> usize {
-    at.start().line.saturating_sub(1)
 }

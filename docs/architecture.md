@@ -508,23 +508,24 @@ Most answers have no hand-computable expected value: nobody can compute a 12-rou
    [measured, research 15 §1: 6 relations, ~57,000 checks, 0 violations] Each Rider and resource kind declares which relations apply to it, because mandatory drawbacks can legitimately lower E.
 3. **Mutation testing** (`cargo-mutants` on `mm-dice` and `mm-engine` before each encoding milestone) measures whether 1 and 2 actually check behaviour. A surviving mutant in scoring code is a missing test.
 
-Differential checks; the spike has already run each one marked with a result. ADR-0056's table states the same checks, so a change to a row here amends that table too (#96's round 1):
+Differential checks, and the spike's result for each one it ran. What each fast path is checked against is ADR-0056's to state, in its differential table and its identities; the one check no ADR states is the Script rule cost, Occupancy under a rule against a brute-force evaluation of that rule.
 
-| Check | Fast path | Reference | Spike result |
-|---|---|---|---|
-| Tape vs interpretation | `Tape × Moments` | hash-map DP over the same `step()` | bit-identical |
-| Canonicalisation | canonical tape | plain tape | bit-identical |
-| Moments vs reality | `Tape × Moments` | Monte Carlo over the state machine | \|z\| ≤ 1.67, SD ≤ 0.17% |
-| Threads | `Rayon(N)` | `Inline` | bit-identical, N = 1…10 |
-| Targets | `wasm32` (± simd128) | native aarch64 | one result hash |
-| Reduction | reduced tape | unreduced tape | bit-identical |
-| Attribution | Σ occupancy × term mean | E from Moments | ≤ 7.2e-16 relative |
-| Sensitivities | occupancy | finite difference | equal to 4 decimals |
-| To-hit / AC duality | E(to-hit + 1, AC) | E(to-hit, AC − 1) | bit-exact |
-| Metamorphic relations | any evaluation | the relation itself | 0 violations in ~57k checks |
-| Script rule cost | Occupancy under the rule | brute-force rule evaluation | to do |
-| Exact arithmetic | `Tape × Pmf`/`Moments` | `Tape × Rational` | done (step 4, #96) |
-| Legality | every tape path | `apply` replay | done (step 4, #96) |
+| Check | Spike result |
+|---|---|
+| Tape vs interpretation | bit-identical |
+| Canonicalisation | bit-identical |
+| Moments vs reality | \|z\| ≤ 1.67, SD ≤ 0.17% |
+| Threads | bit-identical, N = 1…10 |
+| Targets | one result hash |
+| Reduction | bit-identical |
+| Attribution | ≤ 7.2e-16 relative |
+| Sensitivities | equal to 4 decimals |
+| To-hit / AC duality | bit-exact |
+| Metamorphic relations | 0 violations in ~57k checks |
+| Projected join | to do |
+| Script rule cost | to do |
+| Exact arithmetic | done (step 4, #96) |
+| Legality | done (step 4, #96) |
 
 > *Amended 2026-11-30 ([#96](https://github.com/SamSilmarilData/MinMax5e/issues/96#issuecomment-7282295371)):* the two step-4 rows are done, in `mm-testkit`. `Tape × Rational` (`exact_tape`) checks `Tape × Moments` on every Tape, plain and canonical, reduced and not: E against the exact optimum, and E and E² under the Policy the float pass recorded, since options can tie in E exactly and differ in E². An exact forward pass checks `Tape × Pmf` under that Policy on the plain Tape, over a shorter day than the default. The legality replay (`replay::replay_tape`) runs on the unreduced Tapes only, since a reduced Tape's paths do not replay by design (ADR-0047). The golden, relation and Monte Carlo tests run on both the interpreter and the default Tape (`mm_testkit::evaluation`). Each check's argument is in its module doc.
 

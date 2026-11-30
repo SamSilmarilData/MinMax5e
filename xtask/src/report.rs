@@ -72,6 +72,12 @@ impl<C: Check> Report<C> {
     }
 }
 
+/// The line index (from 0) of a span's start, for [`at_line`]. `proc-macro2`'s
+/// `span-locations` feature gives spans outside a proc macro their lines.
+pub fn line_of(at: proc_macro2::Span) -> usize {
+    at.start().line.saturating_sub(1)
+}
+
 /// `path:line`, with lines numbered from 1.
 pub fn at_line(path: &str, index: usize) -> String {
     format!("{path}:{}", index + 1)
