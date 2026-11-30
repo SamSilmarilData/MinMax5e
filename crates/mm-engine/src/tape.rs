@@ -4,15 +4,19 @@
 //! [`trace`] runs the turn state machine, [`turn::legal_steps`] and [`turn::apply`], from
 //! the start of round 1 to the end of each horizon of the shape, and records every state
 //! it reaches as a node: a [`NodeKind::Chance`] where a roll is pending, a
-//! [`NodeKind::Decide`] where the turn takes a step, and a [`NodeKind::Leaf`] where the
-//! horizon's last turn has ended. It does not decide legality itself, so the state machine
+//! [`NodeKind::Decide`] where the turn takes a step, a [`NodeKind::Boundary`] where a turn
+//! before the horizon's last has ended, and a [`NodeKind::Leaf`] where the horizon's last
+//! turn has ended. It does not decide legality itself, so the state machine
 //! stays the single authority (ADR-0012).
 //!
 //! Every horizon is a day ([`Horizons::days`](crate::Horizons::days)), and the day's
-//! structure is Tape structure: an ended turn before the day's end is not a node, and the
-//! edge that ends it leads to the next turn's start across the [`Boundary`] after its
-//! round, the next turn, the next encounter or a short rest, by the one rule the
-//! interpreter crosses too.
+//! structure is Tape structure: an ended turn before the day's end is a
+//! [`NodeKind::Boundary`] node, whose one edge leads to the next turn's start across the
+//! [`Boundary`] after its round, the next turn, the next encounter or a short rest, by the
+//! one rule the interpreter crosses too. So an algebra sees where each round and encounter
+//! ends ([`Algebra::cross`]), as the Pmf algebra's forward pass needs to; and since the
+//! ended turn is a node, as it is a state to the interpreter, a forward pass on the plain
+//! Tape adds what reaches it in the interpreter's order (#95).
 //!
 //! There is one root per horizon (architecture §2.3), found by [`Tape::root`]. A node is a
 //! state together with the rest of the day after it, the boundaries still to come, so the
@@ -36,8 +40,15 @@
 //! pass-through decisions, keeping every root's value bit for bit. Every Tape gives each
 //! node a value slot by liveness, so a backward pass holds only the values still to be
 //! read ([`Tape::peak_live_slots`]), and gives the roots' values alone.
+//!
+//! Three algebras read a Tape: [`Moments`] gives E and E² backward, [`PolicyRecord`] the
+//! same and the [`Policy`] it chose at each `Decide` node, and [`Pmf`] goes forward under a
+//! Policy to the Damage Distributions of each round and encounter. A Policy also gives a
+//! Round 1 Turn Plan ([`Policy::turn_plan`]), read on an unreduced Tape.
 
 mod moments;
+mod pmf;
+mod policy;
 
 use std::ops::Index;
 
@@ -48,6 +59,8 @@ use crate::kit::KitShape;
 use crate::turn::{self, Boundary, Outcome, Step, TurnState};
 
 pub use moments::Moments;
+pub use pmf::{Forward, Pmf};
+pub use policy::{Policy, PolicyRecord};
 
 /// A node of a [`Tape`], by its index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -64,6 +77,9 @@ impl NodeIx {
 pub enum NodeKind {
     /// The horizon's last turn has ended: no damage is left to come.
     Leaf,
+    /// A turn before the horizon's last has ended. Its one edge, which takes no step and
+    /// deals no damage, crosses this boundary to the next turn's start.
+    Boundary(Boundary),
     /// The roll of attack row `row` is pending, with advantage or without. Its edges are
     /// the outcomes, in `Outcome::ALL` order; their odds are the Lane's.
     Chance { row: u8, advantage: bool },
@@ -88,14 +104,16 @@ pub enum Term {
 /// One step from a node: the step taken, the node it leads to, and the damage it deals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Edge {
-    step: Step,
+    /// None on the edge out of a [`NodeKind::Boundary`], which crosses it.
+    step: Option<Step>,
     to: NodeIx,
     /// The edge's terms, as a range of `Tape::terms`.
     terms: (u32, u32),
 }
 
 impl Edge {
-    pub fn step(&self) -> Step {
+    /// The step the edge takes; None if it crosses a [`NodeKind::Boundary`] instead.
+    pub fn step(&self) -> Option<Step> {
         self.step
     }
 
@@ -198,14 +216,15 @@ impl Tape {
     /// # Panics
     /// Never on a Tape from [`trace`], [`trace_canonical`] or [`reduce`]: each holds a
     /// node's value until its last parent's is made, and a root's to the end.
-    pub fn backward<A: Algebra>(&self, algebra: &A) -> Values<A::Value> {
+    pub fn backward<A: Algebra>(&self, algebra: &mut A) -> Values<A::Value> {
         let mut slots: Vec<Option<A::Value>> = Vec::new();
         slots.resize_with(self.peak_live_slots, || None);
         let slot = |node: NodeIx| index(self.slots[node.index()]);
         for (i, node) in self.nodes.iter().enumerate() {
+            let at = NodeIx(u32_of(i));
             let (start, end) = node.edges;
             let edges = &self.edges[range(start, end)];
-            let along = |edge: &Edge| {
+            let along = |algebra: &A, edge: &Edge| {
                 let to = slots[slot(edge.to)]
                     .as_ref()
                     .expect("a child's value is held until its last parent's is made");
@@ -213,13 +232,21 @@ impl Tape {
             };
             let value = match node.kind {
                 NodeKind::Leaf => algebra.leaf(),
+                NodeKind::Boundary(boundary) => {
+                    let next = along(algebra, &edges[0]);
+                    algebra.cross(boundary, next)
+                }
                 NodeKind::Chance { row, advantage } => {
-                    let outcomes: [A::Value; 3] = std::array::from_fn(|i| along(&edges[i]));
+                    let outcomes: [A::Value; 3] =
+                        std::array::from_fn(|i| along(algebra, &edges[i]));
                     algebra.chance(row, advantage, outcomes)
                 }
-                NodeKind::Decide => algebra.decide(edges.iter().map(along).collect()),
+                NodeKind::Decide => {
+                    let options = edges.iter().map(|edge| along(algebra, edge)).collect();
+                    algebra.decide(at, options)
+                }
             };
-            slots[slot(NodeIx(u32_of(i)))] = Some(value);
+            slots[slot(at)] = Some(value);
         }
         let mut roots: Vec<(NodeIx, A::Value)> = Vec::with_capacity(self.roots.len());
         for &(_, root) in &self.roots {
@@ -304,13 +331,19 @@ pub trait Algebra {
     /// node it leads to.
     fn edge(&self, terms: &[Term], to: &Self::Value) -> Self::Value;
 
+    /// The value of a [`NodeKind::Boundary`] node from the value along its one edge: what
+    /// is still to come once `boundary` is crossed.
+    fn cross(&self, boundary: Boundary, next: Self::Value) -> Self::Value;
+
     /// The value of a [`NodeKind::Chance`] node from the values along its edges, by outcome
     /// in `Outcome::ALL` order.
     fn chance(&self, row: u8, advantage: bool, outcomes: [Self::Value; 3]) -> Self::Value;
 
-    /// The value of a [`NodeKind::Decide`] node from the values along its edges, in
-    /// `legal_steps` order. There is always at least one: ending the turn.
-    fn decide(&self, options: Vec<Self::Value>) -> Self::Value;
+    /// The value of [`NodeKind::Decide`] node `node` from the values along its edges, in
+    /// `legal_steps` order. There is always at least one: ending the turn. Each `Decide`
+    /// node is valued once per pass, so an algebra may record what it chose there, as
+    /// [`PolicyRecord`] does.
+    fn decide(&mut self, node: NodeIx, options: Vec<Self::Value>) -> Self::Value;
 }
 
 /// Records the rotation state graph of `shape` over every horizon it supports, one root
@@ -495,41 +528,49 @@ impl Tracer<'_> {
     /// The node of `state` with `rest` of the day still to come, tracing it and what
     /// follows it the first time it is reached.
     fn node(&mut self, rest: RestOfDay, state: TurnState) -> NodeIx {
-        let Rest {
-            boundary, after, ..
-        } = self.rests[rest.index()];
-        if state.ended()
-            && let Some(next) = boundary.cross(self.shape, state)
-        {
-            let next = self.turn_start(after, next);
-            return self.node(after, next);
-        }
         if let Some(&id) = self.ids.get(&(rest, state)) {
             return id;
         }
-        let (kind, steps) = if state.ended() {
-            (NodeKind::Leaf, Vec::new())
-        } else if let Some(row) = state.pending_roll() {
-            let advantage = state.has_advantage();
-            (
-                NodeKind::Chance { row, advantage },
-                Outcome::ALL.map(Step::Roll).to_vec(),
-            )
+        let Rest {
+            boundary, after, ..
+        } = self.rests[rest.index()];
+        let (kind, children): (NodeKind, Vec<(Option<Step>, NodeIx)>) = if state.ended() {
+            match boundary.cross(self.shape, state) {
+                Some(next) => {
+                    let next = self.turn_start(after, next);
+                    (
+                        NodeKind::Boundary(boundary),
+                        vec![(None, self.node(after, next))],
+                    )
+                }
+                None => (NodeKind::Leaf, Vec::new()),
+            }
         } else {
-            (NodeKind::Decide, turn::legal_steps(self.shape, state))
+            let (kind, steps) = if let Some(row) = state.pending_roll() {
+                let advantage = state.has_advantage();
+                (
+                    NodeKind::Chance { row, advantage },
+                    Outcome::ALL.map(Step::Roll).to_vec(),
+                )
+            } else {
+                (NodeKind::Decide, turn::legal_steps(self.shape, state))
+            };
+            let children = steps
+                .into_iter()
+                .map(|step| {
+                    let next = turn::apply(self.shape, state, step).expect("legal_steps are legal");
+                    (Some(step), self.node(rest, next))
+                })
+                .collect();
+            (kind, children)
         };
-        let children: Vec<(Step, NodeIx)> = steps
-            .into_iter()
-            .map(|step| {
-                let next = turn::apply(self.shape, state, step).expect("legal_steps are legal");
-                (step, self.node(rest, next))
-            })
-            .collect();
         // Post-order: the children are recorded, so this node's edges go in one run.
         let first_edge = u32_of(self.tape.edges.len());
         for (step, to) in children {
             let first_term = u32_of(self.tape.terms.len());
-            self.tape.terms.extend(terms(state, step));
+            self.tape
+                .terms
+                .extend(step.and_then(|step| terms(state, step)));
             let terms = (first_term, u32_of(self.tape.terms.len()));
             self.tape.edges.push(Edge { step, to, terms });
         }

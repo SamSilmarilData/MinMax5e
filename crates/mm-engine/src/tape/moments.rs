@@ -9,9 +9,10 @@
 
 use mm_dice::AcLanes;
 
-use super::{Algebra, Term};
+use super::{Algebra, NodeIx, Term};
 use crate::kit::KitParams;
 use crate::tables::{self, level_index, outcome_index, weights};
+use crate::turn::Boundary;
 
 /// The Moments algebra over one kit's Kit Params.
 #[derive(Debug)]
@@ -71,17 +72,36 @@ impl Algebra for Moments {
         })
     }
 
-    fn decide(&self, options: Vec<Self::Value>) -> Self::Value {
-        assert!(!options.is_empty(), "ending the turn is always legal");
-        AcLanes::from_fn(|ac| {
-            let best = (1..options.len()).fold(0, |best, i| {
-                if options[i][ac].mean() > options[best][ac].mean() {
-                    i
-                } else {
-                    best
-                }
-            });
-            options[best][ac]
-        })
+    fn cross(&self, _boundary: Boundary, next: Self::Value) -> Self::Value {
+        next
     }
+
+    fn decide(&mut self, _node: NodeIx, options: Vec<Self::Value>) -> Self::Value {
+        pick(&options, &argmax(&options))
+    }
+}
+
+/// Per Lane, the index of the option with the highest E, ties going to the lowest index.
+///
+/// # Panics
+/// If there are no options.
+pub(super) fn argmax(options: &[AcLanes<mm_dice::Moments>]) -> AcLanes<usize> {
+    assert!(!options.is_empty(), "ending the turn is always legal");
+    AcLanes::from_fn(|ac| {
+        (1..options.len()).fold(0, |best, i| {
+            if options[i][ac].mean() > options[best][ac].mean() {
+                i
+            } else {
+                best
+            }
+        })
+    })
+}
+
+/// Per Lane, the value of the option `choice` names there.
+pub(super) fn pick(
+    options: &[AcLanes<mm_dice::Moments>],
+    choice: &AcLanes<usize>,
+) -> AcLanes<mm_dice::Moments> {
+    AcLanes::from_fn(|ac| options[choice[ac]][ac])
 }

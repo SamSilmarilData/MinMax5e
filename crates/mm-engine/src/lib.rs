@@ -11,8 +11,10 @@
 //! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit` with
 //!   default [`KitLabels`] or labels of their own), an
 //!   [`AssumptionSet`](mm_core::AssumptionSet), a [`Mode`] (Nova, Sustained or both) and
-//!   an [`Engine`] (the interpreter, or the Tape) give an [`Evaluation`]. Each mode's
-//!   result holds its Round 1 [`TurnPlan`] under the optimal Policy at the target AC.
+//!   an [`Engine`] (the Tape, or the interpreter) give an [`Evaluation`]. Each mode's
+//!   result holds its Round 1 [`TurnPlan`] under the optimal Policy at the target AC. A
+//!   [`TapeCache`] keeps the Tapes it traces per `ShapeKey`, so kits of one shape share
+//!   them.
 //! - [`validate`]: a kit and a hand-written [`TurnPlan`] give `Ok` or the first
 //!   [`turn::Illegal`] the plan meets, with its reason.
 //! - [`explore`]: a kit and an [`AdventuringDayModel`](mm_core::AdventuringDayModel) give
@@ -21,15 +23,18 @@
 //!   [`turn::Step`], and every state it [`Explored`] with the steps it took from it.
 //! - [`tape`]: `trace` records a [`KitShape`]'s rotation state graph as a [`tape::Tape`],
 //!   one root per horizon of its [`Horizons`], `reduce` reduces it, and the
-//!   [`tape::Algebra`] trait reads it, as the [`tape::Moments`] algebra does.
+//!   [`tape::Algebra`] trait reads it backward, as the [`tape::Moments`] and
+//!   [`tape::PolicyRecord`] algebras do; the [`tape::Pmf`] algebra reads it forward under
+//!   the [`tape::Policy`] recorded.
 //! - [`turn`]: the turn state machine, `legal_steps` and `apply`, and [`turn::Illegal`]: the
 //!   single legality authority (ADR-0012), public so the oracles share it; and
 //!   [`turn::Boundary`], what follows each round of a day, which the Tape and the
 //!   interpreter both cross.
 //!
-//! The interpreter is hidden, and is the default [`Engine`]. The Tape has a root
-//! per horizon, plain or canonicalised (ADR-0048), reduced (ADR-0047) or not, and it gives
-//! only E and SD, Nova and Sustained (build-order step 4, spec #89).
+//! The default [`Engine`] is the canonical (ADR-0048), reduced (ADR-0047) Tape, with a
+//! root per horizon (build-order step 4, spec #89). The interpreter is hidden, and stays
+//! as the Tape's reference (ADR-0056): `evaluate` reaches it only through the engine
+//! selector.
 
 mod evaluate;
 mod explore;
@@ -41,7 +46,8 @@ pub mod tape;
 pub mod turn;
 
 pub use evaluate::{
-    Engine, Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, evaluate,
+    Engine, Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, TapeCache,
+    evaluate,
 };
 pub use explore::{Exploration, Explored, explore};
 pub use kit::{

@@ -104,9 +104,9 @@ struct EvaluateArgs {
     /// The output format.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
-    /// Which evaluator computes the numbers: the interpreter, or the plain Tape (E and SD,
-    /// Nova and Sustained; the rest falls back to the interpreter). For comparing the two.
-    #[arg(long, value_enum, default_value_t = EngineArg::Interp, hide = true)]
+    /// Which evaluator computes the numbers: the Tape (the default), or the interpreter,
+    /// its reference. For comparing the two.
+    #[arg(long, value_enum, default_value_t = EngineArg::Tape, hide = true)]
     engine: EngineArg,
 }
 
@@ -144,10 +144,7 @@ impl From<EngineArg> for Engine {
     fn from(engine: EngineArg) -> Engine {
         match engine {
             EngineArg::Interp => Engine::Interp,
-            EngineArg::Tape => Engine::Tape {
-                canonical: false,
-                reduced: false,
-            },
+            EngineArg::Tape => Engine::default(),
         }
     }
 }

@@ -261,8 +261,7 @@ fn every_ron_golden_is_snapshotted_with_its_fingerprints_in_the_keys_snapshot() 
 }
 
 // The hidden `--engine` flag (spec #89, seam 2). RON prints every float in full, so equal
-// output is equal bits. Only E and SD come from the Tape yet, Nova and Sustained; the rest
-// falls back.
+// output is equal bits. The Tape, the default, gives every number and the Turn Plan.
 #[test]
 fn on_the_tape_every_fixture_build_prints_what_the_interpreter_prints() {
     let hand_count = fixture(HAND_COUNT);
