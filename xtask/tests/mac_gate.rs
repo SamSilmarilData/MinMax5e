@@ -227,8 +227,7 @@ fn a_second_run_keeps_the_build_directory_and_cleans_the_rest() {
     let repo = Repo::new();
     repo.push();
     // The first run leaves a build and a stray file in the checkout, and records where it ran.
-    // `CARGO_TARGET_DIR` stays unset, as in CI: the workspace tests build throwaway workspaces
-    // of their own, which must not share a build directory (#129's first real run).
+    // `CARGO_TARGET_DIR` stays unset: `mac_gate`'s module doc, step 3, says why.
     let first = "test -z \"$CARGO_TARGET_DIR\" || exit 5\n\
                  mkdir -p target && touch target/built stray.txt\n\
                  pwd >> \"$(dirname \"$0\")/where.log\"\nexit 0";

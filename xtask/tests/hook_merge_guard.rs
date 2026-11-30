@@ -316,7 +316,7 @@ fn a_merge_is_denied_when_its_checks_cannot_be_read() {
 
 #[test]
 fn a_merge_whose_head_has_no_mac_gate_status_is_denied_naming_the_commit() {
-    // A required status never posted may not show in `gh pr checks` at all (#129).
+    // Why the guard reads the status itself: `merge_guard`'s module doc, the `mac-gate` bullet.
     let rollup = json!([
         { "__typename": "CheckRun", "name": "repo guards", "conclusion": "SUCCESS" }
     ]);
