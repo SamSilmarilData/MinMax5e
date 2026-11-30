@@ -13,6 +13,7 @@ mod git;
 mod glossary;
 mod hook;
 mod leak;
+mod oracle_day;
 mod proptest_seeds;
 mod report;
 mod snapshot_header;
@@ -74,6 +75,13 @@ enum Command {
     /// Check that no test code in a tracked Rust file, as staged, compares an `abs` call with a
     /// float literal: bounds live in `mm_testkit::tolerance`.
     Tolerance {
+        /// The git working tree to check; defaults to this repository.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
+    /// Check that the oracles in `mm-testkit` cross the day by `mm_testkit::day`, never by
+    /// the engine's `Boundary::after` or `Boundary::cross`.
+    OracleDay {
         /// The git working tree to check; defaults to this repository.
         #[arg(long)]
         root: Option<PathBuf>,
@@ -161,6 +169,7 @@ fn main() -> ExitCode {
         Command::AdrCheck { root, base } => adr::run(&root.unwrap_or_else(repo_root), &base),
         Command::Glossary { root } => glossary::run(&root.unwrap_or_else(repo_root)),
         Command::Tolerance { root } => tolerance::run(&root.unwrap_or_else(repo_root)),
+        Command::OracleDay { root } => oracle_day::run(&root.unwrap_or_else(repo_root)),
         Command::CommentWidth { root } => comment_width::run(&root.unwrap_or_else(repo_root)),
         Command::SnapshotHeader { root } => snapshot_header::run(&root.unwrap_or_else(repo_root)),
         Command::VariantList { root } => variant_list::run(&root.unwrap_or_else(repo_root)),
@@ -222,8 +231,8 @@ mod tests {
     use clap::CommandFactory as _;
 
     use super::{
-        Cli, adr, comment_width, deps, glossary, leak, proptest_seeds, snapshot_header, stale,
-        tolerance, variant_list, wasm,
+        Cli, adr, comment_width, deps, glossary, leak, oracle_day, proptest_seeds, snapshot_header,
+        stale, tolerance, variant_list, wasm,
     };
 
     #[test]
@@ -235,6 +244,7 @@ mod tests {
             deps::NAME,
             glossary::NAME,
             leak::NAME,
+            oracle_day::NAME,
             proptest_seeds::NAME,
             snapshot_header::NAME,
             stale::NAME,

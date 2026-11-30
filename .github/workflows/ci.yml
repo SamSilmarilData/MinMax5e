@@ -73,6 +73,7 @@ jobs:
       - run: cargo xtask comment-width
       - run: cargo xtask snapshot-header
       - run: cargo xtask tolerance
+      - run: cargo xtask oracle-day
       # The 2024 Ruleset's embedded encodings load cleanly. Records stay in the local cache
       # (ADR-0028), so ADR-0002's coverage check runs locally, not here.
       - run: cargo run --locked -q -p mm-cli -- validate-packs

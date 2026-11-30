@@ -508,7 +508,7 @@ Most answers have no hand-computable expected value: nobody can compute a 12-rou
    [measured, research 15 §1: 6 relations, ~57,000 checks, 0 violations] Each Rider and resource kind declares which relations apply to it, because mandatory drawbacks can legitimately lower E.
 3. **Mutation testing** (`cargo-mutants` on `mm-dice` and `mm-engine` before each encoding milestone) measures whether 1 and 2 actually check behaviour. A surviving mutant in scoring code is a missing test.
 
-Differential checks; the spike has already run each one marked with a result:
+Differential checks; the spike has already run each one marked with a result. ADR-0056's table states the same checks, so a change to a row here amends that table too (#96's round 1):
 
 | Check | Fast path | Reference | Spike result |
 |---|---|---|---|
