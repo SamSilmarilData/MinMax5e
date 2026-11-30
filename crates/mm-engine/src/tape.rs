@@ -128,6 +128,18 @@ pub struct Tape {
 }
 
 impl Tape {
+    /// A Tape with no nodes yet, for [`trace`] or [`reduce`] to fill.
+    fn empty() -> Tape {
+        Tape {
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            terms: Vec::new(),
+            roots: Vec::new(),
+            slots: Vec::new(),
+            peak_live_slots: 0,
+        }
+    }
+
     /// The start of round 1 of `horizon`, with every resource of the shape: the root the
     /// horizon selects. None if the shape does not support it.
     pub fn root(&self, horizon: &AdventuringDayModel) -> Option<NodeIx> {
@@ -327,14 +339,7 @@ fn trace_with(shape: &KitShape, canonical: bool) -> Tape {
         rests: Vec::new(),
         rest_ids: FxHashMap::default(),
         ids: FxHashMap::default(),
-        tape: Tape {
-            nodes: Vec::new(),
-            edges: Vec::new(),
-            terms: Vec::new(),
-            roots: Vec::new(),
-            slots: Vec::new(),
-            peak_live_slots: 0,
-        },
+        tape: Tape::empty(),
     };
     let start = TurnState::start(shape);
     for day in shape.horizons.days() {
@@ -363,14 +368,7 @@ type Signature = (NodeKind, Vec<(NodeIx, Vec<Term>)>);
 /// is gone, so the reduced Tape is for valuing roots, not for reading a Policy's steps.
 /// Ported from `reduce` in the tape spike (`spikes/tape-spike/src/main.rs`).
 pub fn reduce(tape: &Tape) -> Tape {
-    let mut out = Tape {
-        nodes: Vec::new(),
-        edges: Vec::new(),
-        terms: Vec::new(),
-        roots: Vec::new(),
-        slots: Vec::new(),
-        peak_live_slots: 0,
-    };
+    let mut out = Tape::empty();
     // The reduced node each node of `tape` became, by its index.
     let mut became: Vec<NodeIx> = Vec::with_capacity(tape.nodes.len());
     // Each reduced node, by its kind and its edges' (reduced child, terms). Only looked up.
