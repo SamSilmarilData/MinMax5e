@@ -93,6 +93,8 @@ fn kit(attacks: u8, rider: RiderShape, slots: u8, cap: u8) -> CombatKit {
             rows: vec![row_params(0)],
             riders: vec![smite_params()],
             rulings: RulingSet::default(),
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         },
         labels: KitLabels::default(),
     }

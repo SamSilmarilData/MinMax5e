@@ -16,7 +16,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use mm_dice::{AcLanes, AttackRoll, RollMode};
+use mm_dice::{AcLanes, AttackRoll};
 use mm_engine::KitParams;
 use mm_engine::tape::{Algebra, Edge, NodeIx, NodeKind, Policy, Tape, Term};
 use mm_engine::turn::{Boundary, Outcome};
@@ -106,7 +106,8 @@ impl<T> ByTerm<T> {
 #[derive(Debug)]
 struct Terms {
     damage: ByTerm<ExactPmf>,
-    /// Per row, the exact odds by outcome at each Lane, without and with advantage.
+    /// Per row, the exact odds by outcome at each Lane, without and with advantage a hit
+    /// has granted, each combined with the params' advantage state.
     odds: Vec<[AcLanes<ByOutcome<Ratio>>; 2]>,
 }
 
@@ -136,7 +137,8 @@ impl Terms {
                 .rows
                 .iter()
                 .map(|row| {
-                    [RollMode::Normal, RollMode::Advantage].map(|mode| {
+                    [false, true].map(|granted| {
+                        let mode = params.roll_mode(granted);
                         AcLanes::from_fn(|ac| {
                             exact_odds(AttackRoll {
                                 bonus: row.to_hit,

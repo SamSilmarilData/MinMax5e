@@ -292,6 +292,8 @@ For the pool to be exact across the grid, the B&B prune test compares a kit's bo
 
 The Robust lens answers the "white-room" objection that a ranking holds only at one AC. Over the whole build space it would be a hard problem; over a finite pool on a finite grid it is a re-rank. Diversity (ADR-0018) runs after the chosen lens.
 
+> *Amended 2026-12-01 ([#102](https://github.com/SamSilmarilData/MinMax5e/issues/102#issuecomment-7310427316)):* the table's two phases are one pass. `plan` bounds every kit over the whole grid and orders the search by the bound at the user's grid point. Each Job scores every kit the grid-wide prune test keeps, over the whole grid, so the screened kits fill the pool as the search goes, and no kit is scored twice. Advantage and resistance are Kit Params (ADR-0047's amendment of this date), so they need no new Tape. N is 20, or the number of Builds shown if that is more, and the Robust lens ranks the pool's Candidates. ADR-0053's amendment of this date gives the decision, and [`crates/mm-solver/src/job.rs`](../crates/mm-solver/src/job.rs) and [`crates/mm-solver/src/pool.rs`](../crates/mm-solver/src/pool.rs) hold the argument.
+
 ---
 
 ## 5. Move 3: enumeration as a projected join
@@ -342,6 +344,8 @@ Tightening bounds is the main open tuning knob once real content exists (spike S
 
 > *Amended 2026-12-01 ([#101](https://github.com/SamSilmarilData/MinMax5e/issues/101#issuecomment-7308806755)):* S3 bounds each compiled kit, not each factor: `mm_solver::bound(&CombatKit, &Query)`, per Lane of the Query's mode, without a Tape. `plan` already compiles each joined row's least Build to merge equal kits (§5.2's amendment), so a factor-level bound would save no compile. With a whole Build no ability increase is left, so the accuracy relaxation is the roll mode: each attack at the better of normal and advantage odds where a hit can grant advantage. Until the pool covers the Encounter grid (#102), pruning compares at the Query's grid point only. The relaxations and why each holds are in [`crates/mm-solver/src/bound.rs`](../crates/mm-solver/src/bound.rs)'s module doc.
 
+> *Amended 2026-12-01 ([#102](https://github.com/SamSilmarilData/MinMax5e/issues/102#issuecomment-7310427316)):* the bound covers the whole Encounter grid: `mm_solver::bound(&CombatKit, &Grid) -> GridValues`, at every horizon root, advantage state, resistance and Lane. It reads the kit's params at each grid point. The accuracy relaxation takes the better of that point's roll mode and the mode with a hit's advantage added, and the damage terms are already halved under resistance. Pruning compares at every grid point (§4.2's amendment of this date).
+
 ### 5.4 Curves (ADR-0016)
 
 The level-DAG DP reuses the factor tables per level. A DP state is a lattice entry plus the path-relevant columns (starting class, feat set). Per-level values come from that level's pool. V\*\_L frontiers are cached by fingerprint (ADR-0038, ADR-0052).
@@ -385,6 +389,8 @@ pub enum Job {
 > *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* S2 gives the `Job` variant as `Screen { entries }`, kit lattice entries in canonical Build order, rather than `Screen { shape, kits }`: `plan` runs the join and merges equal kits itself, so there are no `Join` Jobs and no shape affinity yet (ADR-0050's amendment of this date).
 
 > *Amended 2026-12-01 ([#101](https://github.com/SamSilmarilData/MinMax5e/issues/101#issuecomment-7308806755)):* S3 gives `run_job` its hint as an `f64`, the K-th best E merged so far, rather than an `&Incumbent`; each entry of a Screen Job carries its bound, and `plan` orders them by bound, then canonical Build; `Merge::new` takes the plan, whose `unexplored` field records what a budget left out, and `SolveResult` carries the `Optimality`. ADR-0050's amendment of this date has the details.
+
+> *Amended 2026-12-01 ([#102](https://github.com/SamSilmarilData/MinMax5e/issues/102#issuecomment-7310427316)):* S4 makes the hint a figure per grid point: `run_job(&mut SolveCtx, &Job, hint: &GridValues)`, the N-th best E merged so far at each grid point (`Merge::incumbents`). Each entry of a Screen Job carries its bound at every grid point, a `JobOut` carries Candidates with their E at every grid point, and `SolveResult` carries the Candidate pool. ADR-0050's amendment of this date has the details.
 
 ### 6.2 Executors [measured where stated]
 

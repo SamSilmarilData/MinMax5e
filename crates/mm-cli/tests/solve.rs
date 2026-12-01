@@ -5,7 +5,7 @@ mod common;
 use std::process::{Command, Output};
 
 use common::{stderr_of_failure, stdout_of};
-use mm_core::{Build, RulingSet};
+use mm_core::{AdvantageState, Build, Query, Resistance, RulingSet};
 use mm_rules_2024::Rules2024;
 use mm_solver::Options;
 use mm_testkit::keys::Keys;
@@ -154,6 +154,8 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
     for line in [
         "Solve: level 5, 2024:class/test-warrior|tst, single-class Builds only, ranked by Nova DPR",
         "Grid point: AC 15, 95 HP, no advantage, no resistance",
+        "the top 20 at each of 288 grid points\nTop 3 by the Expected Lens (E):\n",
+        "    E by AC    10–25: ",
         "Rulings read: R-TST-HEW-BONUS = attack-action-only",
         // The twin species is a DPR-neutral alternative, and the dominated weapon is #3.
         "    DPR-neutral alternatives:\n      species  2024:species/test-kin|tst\n",
@@ -166,23 +168,80 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
 }
 
 #[test]
-fn advantage_and_resistance_are_refused_until_the_pool_covers_the_grid() {
-    for flags in [
-        &["--adv", "adv"][..],
-        &["--adv", "dis"],
-        &["--resist"],
-        &["--resist", "on"],
+fn adv_and_resist_rank_at_the_grid_point_asked_for() {
+    let pack = fixtures::pack::<Rules2024>();
+    let base = fixtures::query("l5-nova-ac15-warrior");
+    for (adv, advantage) in [
+        ("dis", AdvantageState::Disadvantage),
+        ("adv", AdvantageState::Advantage),
+    ] {
+        for (resist, resistance) in [("off", Resistance::Off), ("on", Resistance::On)] {
+            let ron = stdout_of(&solve(&[
+                &query_path("l5-nova-ac15-warrior"),
+                "--adv",
+                adv,
+                "--resist",
+                resist,
+                "--format",
+                "ron",
+            ]));
+            let query = Query {
+                advantage,
+                resistance,
+                ..base.clone()
+            };
+            let expected = brute_force::ranked_kits(brute_force::ranked(
+                brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
+                &query,
+            ));
+            let shown = solved(&ron).ranked;
+            assert_eq!(shown.len(), 3, "{adv}, {resist}");
+            for (got, want) in shown.iter().zip(&expected) {
+                assert_eq!(got.build, want.build, "{adv}, {resist}");
+                assert_eq!(
+                    got.dpr.to_bits(),
+                    want.dpr(&query).to_bits(),
+                    "{adv}, {resist}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_robust_lens_takes_an_ac_range_and_shows_each_builds_regret() {
+    let text = stdout_of(&solve(&[
+        &query_path("l5-nova-ac15-warrior"),
+        "--lens",
+        "robust",
+        "--ac-range",
+        "14-20",
+    ]));
+    assert!(
+        text.contains("Top 3 by the Robust Lens (minimax regret over AC 14–20):\n"),
+        "{text}"
+    );
+    assert_eq!(text.matches("\n    regret     ").count(), 3, "{text}");
+    for (flags, said) in [
+        (&["--lens", "robust"][..], "--lens robust needs --ac-range"),
+        (
+            &["--ac-range", "14-20"],
+            "--ac-range is read only by --lens robust",
+        ),
+        (
+            &["--lens", "robust", "--ac-range", "14-26"],
+            "not a range within the Lanes",
+        ),
+        (
+            &["--lens", "robust", "--ac-range", "fourteen"],
+            "an AC range is written A-B",
+        ),
     ] {
         let mut args = vec!["--level", "1"];
         args.extend(flags);
         let error = stderr_of_failure(&solve(&args));
-        assert!(
-            error.contains("no advantage and no resistance"),
-            "{flags:?}: {error}"
-        );
+        assert!(error.contains(said), "{flags:?}: {error}");
     }
-    let accepted = solve(&["--level", "1", "--adv", "none", "--resist", "off"]);
-    stdout_of(&accepted);
 }
 
 #[test]

@@ -1,8 +1,12 @@
 //! Tape-free upper bounds on a kit's E (architecture §5.3, research 05 §2.5), which
 //! branch-and-bound prunes by ([`job`](crate::job)).
 //!
-//! [`bound`] reads a compiled kit's shape and params, and no Tape: per Lane, a figure no
-//! Policy over the Query's horizon can beat. It is the sum of three parts, each a
+//! [`bound`] reads a compiled kit's shape and params, and no Tape: at each point of the
+//! Query's Encounter grid ([`Grid`]), a figure no Policy over that point's horizon can beat
+//! there. At each advantage state and resistance it reads the kit's params at that point
+//! ([`CombatKit::at`]): their odds come from the advantage state, and their damage terms
+//! are already halved under resistance, so every part below holds of them as it does at
+//! no advantage and no resistance. It is the sum of three parts, each a
 //! relaxation of the rotation the Tape solves exactly, so each is at least what the
 //! optimal Policy gets from that part. Damage terms are never negative, so leaving a rider
 //! out never helps a Policy, and a bound that counts every rider it could apply is safe.
@@ -18,10 +22,12 @@
 //! a turn, weighted by the chance any Attack-action attack crits with a row that offers it
 //! (a union bound, so at most one).
 //!
-//! The **accuracy relaxation**: each attack is rolled at the better of normal odds and
-//! advantage, if any row's hit grants advantage on the next roll. A kit is compiled from a
-//! whole Build, so no ability increase is left to raise its to-hit, which a bound on a
-//! partial Build (research 05 §2.5, item 2) would add.
+//! The **accuracy relaxation**: each attack is rolled at the better of the grid point's
+//! roll mode and that mode with a hit's advantage added
+//! ([`KitParams::roll_mode`](mm_engine::KitParams::roll_mode)), if any row's hit grants
+//! advantage on the next roll: advantage from none, and none from disadvantage. A kit is
+//! compiled from a whole Build, so no ability increase is left to raise its to-hit, which a
+//! bound on a partial Build (research 05 §2.5, item 2) would add.
 //!
 //! # Riders limited to once a turn
 //!
@@ -54,25 +60,34 @@
 //! `crates/mm-solver/tests/bound.rs` checks the result bit for bit against E.
 
 use mm_core::effect::{Cost, Limit, Stage};
-use mm_core::query::Mode;
-use mm_core::{AdventuringDayModel, Query, Refresh};
+use mm_core::{AdventuringDayModel, Refresh};
 use mm_dice::{AcLanes, AttackRoll, OutcomeOdds, Pmf, RollMode};
 use mm_engine::{AttackSource, CombatKit, OutcomeDamage, RiderShape};
+
+use crate::grid::{Grid, GridValues};
 
 /// How much each bound is raised, relative, so that rounding never puts it below an E it
 /// equals in the reals (the module doc's "Float headroom").
 const HEADROOM: f64 = 1e-9;
 
-/// An upper bound on `kit`'s E in `query`'s mode, at each Lane: at least the DPR the
-/// optimal Policy gets over the Query's horizon, at no advantage and no resistance. The
-/// module doc gives the argument.
-pub fn bound(kit: &CombatKit, query: &Query) -> AcLanes<f64> {
-    let day = match query.mode {
-        Mode::Nova => AdventuringDayModel::nova(query.assumptions.nova_rounds),
-        Mode::Sustained => query.assumptions.adventuring_day.clone(),
-    };
-    let relaxed = Relaxed::new(kit, &day);
-    AcLanes::from_fn(|ac| relaxed.dpr(ac) * (1.0 + HEADROOM))
+/// An upper bound on `kit`'s E at each point of `grid`: at least the DPR the optimal
+/// Policy gets over the point's horizon, at its advantage state, resistance and AC. `kit`
+/// is as `compile` gives it, at no advantage and no resistance. The module doc gives the
+/// argument.
+///
+/// # Panics
+/// If `kit`'s params are resisted.
+pub fn bound(kit: &CombatKit, grid: &Grid) -> GridValues {
+    grid.values(|advantage, resistance| {
+        let at = kit.at(advantage, resistance);
+        grid.days()
+            .iter()
+            .map(|day| {
+                let relaxed = Relaxed::new(&at, day);
+                AcLanes::from_fn(|ac| relaxed.dpr(ac) * (1.0 + HEADROOM))
+            })
+            .collect()
+    })
 }
 
 /// A kit's shape and params, with the horizon's counts, read once for every Lane.
@@ -167,10 +182,11 @@ fn knapsack(mut items: Vec<(f64, f64)>, uses: f64) -> f64 {
 impl<'k> Relaxed<'k> {
     fn new(kit: &'k CombatKit, day: &AdventuringDayModel) -> Relaxed<'k> {
         let shape = &kit.shape;
+        let params = &kit.params;
         let modes = if shape.rows.iter().any(|row| row.hit_grants_advantage) {
-            vec![RollMode::Normal, RollMode::Advantage]
+            vec![params.roll_mode(false), params.roll_mode(true)]
         } else {
-            vec![RollMode::Normal]
+            vec![params.roll_mode(false)]
         };
         let offers_bonus = shape
             .rows

@@ -261,6 +261,8 @@ impl ParamsParts {
                 })
                 .collect(),
             rulings: RulingSet::default(),
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         }
     }
 }

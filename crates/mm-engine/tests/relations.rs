@@ -398,6 +398,8 @@ fn kit_with(
             rows: row_params,
             riders: rider_params,
             rulings: RulingSet::default(),
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         },
         labels: KitLabels::default(),
     }

@@ -36,7 +36,8 @@ use crate::turn::Boundary;
 #[derive(Debug)]
 pub struct Pmf<'a> {
     params: &'a KitParams,
-    /// Per row, the odds of each outcome at each Lane, without and with advantage.
+    /// Per row, the odds of each outcome at each Lane, without and with advantage a hit
+    /// has granted.
     odds: Vec<[AcLanes<OutcomeOdds>; 2]>,
 }
 

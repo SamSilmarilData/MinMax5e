@@ -2,7 +2,7 @@
 //! outcome odds at every Lane, and each damage term's moments, in `Outcome::ALL` order.
 //! One copy, so the two evaluators fold the same numbers.
 
-use mm_dice::{AcLanes, AttackRoll, Moments, OutcomeOdds, Pmf, RollMode};
+use mm_dice::{AcLanes, AttackRoll, Moments, OutcomeOdds, Pmf};
 
 use crate::kit::{KitParams, OutcomeDamage, RowParams};
 use crate::turn::Outcome;
@@ -37,13 +37,15 @@ pub(crate) fn weights(odds: OutcomeOdds) -> [f64; 3] {
     [odds.miss, odds.hit, odds.crit]
 }
 
-/// Per row, the odds of each outcome at each Lane, without and with advantage.
+/// Per row, the odds of each outcome at each Lane, without and with advantage a hit has
+/// granted, each combined with the params' advantage state ([`KitParams::roll_mode`]).
 pub(crate) fn row_odds(params: &KitParams) -> Vec<[AcLanes<OutcomeOdds>; 2]> {
     params
         .rows
         .iter()
         .map(|row| {
-            [RollMode::Normal, RollMode::Advantage].map(|mode| {
+            [false, true].map(|granted| {
+                let mode = params.roll_mode(granted);
                 AcLanes::from_fn(|ac| {
                     AttackRoll {
                         bonus: row.to_hit,

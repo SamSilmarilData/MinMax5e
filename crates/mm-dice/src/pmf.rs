@@ -104,6 +104,18 @@ impl Pmf {
         self.clamp(self.offset.min(max), max)
     }
 
+    /// Every total halved, rounding down, as a target's resistance halves damage. The
+    /// masses of two totals that halve to the same one add, lower total first.
+    #[must_use]
+    pub fn halved(&self) -> Pmf {
+        let (lo, hi) = (self.offset.div_euclid(2), self.max().div_euclid(2));
+        let mut mass = vec![0.0; span(lo, hi)];
+        for (x, p) in self.values() {
+            mass[to_index(x.div_euclid(2) - lo)] += p;
+        }
+        Pmf::trimmed(lo, &mass)
+    }
+
     /// The total mass: 1 for a full distribution.
     pub fn mass(&self) -> f64 {
         self.mass.iter().sum()

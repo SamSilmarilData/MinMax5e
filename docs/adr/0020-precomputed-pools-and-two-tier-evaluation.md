@@ -1,8 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Two-tier evaluation: live search where it fits, with an in-memory pool and a local disk cache
+
+> *Accepted 2026-12-01 ([#102](https://github.com/SamSilmarilData/MinMax5e/issues/102#issuecomment-7310427316)), as amended.* The in-memory pool is the Candidate pool of ADR-0053: `SolveResult::pool`, with E at every grid point for each of its Candidates, so the AC, rounds, advantage and resistance sliders are lookups (`Pool::rank`). The screen tier is the Moments pass on each horizon's Tape root (`TapeCache::expected`). The exact tier still runs for every screened kit at the Query's grid point; narrowing it to the finalists is #103's exact top-K. The disk cache is build-order step 9.
 
 > *Amended 2026-11-27 (ADR-0053, ADR-0048, ADR-0057):*
 >

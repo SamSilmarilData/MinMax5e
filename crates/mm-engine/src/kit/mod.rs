@@ -11,7 +11,7 @@ mod compile;
 mod params;
 mod shape;
 
-use mm_core::{FpHasher, RulingSet};
+use mm_core::{AdvantageState, FpHasher, Resistance, RulingSet};
 
 pub use compile::{CompileError, compile};
 pub use params::{KitParams, OutcomeDamage, RiderParams, RowParams};
@@ -65,6 +65,20 @@ impl CombatKit {
                 ..self.shape.clone()
             },
             ..self.clone()
+        }
+    }
+
+    /// This kit at the Encounter grid point of `advantage` and `resistance`: the same Kit
+    /// Shape and Kit Labels, and its Kit Params there ([`KitParams::at`]).
+    ///
+    /// # Panics
+    /// If this kit's params are resisted and `resistance` is off.
+    #[must_use]
+    pub fn at(&self, advantage: AdvantageState, resistance: Resistance) -> CombatKit {
+        CombatKit {
+            shape: self.shape.clone(),
+            params: self.params.at(advantage, resistance),
+            labels: self.labels.clone(),
         }
     }
 

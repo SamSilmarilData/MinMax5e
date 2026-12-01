@@ -14,35 +14,37 @@
 //! determinism reference the `Rayon` and `WorkerPool` executors will match (steps 7 and 8).
 //! The result does not depend on how the plan is chunked into Jobs.
 //!
-//! # What S3 searches
+//! # What a Solve searches
 //!
 //! Spec #89's S2 (#100) enumerates each distinct kit of the Query's space once: the kit
 //! lattice, a projected join of factor tables with skyline pruning ([`lattice`],
 //! ADR-0049). S3 (#101) bounds each entry's kit without a Tape ([`bound`]) and runs
-//! branch-and-bound over the entries, which keeps the top K at the Query's grid point,
-//! ranked by E, each with its DPR-neutral alternatives; an optional budget in kits cuts it
-//! short and reports the Optimality gap (the `job` module's doc). The Candidate pool over
-//! the Encounter grid (S4) and diversity (S5) come later, behind the same four
-//! functions. Until S4 the engine evaluates only with neither advantage nor
-//! disadvantage and without resistance, so [`plan`] refuses a Query at any other grid
-//! point ([`SolveError::UnsupportedGridPoint`]).
+//! branch-and-bound over the entries; an optional budget in kits cuts it short and reports
+//! the Optimality gap. S4 (#102) bounds and scores each kit over the Query's Encounter grid
+//! ([`Grid`]), so the screened kits fill the Candidate pool ([`Pool`]), the top N at every
+//! grid point, which a [`Lens`] ranks at the Query's grid point for the result (the `job`
+//! and `pool` modules' docs). Diversity (S5) comes later, behind the same four functions.
 
 mod bound;
 mod factor;
+mod grid;
 mod job;
 pub mod lattice;
 mod merge;
 mod origin;
+mod pool;
 mod skyline;
 
 use mm_core::{Query, Ruleset};
 use mm_load::Pack;
 
 pub use bound::bound;
+pub use grid::{ADVANTAGES, Grid, GridPoint, GridValues, RESISTANCES};
 pub use job::{
     Bounded, Job, JobOut, JobPlan, Options, SolveCtx, SolveError, Unexplored, plan, run_job,
 };
 pub use merge::{Merge, Optimality, Ranked, Slack, SolveResult, Work, merge, snapshot};
+pub use pool::{Candidate, Lens, Pool};
 
 /// Solves `query` on `pack` under `options` on the `Inline` executor: plans it, runs each
 /// Job in plan order and merges each result in that order.
@@ -56,9 +58,9 @@ pub fn solve<R: Ruleset>(
 ) -> Result<SolveResult, SolveError> {
     let plan = plan(pack, query, options)?;
     let mut ctx = SolveCtx::new(pack, query, options);
-    let mut acc = Merge::new(&plan, options);
+    let mut acc = Merge::new(query, &plan, options);
     for (chunk_ix, job) in plan.jobs.iter().enumerate() {
-        let out = run_job(&mut ctx, job, acc.incumbent())?;
+        let out = run_job(&mut ctx, job, &acc.incumbents())?;
         merge(&mut acc, out, chunk_ix);
     }
     Ok(snapshot(&acc))

@@ -8,30 +8,55 @@
 
 use std::num::NonZeroUsize;
 
-use mm_core::{AdvantageState, Query, Resistance, RulingSet};
+use mm_core::{Query, RulingSet};
 use mm_load::Pack;
-use mm_solver::{Job, Merge, Optimality, Options, SolveCtx, SolveError, SolveResult, Work};
+use mm_solver::{
+    ADVANTAGES, GridValues, Job, Lens, Merge, Optimality, Options, RESISTANCES, SolveCtx,
+    SolveError, SolveResult, Work,
+};
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures, tolerance};
 
 mod common;
 use common::compilable;
 
+/// Asserts `query`'s top 3 are brute force's top 3 kits, to the bit, and proven.
+fn assert_top_3_is_brute_forces(pack: &Pack<TestRules>, query: &Query, what: &str) {
+    let solved = mm_solver::solve(pack, query, &Options::default()).expect("solves");
+    let expected = brute_force::ranked_kits(brute_force::ranked(
+        brute_force::evaluate_all(pack, query, &RulingSet::default()),
+        query,
+    ));
+    assert_eq!(solved.ranked.len(), 3, "{what}");
+    assert_eq!(solved.optimality, Optimality::Proven, "{what}");
+    for (got, want) in solved.ranked.iter().zip(&expected) {
+        assert_eq!(got.build, want.build, "{what}");
+        assert_eq!(got.dpr.to_bits(), want.dpr(query).to_bits(), "{what}");
+    }
+}
+
 #[test]
 fn the_top_3_are_brute_forces_top_3_kits_to_the_bit() {
     let pack = fixtures::pack::<TestRules>();
     for name in fixtures::queries() {
         let query = compilable(fixtures::query_under::<TestRules>(&name));
-        let solved = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
-        let expected = brute_force::ranked_kits(brute_force::ranked(
-            brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
-            &query,
-        ));
-        assert_eq!(solved.ranked.len(), 3, "{name}");
-        assert_eq!(solved.optimality, Optimality::Proven, "{name}");
-        for (got, want) in solved.ranked.iter().zip(&expected) {
-            assert_eq!(got.build, want.build, "{name}");
-            assert_eq!(got.dpr.to_bits(), want.dpr(&query).to_bits(), "{name}");
+        assert_top_3_is_brute_forces(&pack, &query, &name);
+    }
+}
+
+#[test]
+fn at_each_advantage_state_and_resistance_the_top_3_are_brute_forces() {
+    // The level-5 Query: brute force evaluates its space six times over in a second.
+    let pack = fixtures::pack::<TestRules>();
+    let headline = compilable(fixtures::query_under::<TestRules>("l5-nova-ac15-warrior"));
+    for advantage in ADVANTAGES {
+        for resistance in RESISTANCES {
+            let query = Query {
+                advantage,
+                resistance,
+                ..headline.clone()
+            };
+            assert_top_3_is_brute_forces(&pack, &query, &format!("{advantage:?}, {resistance:?}"));
         }
     }
 }
@@ -56,27 +81,17 @@ fn the_result_does_not_depend_on_how_the_plan_is_chunked() {
 }
 
 #[test]
-fn a_query_off_the_default_grid_point_is_refused() {
+fn a_target_ac_or_robust_range_off_the_lanes_is_refused() {
     let pack = fixtures::pack::<TestRules>();
     let headline = fixtures::query_under::<TestRules>("l5-nova-ac15-warrior");
-    let unsupported = [
-        Query {
-            advantage: AdvantageState::Advantage,
-            ..headline.clone()
-        },
-        Query {
-            advantage: AdvantageState::Disadvantage,
-            ..headline.clone()
-        },
-        Query {
-            resistance: Resistance::On,
-            ..headline.clone()
-        },
-    ];
-    for query in unsupported {
-        let refused = mm_solver::solve(&pack, &query, &Options::default());
+    for (from, to) in [(9, 14), (14, 26), (20, 14)] {
+        let options = Options {
+            lens: Lens::Robust { acs: from..=to },
+            ..Options::default()
+        };
+        let refused = mm_solver::solve(&pack, &headline, &options);
         assert!(
-            matches!(refused, Err(SolveError::UnsupportedGridPoint { .. })),
+            matches!(refused, Err(SolveError::AcRangeOutsideLanes { from: f, to: t }) if (f, t) == (from, to)),
             "{refused:?}"
         );
     }
@@ -115,7 +130,7 @@ fn run(
     pack: &Pack<TestRules>,
     query: &Query,
     options: &Options,
-    hint: impl Fn(&Merge) -> f64,
+    hint: impl Fn(&Merge) -> GridValues,
 ) -> (SolveResult, Work, usize) {
     let plan = mm_solver::plan(pack, query, options).expect("plans");
     let planned = plan
@@ -126,9 +141,9 @@ fn run(
         })
         .sum();
     let mut ctx = SolveCtx::new(pack, query, options);
-    let mut acc = Merge::new(&plan, options);
+    let mut acc = Merge::new(query, &plan, options);
     for (chunk_ix, job) in plan.jobs.iter().enumerate() {
-        let out = mm_solver::run_job(&mut ctx, job, hint(&acc)).expect("runs");
+        let out = mm_solver::run_job(&mut ctx, job, &hint(&acc)).expect("runs");
         mm_solver::merge(&mut acc, out, chunk_ix);
     }
     (mm_solver::snapshot(&acc), acc.work().clone(), planned)
@@ -143,7 +158,7 @@ fn branch_and_bound_prunes_lattice_entries_and_counts_its_work() {
             job_size: NonZeroUsize::new(8).expect("not zero"),
             ..Options::default()
         };
-        let (result, work, planned) = run(&pack, &query, &options, Merge::incumbent);
+        let (result, work, planned) = run(&pack, &query, &options, Merge::incumbents);
         assert_eq!(
             result,
             mm_solver::solve(&pack, &query, &options).expect("solves")
@@ -167,8 +182,9 @@ fn a_stale_hint_prunes_less_but_never_changes_the_result() {
     };
     for name in fixtures::queries() {
         let query = compilable(fixtures::query_under::<TestRules>(&name));
-        let (fresh, fresh_work, _) = run(&pack, &query, &options, Merge::incumbent);
-        let (stale, stale_work, _) = run(&pack, &query, &options, |_| f64::NEG_INFINITY);
+        let (fresh, fresh_work, _) = run(&pack, &query, &options, Merge::incumbents);
+        let none = mm_solver::Grid::of(&query).filled(f64::NEG_INFINITY);
+        let (stale, stale_work, _) = run(&pack, &query, &options, |_| none.clone());
         assert_eq!(stale, fresh, "{name}");
         assert!(stale_work.pruned <= fresh_work.pruned, "{name}");
     }
@@ -188,7 +204,7 @@ fn a_forced_budget_reports_its_gap_and_never_proven_optimal() {
     assert_eq!(one.ranked.len(), 1);
     assert_eq!(one.optimality, Optimality::BestFound { gap: f64::INFINITY });
     let three = mm_solver::solve(&pack, &query, &budget(3)).expect("solves");
-    let (_, work, _) = run(&pack, &query, &budget(3), Merge::incumbent);
+    let (_, work, _) = run(&pack, &query, &budget(3), Merge::incumbents);
     assert!(work.screened <= 3, "{work:?}");
     assert!(work.unexplored > 0, "{work:?}");
     let Optimality::BestFound { gap } = three.optimality else {

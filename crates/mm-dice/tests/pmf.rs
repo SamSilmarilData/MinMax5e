@@ -53,6 +53,19 @@ fn shift_adds_a_flat_modifier() {
 }
 
 #[test]
+fn halving_rounds_each_total_down() {
+    // A d6 + 1 resisted: 2, 3 → 1; 4, 5 → 2; 6, 7 → 3.
+    let d = Pmf::die(6).shift(1).halved();
+    assert_eq!(d.support(), (1, 3));
+    for total in 1..=3 {
+        assert_close(d.prob(total), 2.0 / 6.0);
+    }
+    assert_close(d.mean(), 2.0);
+    assert_eq!(Pmf::point(7).halved(), Pmf::point(3));
+    assert_eq!(Pmf::point(0).halved(), Pmf::point(0));
+}
+
+#[test]
 fn at_most_piles_the_excess_on_the_cap() {
     let d = two_d6().at_most(10);
     assert_eq!(d.support(), (2, 10));

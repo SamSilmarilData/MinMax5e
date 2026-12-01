@@ -48,6 +48,8 @@ fn kit(rows: &[&Pmf]) -> CombatKit {
             rows: rows.iter().map(|&hit| row(hit)).collect(),
             riders: Vec::new(),
             rulings: RulingSet::default(),
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         },
         labels: KitLabels::default(),
     }

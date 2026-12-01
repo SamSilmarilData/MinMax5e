@@ -241,6 +241,31 @@ impl TapeCache {
         }
     }
 
+    /// `kit`'s E per round at every Lane over each horizon its shape supports, in
+    /// [`Horizons::days`](crate::Horizons::days) order, on the default [`Engine`]: the
+    /// `dpr` [`TapeCache::evaluate`] reports over that horizon, bit for bit, from the one
+    /// backward pass that serves every root, without the Pmf pass.
+    ///
+    /// # Panics
+    /// Never: the Tape of a shape has a root for each of its horizons.
+    pub fn expected(&mut self, kit: &CombatKit) -> Vec<AcLanes<f64>> {
+        let Engine::Tape { canonical, reduced } = Engine::default() else {
+            unreachable!("the default engine is the Tape")
+        };
+        self.hold(&kit.shape, canonical, reduced);
+        let tape = self.held(&kit.shape, canonical, reduced);
+        let values = tape.backward(&mut tape::Moments::new(&kit.params));
+        kit.shape
+            .horizons
+            .days()
+            .iter()
+            .map(|day| {
+                let root = tape.root(day).expect("a root per horizon");
+                AcLanes::from_fn(|ac| per_round(values[root][ac], day))
+            })
+            .collect()
+    }
+
     /// Traces `shape`'s Tape, canonical or plain, and reduces it if `reduced`, unless the
     /// cache holds it already.
     fn hold(&mut self, shape: &KitShape, canonical: bool, reduced: bool) {
@@ -359,7 +384,6 @@ fn over_day(
 ) -> ModeResult {
     let hp = assumptions.encounter_profile.target_hp.get();
     let rounds = day.rounds().get();
-    let per_round = f64::from(rounds);
     ModeResult {
         rounds,
         encounters: day.encounters().get(),
@@ -373,8 +397,8 @@ fn over_day(
                 let variance = if variance > 0.0 { variance } else { 0.0 };
                 LaneResult {
                     ac,
-                    dpr: total.mean() / per_round,
-                    sd: variance.sqrt() / per_round,
+                    dpr: per_round(total, day),
+                    sd: variance.sqrt() / f64::from(rounds),
                     minimum: f64::from(one_round.support().0),
                     band: ReliabilityBand {
                         p10: f64::from(one_round.quantile(P10)),
@@ -392,6 +416,12 @@ fn over_day(
             .collect(),
         turn_plan,
     }
+}
+
+/// Expected damage per round over `day`, from the moments of its total: E[total] / rounds.
+/// [`TapeCache::expected`] and [`over_day`] both report it.
+fn per_round(total: Moments, day: &AdventuringDayModel) -> f64 {
+    total.mean() / f64::from(day.rounds().get())
 }
 
 /// Time-to-kill and Kill probability against `hp`, from one encounter's cumulative
