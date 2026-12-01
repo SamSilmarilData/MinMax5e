@@ -5,6 +5,7 @@
 use mm_core::{ContentId, Query};
 use mm_rules_2024::Rules2024;
 use mm_testkit::brute_force;
+use mm_testkit::evaluation::exact_text;
 use mm_testkit::fixtures;
 
 fn id(text: &str) -> ContentId {
@@ -180,9 +181,15 @@ fn the_folk_and_the_kin_are_dpr_neutral_twins_and_the_starborn_is_not() {
     let mut starborn_differs = false;
     for one in scored.iter().filter(|s| s.build.species == folk) {
         let as_kin = twin(&scored, &one.build, |b| b.species = kin.clone());
-        assert_eq!(as_kin.evaluation, one.evaluation, "{:?}", one.build);
+        assert_eq!(
+            exact_text(&as_kin.evaluation),
+            exact_text(&one.evaluation),
+            "{:?}",
+            one.build
+        );
         let as_starborn = twin(&scored, &one.build, |b| b.species = starborn.clone());
-        starborn_differs |= as_starborn.evaluation.nova != one.evaluation.nova;
+        starborn_differs |=
+            exact_text(&as_starborn.evaluation.nova) != exact_text(&one.evaluation.nova);
     }
     assert!(starborn_differs);
 }
@@ -225,7 +232,7 @@ fn the_near_duplicate_querys_top_3_differ_only_in_damage_neutral_picks() {
     let (first, rest) = top.split_first().expect("a Build");
     for other in &rest[..2] {
         assert_eq!(other.dpr(&query).to_bits(), first.dpr(&query).to_bits());
-        assert_eq!(other.evaluation, first.evaluation);
+        assert_eq!(exact_text(&other.evaluation), exact_text(&first.evaluation));
         let (a, b) = (&first.build, &other.build);
         assert_eq!(
             (
