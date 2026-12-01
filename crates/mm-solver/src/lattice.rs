@@ -47,8 +47,8 @@
 //! to-hit and hit damage on every attack and strictly the higher E. Distinct Str modifiers
 //! are distinct kits, so K rows that each stay above the next give K distinct kits ranked
 //! above every Build of the lower row, and none of its Builds can enter the top K or
-//! change a shown entry's canonical Build. Before the feats, Str is compared as a score
-//! within its parity, and a link counts only if the modifiers stay apart under every Str
+//! change a shown entry's canonical Build. Before the feats, Str is compared as a score,
+//! across parities, and a link counts only if the modifiers stay apart under every Str
 //! increase the slots could still give: a 16 is not dominated by a 17, which a half-feat
 //! would take to the same modifier.
 //!
