@@ -60,6 +60,42 @@ fn a_phrase_wrapped_in_prose_is_found_and_spacing_does_not_matter() {
 }
 
 #[test]
+fn a_phrase_inside_a_longer_word_is_found_and_names_that_word() {
+    // #102's search for the old `Merge::incumbent` met the new `Merge::incumbents`: still
+    // reported, since a plural can be stale too, but with the word it sits in.
+    let tree = TempTree::git();
+    tree.track(
+        "a.rs",
+        "fn a() {
+    run(Merge::incumbents);
+    Merge::incumbent();
+}
+",
+    );
+    let run = stale(&tree, &["Merge::incumbent"]);
+    run.assert_fails_with(&[
+        "a.rs:2: [stale] \"Merge::incumbent\" within \"Merge::incumbents\": run(Merge::incumbents);",
+        "a.rs:3: [stale] \"Merge::incumbent\": Merge::incumbent();",
+    ]);
+}
+
+#[test]
+fn only_an_end_of_the_phrase_that_is_a_word_character_is_widened() {
+    // `bound(` ends in `(`, so `bound(kit` is the phrase itself; `cumbent` starts mid-word.
+    let tree = TempTree::git();
+    tree.track(
+        "a.rs",
+        "x = bound(kit);
+y = incumbent;
+",
+    );
+    stale(&tree, &["bound(", "cumbent"]).assert_fails_with(&[
+        "a.rs:1: [stale] \"bound(\": x = bound(kit);",
+        "a.rs:2: [stale] \"cumbent\" within \"incumbent\": y = incumbent;",
+    ]);
+}
+
+#[test]
 fn every_phrase_is_searched_for() {
     let tree = TempTree::git();
     tree.track("a.md", "one root\n");
