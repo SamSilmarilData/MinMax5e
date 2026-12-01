@@ -36,6 +36,14 @@ impl<T: PartialEq> Interner<T> {
         self.seen.push(value);
         self.seen.len() - 1
     }
+
+    /// The value interned at `index`.
+    ///
+    /// # Panics
+    /// If no value has that index.
+    pub(crate) fn get(&self, index: usize) -> &T {
+        &self.seen[index]
+    }
 }
 
 /// What compile reads from one feature: its riders and grants, without its name, which
@@ -140,9 +148,8 @@ pub(crate) struct Projector<'q> {
     effects: Interner<Effects>,
     weapons: Interner<WeaponContribution>,
     classes: Interner<ClassContribution>,
+    /// The feat slot lists, each one's index its id in a [`ClassKey`].
     slots: Interner<Vec<FeatSlot>>,
-    /// Each interned feat slot list, by its index.
-    slot_lists: Vec<Vec<FeatSlot>>,
 }
 
 impl<'q> Projector<'q> {
@@ -153,7 +160,6 @@ impl<'q> Projector<'q> {
             weapons: Interner::new(),
             classes: Interner::new(),
             slots: Interner::new(),
-            slot_lists: Vec::new(),
         }
     }
 
@@ -163,7 +169,7 @@ impl<'q> Projector<'q> {
 
     /// The feat slots a [`ClassKey`] names.
     pub(crate) fn slot_list(&self, index: usize) -> &[FeatSlot] {
-        &self.slot_lists[index]
+        self.slots.get(index)
     }
 
     /// The indices of the required Content IDs among `ids`.
@@ -279,7 +285,7 @@ impl<'q> Projector<'q> {
                 .filter(|slot| slot.level <= level)
                 .cloned()
                 .collect();
-            let slots = self.slot_index(slots);
+            let slots = self.slots.index(slots);
             for subclass in subclasses {
                 let choice = ClassPick {
                     class: record.id.clone(),
@@ -314,14 +320,6 @@ impl<'q> Projector<'q> {
             }
         }
         table
-    }
-
-    fn slot_index(&mut self, slots: Vec<FeatSlot>) -> usize {
-        let index = self.slots.index(slots.clone());
-        if index == self.slot_lists.len() {
-            self.slot_lists.push(slots);
-        }
-        index
     }
 }
 
