@@ -6,6 +6,7 @@ Read when you write a ticket, or before you mark one `ready-for-agent`.
 
 - **The body starts with a `## Current criteria` block:** the acceptance criteria as they now stand, as a checklist. It is the criteria's one home, so the body has no separate Acceptance criteria section. When an amendment changes a criterion, the block is edited in place and the change dated and linked, as [`issue-tracker.md`](issue-tracker.md#current-criteria) shows. #27's body was effectively replaced by eight heads-up comments its implementer had to reconcile.
 - **Each criterion names the fixture or encoding it relies on,** by its path under `crates/mm-testkit/fixtures/` or its Content ID. A criterion that names none can't be checked before work starts.
+- **A criterion that asks for a link means a Markdown link with the full URL.** GitHub renders a bare `#n` as a link in issues and PRs, but not in a tracked file: #104's §12 rows said `(#104)`, a spec gap.
 - A parent spec's body has a `## Gates` checklist instead, as `issue-tracker.md` shows.
 
 ## Before `ready-for-agent`
