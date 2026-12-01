@@ -46,23 +46,24 @@ fn solved(ron: &str) -> Solved {
 }
 
 #[test]
-fn the_headline_querys_result_is_snapshotted_and_is_brute_forces_top_3() {
-    let name = "l8-sustained-ac17";
-    let ron = stdout_of(&solve(&[&query_path(name), "--format", "ron"]));
-    insta::assert_snapshot!(name, ron);
+fn each_fixture_querys_result_is_snapshotted_and_is_brute_forces_top_3_kits() {
+    for name in fixtures::queries() {
+        let ron = stdout_of(&solve(&[&query_path(&name), "--format", "ron"]));
+        insta::assert_snapshot!(name.clone(), ron);
 
-    let query = fixtures::query(name);
-    let pack = fixtures::pack::<Rules2024>();
-    let expected = brute_force::ranked(
-        brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
-        &query,
-    );
-    let shown = solved(&ron).ranked;
-    assert_eq!(shown.len(), 3);
-    for (got, want) in shown.iter().zip(&expected) {
-        assert_eq!(got.build, want.build);
-        // RON prints the shortest text that reads back as the same f64.
-        assert_eq!(got.dpr.to_bits(), want.dpr(&query).to_bits());
+        let query = fixtures::query(&name);
+        let pack = fixtures::pack::<Rules2024>();
+        let expected = brute_force::ranked_kits(brute_force::ranked(
+            brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
+            &query,
+        ));
+        let shown = solved(&ron).ranked;
+        assert_eq!(shown.len(), 3, "{name}");
+        for (got, want) in shown.iter().zip(&expected) {
+            assert_eq!(got.build, want.build, "{name}");
+            // RON prints the shortest text that reads back as the same f64.
+            assert_eq!(got.dpr.to_bits(), want.dpr(&query).to_bits(), "{name}");
+        }
     }
 }
 
@@ -118,12 +119,15 @@ fn flags_override_the_query_file() {
 }
 
 #[test]
-fn the_text_output_names_the_scope_the_grid_point_and_the_rulings_read() {
+fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulings_read() {
     let text = stdout_of(&solve(&[&query_path("l5-nova-ac15-warrior")]));
     for line in [
         "Solve: level 5, 2024:class/test-warrior|tst, single-class Builds only, ranked by Nova DPR",
         "Grid point: AC 15, 95 HP, no advantage, no resistance",
         "Rulings read: R-TST-HEW-BONUS = attack-action-only",
+        // The twin species is a DPR-neutral alternative, and the dominated weapon is #3.
+        "    DPR-neutral alternatives:\n      species  2024:species/test-kin|tst\n",
+        "    weapon     2024:item/test-plainblade|tst\n    DPR-neutral alternatives:",
         "QueryFp ",
     ] {
         assert!(text.contains(line), "{line:?} missing from:\n{text}");

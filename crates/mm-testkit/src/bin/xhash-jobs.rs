@@ -22,6 +22,7 @@ use std::process::ExitCode;
 use mm_core::query::Mode;
 use mm_core::{AdvantageState, AssumptionSet, Build, Query, Resistance, Ruleset, RulingSet};
 use mm_rules_2024::Rules2024;
+use mm_solver::lattice::Entry;
 use mm_solver::{Job, JobOut, Options, SolveCtx};
 use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
@@ -114,7 +115,7 @@ fn screen<R: Ruleset>(
         ..Options::default()
     };
     let job = Job::Screen {
-        builds: vec![build.clone()],
+        entries: vec![Entry::of(build)],
     };
     for mode in [Mode::Nova, Mode::Sustained] {
         let level = u8::try_from(build.level()).map_err(|e| e.to_string())?;

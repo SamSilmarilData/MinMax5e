@@ -335,6 +335,10 @@ The most units of a resource that can be spent in one turn. Together with the tu
 The set of values of one Build factor (species, origin, ability array, …) that project to the same kit contribution. Its members are DPR-neutral alternatives.
 _Avoid_: equivalence group
 
+**Kit lattice**:
+Each distinct kit of a Query's Build space once, with its canonical Build (lowest Content IDs) and the factor classes whose Builds compile to it (ADR-0049). A Solve screens its entries.
+_Avoid_: kit memo, kit cache
+
 **Occupancy**:
 The probability of reaching each state, and the expected number of uses of each damage term and resource, under a fixed Policy.
 _Avoid_: visit counts, heat map

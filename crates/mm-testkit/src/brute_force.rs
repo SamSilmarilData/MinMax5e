@@ -38,6 +38,7 @@ use mm_engine::{CombatKit, Engine, Evaluation, Mode, TapeCache};
 use mm_load::Pack;
 
 use crate::evaluation::lane;
+use crate::keys::Keys;
 
 /// The highest an increase takes an ability score (the 2024 rules, before Epic Boons).
 pub const ABILITY_SCORE_MAX: i32 = 20;
@@ -234,10 +235,11 @@ fn fits(feat: &FeatRecord, slot: &FeatSlot, path: &Path) -> bool {
     category && level && ability && new
 }
 
-/// A Build of the space, and its evaluation.
+/// A Build of the space, its kit's fingerprints, and its evaluation.
 #[derive(Debug, Clone)]
 pub struct Scored {
     pub build: Build,
+    pub keys: Keys,
     pub evaluation: Evaluation,
 }
 
@@ -293,6 +295,7 @@ pub fn evaluate_all<R: Ruleset>(pack: &Pack<R>, query: &Query, rulings: &RulingS
                 "two kits share a ShapeKey and ParamsFp: {build:?}"
             );
             Scored {
+                keys: Keys::of(&kit),
                 build,
                 evaluation: evaluation.clone(),
             }
@@ -312,4 +315,17 @@ fn engine_mode(mode: mm_core::query::Mode) -> Mode {
 pub fn ranked(mut scored: Vec<Scored>, query: &Query) -> Vec<Scored> {
     scored.sort_by(|a, b| b.dpr(query).total_cmp(&a.dpr(query)));
     scored
+}
+
+/// The first Build of each kit in `ranked` (from [`ranked`]), in its order: each distinct
+/// kit with its least Build, ranked by the DPR the Query ranks by, equal DPRs in the order
+/// of those Builds. A Solve shows its top K this way, one canonical Build a kit.
+pub fn ranked_kits(ranked: Vec<Scored>) -> Vec<Scored> {
+    let mut seen = BTreeSet::new();
+    ranked
+        .into_iter()
+        .filter(|scored| {
+            seen.insert((scored.keys.shape_key.clone(), scored.keys.params_fp.clone()))
+        })
+        .collect()
 }

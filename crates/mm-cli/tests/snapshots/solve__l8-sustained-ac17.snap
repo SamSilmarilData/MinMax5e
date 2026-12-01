@@ -39,6 +39,145 @@ expression: ron
                     main_hand: "2024:item/test-greatblade|tst",
                 ),
             ),
+            rows: [
+                (
+                    classes: [
+                        (
+                            class: "2024:class/test-crusader|tst",
+                            subclasses: [
+                                "2024:subclass/test-crusader/test-hexsworn|tst",
+                            ],
+                        ),
+                    ],
+                    species: [
+                        "2024:species/test-starborn|tst",
+                    ],
+                    origins: [
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 13,
+                                con: 16,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 13,
+                                con: 16,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-durable|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 14,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 14,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-durable|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 15,
+                                con: 14,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 19,
+                                dex: 13,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 19,
+                                dex: 14,
+                                con: 14,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                    ],
+                    weapons: [
+                        "2024:item/test-greatblade|tst",
+                    ],
+                ),
+            ],
             dpr: 34.044976375704515,
             sd: 4.141639982187635,
             band: (
@@ -78,20 +217,177 @@ expression: ron
                     "2024:subclass/test-crusader/test-hexsworn|tst",
                 ],
                 feats: [
-                    "2024:feat/test-durable|tst",
-                    "2024:feat/test-great-style|tst",
+                    "2024:feat/test-athlete|tst",
+                    "2024:feat/test-duelist|tst",
                     "2024:feat/test-heavy-hitter|tst",
                 ],
                 loadout: (
                     main_hand: "2024:item/test-greatblade|tst",
                 ),
             ),
-            dpr: 34.044976375704515,
-            sd: 4.141639982187635,
+            rows: [
+                (
+                    classes: [
+                        (
+                            class: "2024:class/test-crusader|tst",
+                            subclasses: [
+                                "2024:subclass/test-crusader/test-hexsworn|tst",
+                            ],
+                        ),
+                    ],
+                    species: [
+                        "2024:species/test-starborn|tst",
+                    ],
+                    origins: [
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 13,
+                                con: 16,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-duelist|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 14,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-duelist|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 15,
+                                con: 14,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-duelist|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 19,
+                                dex: 13,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-duelist|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 19,
+                                dex: 14,
+                                con: 14,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-duelist|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                    ],
+                    weapons: [
+                        "2024:item/test-greatblade|tst",
+                    ],
+                ),
+                (
+                    classes: [
+                        (
+                            class: "2024:class/test-crusader|tst",
+                            subclasses: [
+                                "2024:subclass/test-crusader/test-hexsworn|tst",
+                            ],
+                        ),
+                    ],
+                    species: [
+                        "2024:species/test-starborn|tst",
+                    ],
+                    origins: [
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 13,
+                                con: 16,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-duelist|tst",
+                                "2024:feat/test-durable|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 14,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-duelist|tst",
+                                "2024:feat/test-durable|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                    ],
+                    weapons: [
+                        "2024:item/test-greatblade|tst",
+                    ],
+                ),
+            ],
+            dpr: 32.83822080334437,
+            sd: 3.9476763415226848,
             band: (
                 p10: 8.0,
-                p50: 35.0,
-                p90: 55.0,
+                p50: 34.0,
+                p90: 54.0,
                 floor: 8.0,
             ),
             rulings: {
@@ -100,13 +396,13 @@ expression: ron
         ),
         (
             build: (
-                species: "2024:species/test-starborn|tst",
+                species: "2024:species/test-folk|tst",
                 background: "2024:background/test-drillhand|tst",
                 origin_feat: "2024:feat/test-steady|tst",
                 abilities: (
                     str: 18,
-                    dex: 14,
-                    con: 15,
+                    dex: 13,
+                    con: 16,
                     int: 8,
                     wis: 12,
                     cha: 10,
@@ -133,12 +429,152 @@ expression: ron
                     main_hand: "2024:item/test-greatblade|tst",
                 ),
             ),
-            dpr: 34.044976375704515,
-            sd: 4.141639982187635,
+            rows: [
+                (
+                    classes: [
+                        (
+                            class: "2024:class/test-crusader|tst",
+                            subclasses: [
+                                "2024:subclass/test-crusader/test-hexsworn|tst",
+                            ],
+                        ),
+                    ],
+                    species: [
+                        "2024:species/test-folk|tst",
+                        "2024:species/test-kin|tst",
+                    ],
+                    origins: [
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 13,
+                                con: 16,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 13,
+                                con: 16,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-durable|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 14,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 14,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-durable|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 18,
+                                dex: 15,
+                                con: 14,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 19,
+                                dex: 13,
+                                con: 15,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                        (
+                            background: "2024:background/test-drillhand|tst",
+                            origin_feat: "2024:feat/test-steady|tst",
+                            abilities: (
+                                str: 19,
+                                dex: 14,
+                                con: 14,
+                                int: 8,
+                                wis: 12,
+                                cha: 10,
+                            ),
+                            feats: [
+                                "2024:feat/test-athlete|tst",
+                                "2024:feat/test-great-style|tst",
+                                "2024:feat/test-heavy-hitter|tst",
+                            ],
+                        ),
+                    ],
+                    weapons: [
+                        "2024:item/test-greatblade|tst",
+                    ],
+                ),
+            ],
+            dpr: 31.652476375704506,
+            sd: 3.892529062671809,
             band: (
                 p10: 8.0,
-                p50: 35.0,
-                p90: 55.0,
+                p50: 32.0,
+                p90: 52.0,
                 floor: 8.0,
             ),
             rulings: {

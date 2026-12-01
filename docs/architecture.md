@@ -374,6 +374,8 @@ pub enum Job {
 
 > *Amended 2026-12-01 ([#99](https://github.com/SamSilmarilData/MinMax5e/issues/99#issuecomment-7294982808)):* S1 builds the sketch above with these differences, recorded in ADR-0050's amendment of this date: `plan` also takes `Options` (Job size, top K, Ruling Set); `run_job` takes `&mut SolveCtx` and no hint until S3's bounds; `chunk_ix` is a `usize`; `snapshot` returns a `SolveResult`; and the one `Job` variant is `Screen { builds }`, a block of Builds, until S2's join gives kits for `Screen { shape, kits }` to range over.
 
+> *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* S2 gives the `Job` variant as `Screen { entries }`, kit lattice entries in canonical Build order, rather than `Screen { shape, kits }`: `plan` runs the join and merges equal kits itself, so there are no `Join` Jobs and no shape affinity yet (ADR-0050's amendment of this date).
+
 ### 6.2 Executors [measured where stated]
 
 | Executor | Where | Notes |
