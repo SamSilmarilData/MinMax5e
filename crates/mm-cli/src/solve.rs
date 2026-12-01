@@ -487,12 +487,7 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
         "    background {} with {}",
         build.background, build.origin_feat
     );
-    let a = &build.abilities;
-    let _ = writeln!(
-        out,
-        "    abilities  Str {} Dex {} Con {} Int {} Wis {} Cha {}",
-        a.str, a.dex, a.con, a.int, a.wis, a.cha
-    );
+    let _ = writeln!(out, "    abilities  {}", scores_text(&build.abilities));
     let feats: Vec<String> = build.feats.iter().map(ToString::to_string).collect();
     let feats = if feats.is_empty() {
         "none".to_owned()
@@ -558,7 +553,7 @@ fn origin_change_text(change: &OriginChange) -> String {
     }
     if !change.scores.is_empty() {
         let scores: Vec<String> = (change.scores.iter())
-            .map(|(ability, score)| format!("{} {score}", ability_name(*ability)))
+            .map(|(ability, score)| format!("{} {score}", ability.abbreviation()))
             .collect();
         parts.push(scores.join(" "));
     }
@@ -574,16 +569,12 @@ fn origin_change_text(change: &OriginChange) -> String {
     parts.join("; ")
 }
 
-/// An ability as the abilities line names it.
-fn ability_name(ability: Ability) -> &'static str {
-    match ability {
-        Ability::Str => "Str",
-        Ability::Dex => "Dex",
-        Ability::Con => "Con",
-        Ability::Int => "Int",
-        Ability::Wis => "Wis",
-        Ability::Cha => "Cha",
-    }
+/// Ability scores on one line, Str to Cha: `Str 15 Dex 14 …`.
+fn scores_text(scores: &AbilityScores) -> String {
+    let scores: Vec<String> = (Ability::ALL.into_iter())
+        .map(|ability| format!("{} {}", ability.abbreviation(), scores.get(ability)))
+        .collect();
+    scores.join(" ")
 }
 
 /// The Builds collapsed under `ranked` as its Sidegrades, each by its E and the choices
@@ -614,7 +605,6 @@ fn render_sidegrades(out: &mut String, ranked: &Ranked) {
 
 /// An origin-and-feats value on one line.
 fn origin_text(origin: &OriginAndFeats) -> String {
-    let a = &origin.abilities;
     let feats: Vec<String> = origin.feats.iter().map(ToString::to_string).collect();
     let feats = if feats.is_empty() {
         "no feats".to_owned()
@@ -622,7 +612,9 @@ fn origin_text(origin: &OriginAndFeats) -> String {
         feats.join(", ")
     };
     format!(
-        "{} with {}; Str {} Dex {} Con {} Int {} Wis {} Cha {}; {feats}",
-        origin.background, origin.origin_feat, a.str, a.dex, a.con, a.int, a.wis, a.cha
+        "{} with {}; {}; {feats}",
+        origin.background,
+        origin.origin_feat,
+        scores_text(&origin.abilities)
     )
 }

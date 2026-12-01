@@ -184,16 +184,6 @@ pub struct OriginChange {
     pub replaced: Vec<ContentId>,
 }
 
-/// The six abilities, in a Build's order.
-const ABILITIES: [Ability; 6] = [
-    Ability::Str,
-    Ability::Dex,
-    Ability::Con,
-    Ability::Int,
-    Ability::Wis,
-    Ability::Cha,
-];
-
 impl OriginChange {
     /// `origin` as its difference from `canonical`.
     fn between(canonical: &OriginAndFeats, origin: &OriginAndFeats) -> OriginChange {
@@ -207,7 +197,7 @@ impl OriginChange {
         OriginChange {
             background: (origin.background != canonical.background)
                 .then(|| origin.background.clone()),
-            scores: (ABILITIES.into_iter())
+            scores: (Ability::ALL.into_iter())
                 .filter(|&a| origin.abilities.get(a) != canonical.abilities.get(a))
                 .map(|a| (a, origin.abilities.get(a)))
                 .collect(),
