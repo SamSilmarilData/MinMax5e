@@ -7,6 +7,8 @@ use std::process::{Command, Output};
 use common::{stderr_of_failure, stdout_of};
 use mm_core::{Build, RulingSet};
 use mm_rules_2024::Rules2024;
+use mm_solver::Options;
+use mm_testkit::keys::Keys;
 use mm_testkit::{brute_force, fixtures};
 use serde::Deserialize;
 
@@ -64,6 +66,34 @@ fn each_fixture_querys_result_is_snapshotted_and_is_brute_forces_top_3_kits() {
             // RON prints the shortest text that reads back as the same f64.
             assert_eq!(got.dpr.to_bits(), want.dpr(&query).to_bits(), "{name}");
         }
+    }
+}
+
+#[test]
+fn unpruned_each_fixture_querys_lattice_holds_every_brute_force_build_once_under_its_kit() {
+    // The fixture Queries as they stand: under `TestRules` they are narrowed
+    // (`crates/mm-solver/tests/lattice.rs` says why).
+    let pack = fixtures::pack::<Rules2024>();
+    let options = Options {
+        prune: false,
+        ..Options::default()
+    };
+    for name in fixtures::queries() {
+        let query = fixtures::query(&name);
+        let lattice = mm_solver::lattice::lattice(&pack, &query, &options).expect("compiles");
+        let kit = |build: &Build| {
+            Keys::of(&mm_engine::compile(&pack, build, &RulingSet::default()).expect("compiles"))
+        };
+        let mut covered = Vec::new();
+        for entry in &lattice.entries {
+            let own = kit(&entry.canonical);
+            for build in entry.builds() {
+                assert_eq!(kit(&build), own, "{build:?} in {name}");
+                covered.push(build);
+            }
+        }
+        covered.sort();
+        assert_eq!(covered, brute_force::builds(&pack, &query), "{name}");
     }
 }
 

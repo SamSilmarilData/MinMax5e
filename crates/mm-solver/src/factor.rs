@@ -38,9 +38,13 @@ impl<T: PartialEq> Interner<T> {
     }
 }
 
-/// What compile reads from a features encoding: each feature's riders and grants, in
-/// order, without the feature's name, which only labels the kit. `None` if unencoded.
-type Effects = Option<Vec<(Vec<Rider>, Vec<Grant>)>>;
+/// What compile reads from one feature: its riders and grants, without its name, which
+/// only labels the kit.
+type Gains = (Vec<Rider>, Vec<Grant>);
+
+/// What compile reads from a features encoding: each feature's [`Gains`], in order.
+/// `None` if unencoded.
+type Effects = Option<Vec<Gains>>;
 
 /// What compile reads from a weapon: its dice, its properties and, through Weapon
 /// Mastery, its mastery property's effects.
@@ -58,7 +62,7 @@ struct ClassContribution {
     /// Whether the class, and the subclass if any, are encoded: compile refuses one that
     /// is not.
     encoded: bool,
-    gained: Vec<(Vec<Rider>, Vec<Grant>)>,
+    gained: Vec<Gains>,
     slots: SlotRow,
 }
 
@@ -312,7 +316,7 @@ fn class_gains(
     class: Option<&[LevelFeature]>,
     subclass: Option<&[LevelFeature]>,
     level: u8,
-) -> Vec<(Vec<Rider>, Vec<Grant>)> {
+) -> Vec<Gains> {
     let mut gained = Vec::new();
     for at in 1..=level {
         for feature in class

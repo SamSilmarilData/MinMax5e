@@ -50,11 +50,11 @@ pub(crate) fn top_k<T, G: Ord>(
         window.sort_by_key(|row| std::cmp::Reverse(strength(row)));
         let mut higher: Vec<i32> = Vec::new();
         for row in window {
-            let str = strength(&row);
-            if chain(str, &higher, &above) < k {
+            let score = strength(&row);
+            if chain(score, &higher, &above) < k {
                 kept.push(row);
             }
-            higher.push(str);
+            higher.push(score);
         }
     }
     kept

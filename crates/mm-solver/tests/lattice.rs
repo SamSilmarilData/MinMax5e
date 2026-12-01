@@ -2,9 +2,9 @@
 //! the solver's reference (spec #89, "Testing Decisions"; #100): unpruned, it holds every
 //! Build of the space once, each under its own kit; pruned, it keeps the top K.
 //!
-//! The pack is mirrored under `TestRules`, as `solve.rs` says why. Its own classes, the
-//! archcaster and the striker, compile at class level 1 only (the fixtures README says
-//! why), so a Query above level 1 forbids them.
+//! The pack is mirrored under `TestRules`, as `solve.rs` says why, and each Query is
+//! narrowed by `common::compilable`. The fixture Queries as they stand are checked under
+//! the 2024 Ruleset in `crates/mm-cli/tests/solve.rs`.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
@@ -20,22 +20,8 @@ use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
 use proptest::prelude::*;
 
-const OWN_CLASSES: [&str; 2] = [
-    "test:class/test-archcaster|tst",
-    "test:class/test-striker|tst",
-];
-
-fn id(text: &str) -> ContentId {
-    ContentId::parse(text).expect("a Content ID")
-}
-
-/// `query` without `TestRules`'s own classes above level 1.
-fn compilable(mut query: Query) -> Query {
-    if query.level > 1 {
-        query.forbid.extend(OWN_CLASSES.map(id));
-    }
-    query
-}
+mod common;
+use common::{compilable, id};
 
 /// The fixture Queries, and variants that reach other levels and the require and forbid
 /// filters.

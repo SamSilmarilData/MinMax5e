@@ -8,28 +8,19 @@
 
 use std::num::NonZeroUsize;
 
-use mm_core::{AdvantageState, ContentId, Query, Resistance, RulingSet};
+use mm_core::{AdvantageState, Query, Resistance, RulingSet};
 use mm_solver::{Options, SolveError};
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
 
-fn id(text: &str) -> ContentId {
-    ContentId::parse(text).expect("a Content ID")
-}
+mod common;
+use common::compilable;
 
 #[test]
 fn the_top_3_are_brute_forces_top_3_kits_to_the_bit() {
     let pack = fixtures::pack::<TestRules>();
     for name in fixtures::queries() {
-        // `TestRules`'s own classes, the archcaster and the striker, compile at class level
-        // 1 only (the fixtures README says why).
-        let mut query = fixtures::query_under::<TestRules>(&name);
-        for own in [
-            "test:class/test-archcaster|tst",
-            "test:class/test-striker|tst",
-        ] {
-            query.forbid.push(id(own));
-        }
+        let query = compilable(fixtures::query_under::<TestRules>(&name));
         let solved = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
         let expected = brute_force::ranked_kits(brute_force::ranked(
             brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
