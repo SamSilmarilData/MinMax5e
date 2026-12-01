@@ -32,7 +32,7 @@ use crate::grid::{Grid, GridPoint};
 use crate::pool::Candidate;
 
 /// How a Build wields its weapon, from the weapon's properties: the weapon-style part of its
-/// Build Signature. Research 05 §5's other archetypes (ranged, polearm, dual-wield, shield)
+/// Build Signature. Research 05 §5's other weapon styles (ranged, polearm, dual-wield, shield)
 /// join as the properties and Loadouts that tell them apart are modelled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum WeaponStyle {

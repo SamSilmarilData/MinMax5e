@@ -69,9 +69,10 @@ enum Command {
     /// target is the Encounter Baseline for the Build's level unless `--assumptions`,
     /// `--ac` or `--hp` say otherwise.
     Evaluate(EvaluateArgs),
-    /// Find the best single-class Builds for a Query: the top K at its grid point, each
-    /// with E, SD, the Reliability Band and the Rulings it read. The Query is the file, or
-    /// the defaults, with the flags on top; every flag has a default.
+    /// Find the best single-class Builds for a Query: K at its grid point, one per Build
+    /// Signature, re-ranked for diversity, each with E, SD, the Reliability Band, the
+    /// Rulings it read and its Sidegrades. The Query is the file, or the defaults, with the
+    /// flags on top; every flag has a default.
     Solve(solve::SolveArgs),
     /// Load every pack and report problems, then list which in-scope records are
     /// encoded. Fails on any problem or unencoded record (ADR-0002).
