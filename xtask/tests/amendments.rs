@@ -129,7 +129,7 @@ fn list_prints_each_amendment_url_to_link_before_any_branch_commit() {
     let comments = [
         (1, "*Amended 2026-11-30 (why):* what."),
         (2, "**Summary, #7** (PR #8)"),
-        (3, "*Amended 2026-12-01 (heads-up from #5):* do this."),
+        (3, "*Amended 2026-12-01 (heads-up from #5 (S3)):* do this."),
     ];
     let run = amendments(&tree, &comments, &["--list"]);
     run.assert_ok();
@@ -138,7 +138,7 @@ fn list_prints_each_amendment_url_to_link_before_any_branch_commit() {
         listed,
         [
             format!("{URL}1 (why)"),
-            format!("{URL}3 (heads-up from #5)"),
+            format!("{URL}3 (heads-up from #5 (S3))"),
         ]
     );
 }

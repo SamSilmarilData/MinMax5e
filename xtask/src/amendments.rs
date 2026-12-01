@@ -74,15 +74,12 @@ pub fn run(
         None => branch_issue(root)?,
     };
     let comments = comments(root, issue, issue_json)?;
-    let amended =
-        Regex::new(r"^\*Amended \d{4}-\d{2}-\d{2}(?: (\([^)]*\)))?").expect("valid regex");
+    let amendments = amendments(&comments);
     if list {
-        for comment in &comments {
-            if let Some(found) = amended.captures(comment.body.trim_start()) {
-                match found.get(1) {
-                    Some(reason) => println!("{} {}", comment.url, reason.as_str()),
-                    None => println!("{}", comment.url),
-                }
+        for (comment, reason) in &amendments {
+            match reason {
+                Some(reason) => println!("{} {reason}", comment.url),
+                None => println!("{}", comment.url),
             }
         }
         return Ok(Outcome::Clean);
@@ -97,12 +94,7 @@ pub fn run(
         ],
     )?;
     let mut report = Report::new(NAME);
-    let mut found = 0;
-    for comment in comments
-        .iter()
-        .filter(|comment| amended.is_match(comment.body.trim_start()))
-    {
-        found += 1;
+    for (comment, _) in &amendments {
         if !messages.contains(&comment.url) {
             report.push(Check::Unlinked.problem(
                 &comment.url,
@@ -111,10 +103,31 @@ pub fn run(
         }
     }
     Ok(report.finish(
-        &format!("{found} amendment(s) on #{issue}, each linked from a commit message"),
+        &format!(
+            "{} amendment(s) on #{issue}, each linked from a commit message",
+            amendments.len()
+        ),
         "Link each from the message of a commit on the branch: the fix commit, if it came \
          after review (CODING_STANDARDS.md, \"Deviations travel with their record\").",
     ))
+}
+
+/// The comments of `comments` that open with a dated amendment (`*Amended YYYY-MM-DD`),
+/// each with its reason in brackets if it gives one: everything up to the `):*` that closes
+/// the marker, so a reason may hold brackets of its own.
+fn amendments(comments: &[Comment]) -> Vec<(&Comment, Option<String>)> {
+    let amended =
+        Regex::new(r"^\*Amended \d{4}-\d{2}-\d{2}(?: (\(.*?\)):\*)?").expect("valid regex");
+    comments
+        .iter()
+        .filter_map(|comment| {
+            let found = amended.captures(comment.body.trim_start())?;
+            Some((
+                comment,
+                found.get(1).map(|reason| reason.as_str().to_owned()),
+            ))
+        })
+        .collect()
 }
 
 /// The ticket the current branch at `root` is named for: the number before its first `-`.
