@@ -127,7 +127,8 @@ impl Grid {
     }
 
     /// The figures `per_slice` gives: for each advantage state and resistance, one
-    /// `AcLanes` per horizon, in [`Grid::days`] order.
+    /// `AcLanes` per horizon, in [`Grid::days`] order. The pair is no `Slice` type (#143):
+    /// each caller hands it straight to `CombatKit::at`, which reads each half apart.
     ///
     /// # Panics
     /// If `per_slice` gives other than one `AcLanes` per horizon.

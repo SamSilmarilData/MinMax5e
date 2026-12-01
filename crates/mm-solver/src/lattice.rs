@@ -100,7 +100,8 @@ impl Lattice {
 }
 
 /// How big a kit lattice is: its distinct kits and Kit Shapes, and the origin-and-feats rows
-/// its skyline dropped ([`Lattice`]'s fields).
+/// its skyline dropped ([`Lattice`]'s fields). The serialisable summary `JobPlan` carries
+/// (ADR-0050); nesting it in [`Lattice`] would hold `kits` beside `entries.len()` (#143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LatticeSize {
     pub kits: usize,

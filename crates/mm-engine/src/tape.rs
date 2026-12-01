@@ -105,7 +105,8 @@ pub struct Edge {
     /// None on the edge out of a [`NodeKind::Boundary`], which crosses it.
     step: Option<Step>,
     to: NodeIx,
-    /// The edge's terms, as a range of `Tape::terms`.
+    /// The edge's terms, as a range of `Tape::terms`: a compact pair, like `Node::edges`,
+    /// where a `Span` newtype would add little (#143).
     terms: (u32, u32),
 }
 

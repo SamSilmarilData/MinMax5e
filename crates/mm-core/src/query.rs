@@ -93,6 +93,8 @@ impl Query {
                 h.i64(score.into());
             }
         }
+        // Each `match` on `Mode`, `AdvantageState` or `Resistance` maps to its own target, and
+        // `ParamsFp`'s tags are its own to version, though they read alike (#143).
         h.str(match self.mode {
             Mode::Nova => "nova",
             Mode::Sustained => "sustained",

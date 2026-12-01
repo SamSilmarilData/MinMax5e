@@ -226,6 +226,9 @@ impl TurnState {
     /// declaration holds: no turn spends more than the cap, and of an ordered resource a
     /// higher slot is never worse for any use. It is not proved for real content; the
     /// canonical == plain differential in `crates/mm-engine/tests/tape.rs` checks it.
+    ///
+    /// Slots that refresh on a short rest are clamped to the day's end, not the next rest,
+    /// which would merge more states: a Tape-size ticket's, if step 6 needs it (#143).
     #[must_use]
     pub fn clamp_slots(self, shape: &KitShape, turns_left: u32) -> TurnState {
         let spendable = u32::from(shape.slots.spend_cap_per_turn).saturating_mul(turns_left);
@@ -282,7 +285,8 @@ pub enum Boundary {
 }
 
 impl Boundary {
-    /// What follows round `round` (from 0) of `day`.
+    /// What follows round `round` (from 0) of `day`. It reads only the day, but stays here
+    /// beside [`Boundary::cross`] (#143): `mm-core` can't see [`TurnState`].
     pub fn after(day: &AdventuringDayModel, round: u32) -> Boundary {
         let played = round + 1;
         if played >= day.rounds().get() {

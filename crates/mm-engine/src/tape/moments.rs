@@ -14,7 +14,8 @@ use crate::kit::KitParams;
 use crate::tables::{self, level_index, weights};
 use crate::turn::Boundary;
 
-/// The Moments algebra over one kit's Kit Params.
+/// The Moments algebra over one kit's Kit Params. It shares [`mm_dice::Moments`]'s name, as
+/// algebras are named after what they carry (#143); the two files naming both use paths.
 #[derive(Debug)]
 pub struct Moments {
     /// Per row, the moments of each outcome's damage, in `Outcome::ALL` order.

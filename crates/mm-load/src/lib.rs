@@ -84,7 +84,8 @@ pub trait FeaturesKind: Kind + private::Sealed {
     fn defs_mut<R>(pack: &mut Pack<R>) -> &mut [FeaturesDef<Self::Record>];
 }
 
-/// A record that knows its Content ID.
+/// A record that knows its Content ID. Its three impls are written out, as a macro would
+/// hide more than it saves (#143).
 pub trait HasId {
     fn id(&self) -> &ContentId;
 }
