@@ -12,7 +12,10 @@ use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
 
 mod common;
+#[path = "common/grid.rs"]
+mod grid;
 use common::compilable;
+use grid::e_over_grid;
 
 /// The fixture Queries, solved with the default options.
 fn solved() -> Vec<(String, Query, SolveResult)> {
@@ -42,26 +45,9 @@ fn brute_force_grid(
     ));
     kits.into_iter()
         .map(|scored| {
-            let kit = mm_engine::compile(pack, &scored.build, &RulingSet::default())
-                .expect("compiles")
-                .with_horizons(grid.horizons().clone());
-            let mut values = Vec::new();
-            for advantage in ADVANTAGES {
-                for resistance in RESISTANCES {
-                    let e = tapes.expected(&kit.at(advantage, resistance));
-                    for (horizon, by_lane) in e.iter().enumerate() {
-                        for (ac, &e) in by_lane.iter() {
-                            let point = GridPoint {
-                                horizon,
-                                advantage,
-                                resistance,
-                                ac,
-                            };
-                            values.push((point, e));
-                        }
-                    }
-                }
-            }
+            let kit =
+                mm_engine::compile(pack, &scored.build, &RulingSet::default()).expect("compiles");
+            let values = e_over_grid(&mut tapes, &kit, grid);
             (scored.build, values)
         })
         .collect()

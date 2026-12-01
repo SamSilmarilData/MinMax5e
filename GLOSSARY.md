@@ -268,7 +268,7 @@ A Build produced during a Solve that has not yet been ranked.
 _Avoid_: option, combo
 
 **Candidate pool**:
-The set of Candidates kept from a Solve (in memory, or in the disk cache for one Partition) that is guaranteed to contain the top Builds at every encounter grid point.
+The set of Candidates kept from a Solve (in memory, or in the disk cache for one Partition) that is guaranteed to contain the top Builds at every encounter grid point, unless a budget cut its Solve short.
 _Avoid_: cache, shortlist
 
 **Encounter grid**:

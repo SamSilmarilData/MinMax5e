@@ -11,7 +11,10 @@
 //! branch-and-bound prunes a kit only if its bound is below the N-th best E screened at
 //! every point (the `job` module's doc). Equal E ranks by canonical Build, a total order,
 //! so the top N at each point are the same Candidates whatever order the Jobs found them
-//! in.
+//! in. That holds for an unbudgeted Solve: a budget leaves kits neither screened nor
+//! pruned, so a budgeted pool is the best found, and the result's
+//! [`Optimality`](crate::Optimality) speaks only for the top K by E at the Query's grid
+//! point.
 //!
 //! The pool keeps a Candidate in the top N at any one point: its values at the others are
 //! what a slider moving there reads, and the top N at each point are all in the pool, so
@@ -27,9 +30,10 @@
 //!   state and resistance (Kouvelis and Yu's criterion, research 15 §4). A Candidate's
 //!   regret at an AC is the best E in the pool there less its own; its regret over the
 //!   range is the largest of those, and the Lens ranks the smallest first, then by E at
-//!   the point. The best E at each AC is the best of every kit, since the pool holds each
-//!   point's top N; the Robust optimum is the pool's, not the whole lattice's, as ADR-0053
-//!   decides: a kit outside the top N at every AC of the range is left out of it.
+//!   the point. Without a budget, the best E at each AC is the best of every kit, since
+//!   the pool holds each point's top N; the Robust optimum is the pool's, not the whole
+//!   lattice's, as ADR-0053 decides: a kit outside the top N at every AC of the range is
+//!   left out of it.
 
 use std::cmp::Ordering;
 use std::ops::RangeInclusive;

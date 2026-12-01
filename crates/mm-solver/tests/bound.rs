@@ -11,15 +11,18 @@
 use mm_core::{Query, RulingSet};
 use mm_engine::TapeCache;
 use mm_load::Pack;
-use mm_solver::{ADVANTAGES, Grid, GridPoint, RESISTANCES};
+use mm_solver::Grid;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
 use proptest::prelude::*;
 
 mod common;
+#[path = "common/grid.rs"]
+mod grid;
 #[path = "common/subsets.rs"]
 mod subsets;
 use common::compilable;
+use grid::e_over_grid;
 use subsets::queries_on_subsets;
 
 /// The fixture Queries, and the headline Query at lower levels.
@@ -50,28 +53,14 @@ fn violations(pack: &Pack<TestRules>, query: &Query) -> Vec<String> {
     for scored in kits {
         let kit = mm_engine::compile(pack, &scored.build, &RulingSet::default()).expect("compiles");
         let bound = mm_solver::bound(&kit, &grid);
-        let traced = kit.with_horizons(grid.horizons().clone());
-        for advantage in ADVANTAGES {
-            for resistance in RESISTANCES {
-                let e = tapes.expected(&traced.at(advantage, resistance));
-                for (horizon, by_lane) in e.iter().enumerate() {
-                    for (ac, &e) in by_lane.iter() {
-                        let point = GridPoint {
-                            horizon,
-                            advantage,
-                            resistance,
-                            ac,
-                        };
-                        // Bit for bit: pruning compares the bound itself with an E.
-                        let bound = bound.at(&grid, point);
-                        if bound < e {
-                            found.push(format!(
-                                "{point:?}: bound {bound} < E {e} for {:?}",
-                                scored.build
-                            ));
-                        }
-                    }
-                }
+        for (point, e) in e_over_grid(&mut tapes, &kit, &grid) {
+            // Bit for bit: pruning compares the bound itself with an E.
+            let bound = bound.at(&grid, point);
+            if bound < e {
+                found.push(format!(
+                    "{point:?}: bound {bound} < E {e} for {:?}",
+                    scored.build
+                ));
             }
         }
     }

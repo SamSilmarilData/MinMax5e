@@ -48,13 +48,16 @@ pub struct SolveResult {
 /// architecture §7.1).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub enum Optimality {
-    /// Every kit of the lattice was screened or pruned by its bounds, so the pool is the
-    /// top N at every grid point.
+    /// The top K by E at the Query's grid point are proven: no kit was left unexplored, or
+    /// each unexplored kit's bound there is below the K-th best E there. The pool is the
+    /// top N at every grid point only if no kit was left unexplored; a budget that left
+    /// some out proves nothing elsewhere.
     Proven,
-    /// A budget left kits unexplored, and the highest of their bounds is above the K-th
-    /// shown E. The Optimality gap is that bound's excess over the K-th E, relative to it:
-    /// no unexplored kit's E is above the K-th E times `1 + gap`. It is infinite when
-    /// fewer than K kits were screened, or the K-th E is not above 0.
+    /// A budget left kits unexplored, and the highest of their bounds at the Query's grid
+    /// point is above the K-th best E there. The Optimality gap is that bound's excess
+    /// over the K-th E, relative to it: no unexplored kit's E is above the K-th E times
+    /// `1 + gap`. It is infinite when fewer than K kits were screened, or the K-th E is
+    /// not above 0.
     BestFound { gap: f64 },
 }
 

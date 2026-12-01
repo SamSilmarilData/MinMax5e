@@ -49,7 +49,10 @@
 //! at every grid point. With disadvantage the higher to-hit is never worse, and a natural
 //! 20 still crits; with resistance a damage total one higher halves to one more whenever it
 //! is odd, and every weapon's damage rolls a die, so its totals on a crit take both
-//! parities and the halved mean is still strictly higher. Distinct Str modifiers are
+//! parities and the halved mean is still strictly higher. Pinned on the fixture pack by
+//! `pruning_drops_entries_but_not_the_top_k` in `crates/mm-solver/tests/lattice.rs`, whose
+//! pruned and unpruned pools must agree at every grid point; unpinned on real content.
+//! Distinct Str modifiers are
 //! distinct kits, so K rows that each stay above the next give K distinct kits ranked above
 //! every Build of the lower row at every grid point, and none of its Builds can enter the
 //! top K anywhere or change a shown entry's canonical Build. Before the feats, Str is
