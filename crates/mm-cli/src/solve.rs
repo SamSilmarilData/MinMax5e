@@ -22,7 +22,8 @@
 //! module). Each is its kit's canonical Build (lowest Content IDs), with its exact SD and
 //! Reliability Band, its E row across AC 10–25 at the Query's horizon, advantage state and
 //! resistance, its DPR-neutral alternatives (per factor, the other values that give the
-//! same kit), and its Sidegrades: the Builds of its signature within a tenth of it. The
+//! same kit), and its Sidegrades: the Builds of its signature within a tenth of it. A Build
+//! shown below the Quality floor, only to fill the list, says so with its relevance. The
 //! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
 //! Solve short, the Optimality gap.
 //!
@@ -44,7 +45,7 @@ use mm_core::{
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{ClassPick, OriginAndFeats};
-use mm_solver::{Exact, Lens, Optimality, Options, Ranked, SolveResult};
+use mm_solver::{Exact, Lens, Optimality, Options, QUALITY_FLOOR, Ranked, SolveResult};
 
 use crate::{Format, load_pack, read_rulings};
 
@@ -360,6 +361,14 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
         ),
         None => writeln!(out, "#{rank}  E {:.3}  (not evaluated exactly)", ranked.dpr),
     };
+    if ranked.relevance < QUALITY_FLOOR {
+        let _ = writeln!(
+            out,
+            "    relevance  {:.1}% of #1, below the {:.0}% Quality floor: shown to fill the list",
+            ranked.relevance * 100.0,
+            QUALITY_FLOOR * 100.0
+        );
+    }
     if let Some(regret) = ranked.regret {
         let _ = writeln!(out, "    regret     {regret:.3}");
     }

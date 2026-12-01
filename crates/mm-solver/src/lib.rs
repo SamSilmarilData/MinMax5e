@@ -47,7 +47,7 @@ use mm_core::{Query, Ruleset};
 use mm_load::Pack;
 
 pub use bound::bound;
-pub use diversity::BuildSignature;
+pub use diversity::{BuildSignature, QUALITY_FLOOR, WeaponStyle};
 pub use grid::{ADVANTAGES, Grid, GridPoint, GridValues, RESISTANCES};
 pub use job::{
     Bounded, Job, JobOut, JobPlan, Options, SolveCtx, SolveError, Unexplored, plan, run_job,

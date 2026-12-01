@@ -101,6 +101,7 @@ impl Candidate {
             build: self.build.clone(),
             rows: self.rows.clone(),
             signature: self.signature.clone(),
+            relevance: 1.0,
             dpr: self.e.at(grid, point),
             by_ac: self.e.lanes(grid, point).to_vec(),
             regret,

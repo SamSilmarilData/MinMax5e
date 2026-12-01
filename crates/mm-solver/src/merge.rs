@@ -22,6 +22,10 @@ pub struct Ranked {
     /// Build's first. Their other members are its DPR-neutral alternatives.
     pub rows: Vec<FactorClasses>,
     pub signature: BuildSignature,
+    /// How close it comes to the shown #1 under the Lens, as a fraction of #1's E: 1 for
+    /// #1. Below [`QUALITY_FLOOR`](crate::QUALITY_FLOOR), it was shown only to fill the
+    /// list, not chosen for being different (the `diversity` module's doc).
+    pub relevance: f64,
     pub dpr: f64,
     /// E at each Lane, in increasing AC.
     pub by_ac: Vec<f64>,
@@ -257,22 +261,29 @@ impl Merge {
 pub fn snapshot(acc: &Merge) -> SolveResult {
     let (grid, point) = (acc.pool.grid(), acc.point);
     let ranked = (acc.shown().into_iter())
-        .map(|Card { shown, sidegrades }| {
-            let (candidate, regret) = shown;
-            let exact = acc.exact.get(&candidate.build).cloned();
-            let sidegrades = (sidegrades.into_iter())
-                .map(|(sidegrade, regret)| Sidegrade {
-                    build: sidegrade.build.clone(),
-                    dpr: sidegrade.e.at(grid, point),
-                    regret,
-                })
-                .collect();
-            Ranked {
-                exact,
-                sidegrades,
-                ..candidate.shown(grid, point, regret)
-            }
-        })
+        .map(
+            |Card {
+                 shown,
+                 relevance,
+                 sidegrades,
+             }| {
+                let (candidate, regret) = shown;
+                let exact = acc.exact.get(&candidate.build).cloned();
+                let sidegrades = (sidegrades.into_iter())
+                    .map(|(sidegrade, regret)| Sidegrade {
+                        build: sidegrade.build.clone(),
+                        dpr: sidegrade.e.at(grid, point),
+                        regret,
+                    })
+                    .collect();
+                Ranked {
+                    relevance,
+                    exact,
+                    sidegrades,
+                    ..candidate.shown(grid, point, regret)
+                }
+            },
+        )
         .collect();
     let incumbent = acc
         .pool

@@ -8,8 +8,9 @@
 //!
 //! - **class split**: each class it takes, with its levels in it;
 //! - **subclasses**;
-//! - **weapon style**: the properties of the weapon it wields, so two weapons used the
-//!   same way (two Heavy, Two-Handed blades) are one style;
+//! - **weapon style** ([`WeaponStyle`]): how it wields its weapon, read from the weapon's
+//!   properties, so two weapons used the same way (two Two-Handed blades) are one style,
+//!   and a property that changes no way of wielding (Heavy) splits none;
 //! - **key feats**: its Origin feat and feats that act in combat themselves (a feature
 //!   with a rider or a grant), other than fighting styles. A fighting style goes with a
 //!   way of wielding, which the weapon style already names: a Build with a style its
@@ -30,6 +31,33 @@ use serde::Serialize;
 use crate::grid::{Grid, GridPoint};
 use crate::pool::Candidate;
 
+/// How a Build wields its weapon, from the weapon's properties: the weapon-style part of its
+/// Build Signature. Research 05 §5's other archetypes (ranged, polearm, dual-wield, shield)
+/// join as the properties and Loadouts that tell them apart are modelled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub enum WeaponStyle {
+    /// A Two-Handed weapon.
+    TwoHanded,
+    /// A Light weapon, not Two-Handed.
+    Light,
+    /// Any other weapon, held in one hand; and a Build whose weapon the pack lacks, which
+    /// no compiled Build is.
+    OneHanded,
+}
+
+impl WeaponStyle {
+    /// The style of a weapon with `properties`.
+    pub fn of(properties: &[WeaponProperty]) -> WeaponStyle {
+        if properties.contains(&WeaponProperty::TwoHanded) {
+            WeaponStyle::TwoHanded
+        } else if properties.contains(&WeaponProperty::Light) {
+            WeaponStyle::Light
+        } else {
+            WeaponStyle::OneHanded
+        }
+    }
+}
+
 /// The coarse identity of a Build that decides whether two Builds are meaningfully
 /// different (the module doc's "The Build Signature").
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -37,8 +65,7 @@ pub struct BuildSignature {
     /// Each class taken, with the levels in it, in Content ID order.
     pub classes: Vec<(ContentId, usize)>,
     pub subclasses: Vec<ContentId>,
-    /// The main-hand weapon's properties, in order, each once.
-    pub weapon_style: Vec<WeaponProperty>,
+    pub weapon_style: WeaponStyle,
     /// The key feats, in Content ID order, each once.
     pub feats: Vec<ContentId>,
 }
@@ -55,10 +82,10 @@ impl BuildSignature {
             }
         }
         classes.sort();
-        let weapon_style: BTreeSet<WeaponProperty> = pack
+        let weapon_style = pack
             .weapon(&build.loadout.main_hand)
-            .map_or_else(BTreeSet::new, |weapon| {
-                pack[weapon].properties.iter().copied().collect()
+            .map_or(WeaponStyle::OneHanded, |weapon| {
+                WeaponStyle::of(&pack[weapon].properties)
             });
         let feats: BTreeSet<ContentId> = std::iter::once(&build.origin_feat)
             .chain(&build.feats)
@@ -68,7 +95,7 @@ impl BuildSignature {
         BuildSignature {
             classes,
             subclasses: build.subclasses.clone(),
-            weapon_style: weapon_style.into_iter().collect(),
+            weapon_style,
             feats: feats.into_iter().collect(),
         }
     }
@@ -90,22 +117,25 @@ fn is_key<R: Ruleset>(pack: &Pack<R>, feat: &ContentId) -> bool {
 /// MMR's weight on relevance against similarity to the Builds already shown (research 05
 /// §5's value). Unpinned: no Query of the fixture pack yet decides between nearby values.
 const LAMBDA: f64 = 0.7;
-/// The quality floor: the least relevance, as a fraction of the Lens's #1, at which MMR
-/// may promote a Build for being different (research 05 §5's value). It bounds what
-/// diversity may promote, not what is shown: see [`diversify`]'s fill.
-const FLOOR: f64 = 0.9;
+/// The Quality floor (GLOSSARY.md): the least relevance, as a fraction of the Lens's #1, at
+/// which MMR may promote a Build for being different (research 05 §5's value). It bounds
+/// what diversity may promote, not what is shown: see [`diversify`]'s fill. A shown Build
+/// below it carries its relevance, so the result says so.
+pub const QUALITY_FLOOR: f64 = 0.9;
 /// How far behind a shown Build, as a fraction of its E, a collapsed Build of its
-/// signature may fall and still be listed as its Sidegrade. It is the floor's tenth, so
-/// a Sidegrade is a Build that would clear the floor against its own card: one MMR would
-/// have been allowed to show, had its signature been new.
+/// signature may fall and still be listed as its Sidegrade. It is 1 − [`QUALITY_FLOOR`],
+/// so a Sidegrade is a Build that would clear the floor against its own card: one MMR
+/// would have been allowed to show, had its signature been new.
 const SIDEGRADE: f64 = 0.1;
 
 /// A shown Build: the Candidate the result shows, and its regret under the Lens.
 pub(crate) type Shown<'p> = (&'p Candidate, Option<f64>);
 
-/// A shown Build with its Sidegrades, each with its regret under the Lens.
+/// A shown Build with its relevance ([`relevance`]) and its Sidegrades, each with its
+/// regret under the Lens.
 pub(crate) struct Card<'p> {
     pub(crate) shown: Shown<'p>,
+    pub(crate) relevance: f64,
     pub(crate) sidegrades: Vec<Shown<'p>>,
 }
 
@@ -115,7 +145,7 @@ pub(crate) struct Card<'p> {
 /// 1. **Collapse** ([`collapse`]): the first of each Build Signature in Lens order is its
 ///    winner; the others of the signature within [`SIDEGRADE`] of it are its Sidegrades.
 /// 2. **MMR:** the Lens's #1 is shown first. Each next Build is the winner, of those whose
-///    relevance is at least [`FLOOR`], with the most `λ·relevance − (1 − λ)·similarity`,
+///    relevance is at least [`QUALITY_FLOOR`], with the most `λ·relevance − (1 − λ)·similarity`,
 ///    its similarity being the largest to a Build already shown ([`similarity`]); a tie
 ///    goes to the first in Lens order.
 /// 3. **Fill:** if fewer than `top` winners clear the floor, the rest follow in Lens
@@ -138,16 +168,18 @@ pub(crate) fn diversify<'p>(
         return rest;
     }
     let first = rest[0].shown;
+    for card in &mut rest {
+        card.relevance = relevance(grid, point, first, card.shown);
+    }
     let mut shown = vec![rest.remove(0)];
     while shown.len() < top {
         let best = (rest.iter().enumerate())
-            .map(|(i, card)| (i, card, relevance(grid, point, first, card.shown)))
-            .filter(|&(_, _, relevance)| relevance >= FLOOR)
-            .map(|(i, card, relevance)| {
+            .filter(|(_, card)| card.relevance >= QUALITY_FLOOR)
+            .map(|(i, card)| {
                 let nearest = (shown.iter())
                     .map(|s| similarity(grid, point, s.shown.0, card.shown.0))
                     .fold(f64::NEG_INFINITY, crate::pool::larger);
-                (i, LAMBDA * relevance - (1.0 - LAMBDA) * nearest)
+                (i, LAMBDA * card.relevance - (1.0 - LAMBDA) * nearest)
             })
             // The first of the highest: a later one replaces it only if strictly higher.
             .fold(None, |best: Option<(usize, f64)>, next| match best {
@@ -177,6 +209,7 @@ fn collapse<'p>(ranked: &[Shown<'p>], grid: &Grid, point: GridPoint) -> Vec<Card
             }
             None => cards.push(Card {
                 shown: member,
+                relevance: 1.0,
                 sidegrades: Vec::new(),
             }),
         }
@@ -214,7 +247,7 @@ fn gap(grid: &Grid, point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
 
 /// How alike two Builds are, from 0 to 1: the mean of their structural similarity (the
 /// share of their Build Signature's four fields they agree on, the key feats by their
-/// Jaccard index) and their behavioural similarity (the cosine of their AC sensitivity
+/// Jaccard index) and their behavioural similarity ([`shape`] of their AC sensitivity
 /// curves: the change in E from each AC to the next across the Lanes at `point`'s horizon,
 /// advantage state and resistance), so that a different shape across AC counts as
 /// different (ADR-0018). The two are weighted equally because ADR-0018 names both and ranks
@@ -238,7 +271,7 @@ pub(crate) fn similarity(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candi
         + same(x.weapon_style == y.weapon_style)
         + feats)
         / 4.0;
-    let behavioural = cosine(
+    let behavioural = shape(
         &sensitivity(a.e.lanes(grid, point)),
         &sensitivity(b.e.lanes(grid, point)),
     );
@@ -250,12 +283,27 @@ fn sensitivity(lanes: &[f64]) -> Vec<f64> {
     lanes.windows(2).map(|pair| pair[1] - pair[0]).collect()
 }
 
-/// The cosine of the angle between `a` and `b`: 1 if both are zero, 0 if only one is.
-fn cosine(a: &[f64], b: &[f64]) -> f64 {
+/// How alike the directions of `a` and `b` are, from 0 to 1: `1 − d / √2`, where `d` is
+/// the distance between them scaled to unit length, so curves at right angles or further
+/// apart share no shape (0). 1 if both are zero, 0 if only one is.
+///
+/// Not their cosine: every Build's E falls as AC rises, so the sensitivity curves of the
+/// fixture pack's Builds all point within a few degrees of each other, and their cosines
+/// sit between 0.990 and 0.9997, a near-constant that would only dilute the structural
+/// half. The distance spreads them about eight times wider (0.90 to 0.98), from the same
+/// angle.
+fn shape(a: &[f64], b: &[f64]) -> f64 {
     let dot = |u: &[f64], v: &[f64]| u.iter().zip(v).fold(0.0, |sum, (p, q)| sum + p * q);
     let (aa, bb) = (dot(a, a), dot(b, b));
     match (aa > 0.0, bb > 0.0) {
-        (true, true) => dot(a, b) / (aa.sqrt() * bb.sqrt()),
+        (true, true) => {
+            let cosine = dot(a, b) / (aa.sqrt() * bb.sqrt());
+            // |â − b̂|² = 2 − 2·cos, which rounding can take just below 0.
+            let squared = 2.0 - 2.0 * cosine;
+            let d = if squared > 0.0 { squared.sqrt() } else { 0.0 };
+            let alike = 1.0 - d / std::f64::consts::SQRT_2;
+            if alike > 0.0 { alike } else { 0.0 }
+        }
         (false, false) => 1.0,
         _ => 0.0,
     }

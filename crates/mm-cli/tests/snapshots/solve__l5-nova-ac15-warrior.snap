@@ -95,14 +95,12 @@ expression: ron
                 subclasses: [
                     "2024:subclass/test-warrior/test-vanguard|tst",
                 ],
-                weapon_style: [
-                    Heavy,
-                    TwoHanded,
-                ],
+                weapon_style: TwoHanded,
                 feats: [
                     "2024:feat/test-heavy-hitter|tst",
                 ],
             ),
+            relevance: 1.0,
             dpr: 27.545999999999996,
             by_ac: [
                 33.691,
@@ -263,14 +261,12 @@ expression: ron
                 subclasses: [
                     "2024:subclass/test-warrior/test-spellblade|tst",
                 ],
-                weapon_style: [
-                    Heavy,
-                    TwoHanded,
-                ],
+                weapon_style: TwoHanded,
                 feats: [
                     "2024:feat/test-heavy-hitter|tst",
                 ],
             ),
+            relevance: 0.872576780657809,
             dpr: 24.036,
             by_ac: [
                 29.731,
@@ -431,12 +427,10 @@ expression: ron
                 subclasses: [
                     "2024:subclass/test-warrior/test-vanguard|tst",
                 ],
-                weapon_style: [
-                    Heavy,
-                    TwoHanded,
-                ],
+                weapon_style: TwoHanded,
                 feats: [],
             ),
+            relevance: 0.8244391200174255,
             dpr: 22.709999999999997,
             by_ac: [
                 27.16,

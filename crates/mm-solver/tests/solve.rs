@@ -307,7 +307,7 @@ fn mmr_shows_another_class_ahead_of_another_subclass_with_more_e() {
     // The headline Query at level 4. In Lens order the Signature winners are the hexsworn
     // (E 14.10), the ancients (13.07), the hexsworn without Heavy Hitter (12.95) and the
     // warrior (12.82), all above the floor of 90% of #1. The warrior shares neither class
-    // nor subclass with #1, so MMR (λ 0.7) scores it 0.413 to the ancients' 0.387 and shows
+    // nor subclass with #1, so MMR (λ 0.7) scores it 0.426 to the ancients' 0.389 and shows
     // it second; the ancients follow it, ahead of the hexsworn without Heavy Hitter, which
     // shares #1's subclass (worked by hand from the four E rows).
     let pack = fixtures::pack::<TestRules>();
@@ -336,6 +336,40 @@ fn mmr_shows_another_class_ahead_of_another_subclass_with_more_e() {
     );
     let dpr: Vec<f64> = result.ranked.iter().map(|shown| shown.dpr).collect();
     assert!(dpr[1] < dpr[2], "the warrior is shown with less E: {dpr:?}");
+}
+
+#[test]
+fn a_build_shown_below_the_quality_floor_carries_its_relevance() {
+    // Worked from the CLI's figures. The near-duplicate Query's #2 and #3 (the spellblade,
+    // E 24.04, and the vanguard with Athlete, 22.71) are 87.3% and 82.4% of #1's 27.55:
+    // below the floor, so MMR chose neither, and they fill the list in Lens order. The
+    // headline Query's #2 and #3 (30.73 and 30.66 of 34.04) are 90.25% and 90.05%: MMR's.
+    let pack = fixtures::pack::<TestRules>();
+    for (name, below) in [
+        ("l5-nova-ac15-warrior", [false, true, true]),
+        ("l8-sustained-ac17", [false, false, false]),
+    ] {
+        let query = compilable(fixtures::query_under::<TestRules>(name));
+        let result = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
+        let got: Vec<bool> = (result.ranked.iter())
+            .map(|shown| shown.relevance < mm_solver::QUALITY_FLOOR)
+            .collect();
+        assert_eq!(
+            got,
+            below,
+            "{name}: {:?}",
+            result
+                .ranked
+                .iter()
+                .map(|s| s.relevance)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            result.ranked[0].relevance.to_bits(),
+            1.0_f64.to_bits(),
+            "{name}"
+        );
+    }
 }
 
 #[test]

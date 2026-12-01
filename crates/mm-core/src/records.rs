@@ -169,7 +169,7 @@ pub struct DiceTerm {
 }
 
 /// A weapon property that changes how a weapon is used. Melee Strength weapons only, for now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WeaponProperty {
     Heavy,
     /// Light. The extra attack it allows is not modelled yet.

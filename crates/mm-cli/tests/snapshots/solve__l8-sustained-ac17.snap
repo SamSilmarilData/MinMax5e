@@ -185,14 +185,12 @@ expression: ron
                 subclasses: [
                     "2024:subclass/test-crusader/test-hexsworn|tst",
                 ],
-                weapon_style: [
-                    Heavy,
-                    TwoHanded,
-                ],
+                weapon_style: TwoHanded,
                 feats: [
                     "2024:feat/test-heavy-hitter|tst",
                 ],
             ),
+            relevance: 1.0,
             dpr: 34.044976375704515,
             by_ac: [
                 44.73420549736676,
@@ -485,14 +483,12 @@ expression: ron
                 subclasses: [
                     "2024:subclass/test-crusader/test-ancients|tst",
                 ],
-                weapon_style: [
-                    Heavy,
-                    TwoHanded,
-                ],
+                weapon_style: TwoHanded,
                 feats: [
                     "2024:feat/test-heavy-hitter|tst",
                 ],
             ),
+            relevance: 0.9025417436698662,
             dpr: 30.727012341327754,
             by_ac: [
                 39.23697215739939,
@@ -700,12 +696,10 @@ expression: ron
                 subclasses: [
                     "2024:subclass/test-crusader/test-hexsworn|tst",
                 ],
-                weapon_style: [
-                    Heavy,
-                    TwoHanded,
-                ],
+                weapon_style: TwoHanded,
                 feats: [],
             ),
+            relevance: 0.900495962745299,
             dpr: 30.657363778080995,
             by_ac: [
                 39.181783266249006,

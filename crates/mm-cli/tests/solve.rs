@@ -182,6 +182,9 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
         // duelist is #1's Sidegrade.
         "    DPR-neutral alternatives:\n      species  2024:species/test-kin|tst\n",
         "    Sidegrades:\n      E 26.078  origin ",
+        // The spellblade, #2, fills the list from below the floor.
+        "#2  E 24.036  SD 7.146  p10 8.0  p50 21.0  p90 34.0  Floor 8.0\n    relevance  87.3% of \
+         #1, below the 90% Quality floor: shown to fill the list\n",
         "2024:feat/test-duelist|tst, 2024:feat/test-heavy-hitter|tst\n",
         "QueryFp ",
     ] {
