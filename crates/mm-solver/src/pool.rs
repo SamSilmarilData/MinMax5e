@@ -60,6 +60,14 @@ pub struct Candidate {
     pub signature: BuildSignature,
 }
 
+/// A Candidate as a Lens ranks it at a grid point ([`Pool::rank`]), with its regret under
+/// the Robust Lens; none under the Expected Lens.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ranking<'p> {
+    pub candidate: &'p Candidate,
+    pub regret: Option<f64>,
+}
+
 /// How the pool is ranked at a grid point (the module doc's "Lenses").
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Lens {
@@ -93,18 +101,24 @@ fn by_e(point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering {
         .then_with(|| a.build.cmp(&b.build))
 }
 
-impl Candidate {
-    /// This Candidate as the result shows it at `point`, with its `regret` under
-    /// the Lens, and no exact figures or Sidegrades yet: `snapshot` adds those.
-    pub(crate) fn shown(&self, point: GridPoint, regret: Option<f64>) -> Ranked {
+impl Ranking<'_> {
+    /// Its Candidate's E at `point`, a point of the pool's grid.
+    pub fn e(&self, point: GridPoint) -> f64 {
+        self.candidate.e.at(point)
+    }
+
+    /// Its Candidate as the result shows it at `point`, with its regret under the Lens,
+    /// and no exact figures or Sidegrades yet: `snapshot` adds those.
+    pub(crate) fn shown(&self, point: GridPoint) -> Ranked {
+        let candidate = self.candidate;
         Ranked {
-            build: self.build.clone(),
-            rows: self.rows.clone(),
-            signature: self.signature.clone(),
+            build: candidate.build.clone(),
+            rows: candidate.rows.clone(),
+            signature: candidate.signature.clone(),
             relevance: 1.0,
-            dpr: self.e.at(point),
-            by_ac: self.e.lanes(point).to_vec(),
-            regret,
+            dpr: candidate.e.at(point),
+            by_ac: candidate.e.lanes(point).to_vec(),
+            regret: self.regret,
             exact: None,
             sidegrades: Vec::new(),
         }
@@ -181,9 +195,14 @@ impl Pool {
     ///
     /// # Panics
     /// If a Robust range has an AC with no Lane.
-    pub fn rank(&self, point: GridPoint, lens: &Lens) -> Vec<(&Candidate, Option<f64>)> {
-        let mut ranked: Vec<(&Candidate, Option<f64>)> = match lens {
-            Lens::Expected => self.candidates.iter().map(|c| (c, None)).collect(),
+    pub fn rank(&self, point: GridPoint, lens: &Lens) -> Vec<Ranking<'_>> {
+        let mut ranked: Vec<Ranking<'_>> = match lens {
+            Lens::Expected => (self.candidates.iter())
+                .map(|candidate| Ranking {
+                    candidate,
+                    regret: None,
+                })
+                .collect(),
             Lens::Robust { acs } => {
                 let best: Vec<(i32, f64)> = acs
                     .clone()
@@ -198,22 +217,25 @@ impl Pool {
                     .collect();
                 self.candidates
                     .iter()
-                    .map(|c| {
+                    .map(|candidate| {
                         let regret = best
                             .iter()
-                            .map(|&(ac, best)| best - c.e.at(point.with_ac(ac)))
+                            .map(|&(ac, best)| best - candidate.e.at(point.with_ac(ac)))
                             .fold(f64::NEG_INFINITY, larger);
-                        (c, Some(regret))
+                        Ranking {
+                            candidate,
+                            regret: Some(regret),
+                        }
                     })
                     .collect()
             }
         };
-        ranked.sort_by(|(a, ra), (b, rb)| {
-            let regret = match (ra, rb) {
-                (Some(ra), Some(rb)) => ra.total_cmp(rb),
+        ranked.sort_by(|a, b| {
+            let regret = match (a.regret, b.regret) {
+                (Some(ra), Some(rb)) => ra.total_cmp(&rb),
                 _ => Ordering::Equal,
             };
-            regret.then_with(|| by_e(point, a, b))
+            regret.then_with(|| by_e(point, a.candidate, b.candidate))
         });
         ranked
     }

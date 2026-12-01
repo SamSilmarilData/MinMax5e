@@ -79,7 +79,7 @@ fn the_pool_ranks_brute_forces_top_20_at_every_grid_point_to_the_bit() {
                 .rank(point, &Lens::Expected)
                 .into_iter()
                 .take(20)
-                .map(|(candidate, _)| (&candidate.build, candidate.e.at(point)))
+                .map(|r| (&r.candidate.build, r.e(point)))
                 .collect();
             assert_eq!(got.len(), 20, "{name}, {point:?}");
             for (got, want) in got.iter().zip(&expected) {
@@ -93,7 +93,7 @@ fn the_pool_ranks_brute_forces_top_20_at_every_grid_point_to_the_bit() {
                 pool.rank(point, &Lens::Expected)
                     .iter()
                     .take(20)
-                    .any(|(c, _)| c.build == candidate.build)
+                    .any(|r| r.candidate.build == candidate.build)
             });
             assert!(
                 somewhere,
@@ -209,18 +209,18 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
     });
     let ranked = pool.rank(point, &options.lens);
     assert_eq!(ranked.len(), by_regret.len());
-    for ((candidate, got), (regret, dpr, build)) in ranked.iter().zip(&by_regret) {
-        assert_eq!(&candidate.build, *build);
-        assert_eq!(got.map(f64::to_bits), Some(regret.to_bits()));
-        assert_eq!(candidate.e.at(point).to_bits(), dpr.to_bits());
+    for (got, (regret, dpr, build)) in ranked.iter().zip(&by_regret) {
+        assert_eq!(&got.candidate.build, *build);
+        assert_eq!(got.regret.map(f64::to_bits), Some(regret.to_bits()));
+        assert_eq!(got.e(point).to_bits(), dpr.to_bits());
     }
     // Each shown Build carries its regret.
     for shown in &robust.ranked {
-        let (_, regret) = ranked
+        let got = ranked
             .iter()
-            .find(|(c, _)| c.build == shown.build)
+            .find(|r| r.candidate.build == shown.build)
             .expect("in the pool");
-        assert_eq!(shown.regret.map(f64::to_bits), regret.map(f64::to_bits));
+        assert_eq!(shown.regret.map(f64::to_bits), got.regret.map(f64::to_bits));
     }
     // Each shown Build's E row is its E across AC 10–25 at the Query's grid point.
     for shown in &robust.ranked {

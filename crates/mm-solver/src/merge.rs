@@ -289,7 +289,7 @@ pub fn merge(acc: &mut Merge, out: JobOut, chunk_ix: usize) {
 pub fn finalists(acc: &Merge) -> Job {
     Job::Exact {
         finalists: (acc.shown().into_iter())
-            .map(|card| card.shown.0.build.clone())
+            .map(|card| card.shown.candidate.build.clone())
             .collect(),
     }
 }
@@ -298,8 +298,8 @@ impl Merge {
     /// The Candidates the result shows, in order, each with its regret under the Lens and
     /// its Sidegrades.
     fn shown(&self) -> Vec<Card<'_>> {
-        let ranked = self.pool.rank(self.pool.grid().query_point(), &self.lens);
-        diversify(&ranked, self.pool.grid().query_point(), self.top)
+        let point = self.pool.grid().query_point();
+        diversify(&self.pool.rank(point, &self.lens), point, self.top)
     }
 }
 
@@ -318,20 +318,19 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
                  relevance,
                  sidegrades,
              }| {
-                let (candidate, regret) = shown;
-                let exact = acc.exact.get(&candidate.build).cloned();
+                let exact = acc.exact.get(&shown.candidate.build).cloned();
                 let sidegrades = (sidegrades.into_iter())
-                    .map(|(sidegrade, regret)| Sidegrade {
-                        build: sidegrade.build.clone(),
-                        dpr: sidegrade.e.at(point),
-                        regret,
+                    .map(|sidegrade| Sidegrade {
+                        build: sidegrade.candidate.build.clone(),
+                        dpr: sidegrade.e(point),
+                        regret: sidegrade.regret,
                     })
                     .collect();
                 Ranked {
                     relevance,
                     exact,
                     sidegrades,
-                    ..candidate.shown(point, regret)
+                    ..shown.shown(point)
                 }
             },
         )
@@ -340,7 +339,7 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
         .pool
         .rank(point, &Expected)
         .get(acc.top - 1)
-        .map_or(f64::NEG_INFINITY, |(kth, _)| kth.e.at(point));
+        .map_or(f64::NEG_INFINITY, |kth| kth.e(point));
     let unexplored = acc.unexplored;
     let optimality = if unexplored.kits == 0 || unexplored.bound < incumbent {
         Optimality::Proven

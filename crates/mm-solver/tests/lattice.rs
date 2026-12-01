@@ -202,9 +202,9 @@ proptest! {
         let ranked = pool.rank(point, &Lens::Expected);
         let got: Vec<_> = ranked.iter().take(top).collect();
         prop_assert_eq!(got.len(), expected.len().min(top));
-        for ((got, _), want) in got.iter().zip(&expected) {
-            prop_assert_eq!(&got.build, &want.build);
-            prop_assert_eq!(got.e.at(point).to_bits(), want.dpr(&query).to_bits());
+        for (got, want) in got.iter().zip(&expected) {
+            prop_assert_eq!(&got.candidate.build, &want.build);
+            prop_assert_eq!(got.e(point).to_bits(), want.dpr(&query).to_bits());
         }
     }
 }

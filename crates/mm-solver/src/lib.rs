@@ -59,7 +59,7 @@ pub use merge::{
     Counters, Exact, Finalist, Merge, Optimality, Ranked, Sidegrade, Slack, SolveResult, Work,
     finalists, merge, snapshot,
 };
-pub use pool::{Candidate, Lens, Pool};
+pub use pool::{Candidate, Lens, Pool, Ranking};
 
 /// Solves `query` on `pack` under `options` on the `Inline` executor: plans it, runs each
 /// Job in plan order and merges each result in that order.

@@ -38,9 +38,9 @@ fn assert_top_3_is_brute_forces(pack: &Pack<TestRules>, query: &Query, what: &st
         .collect();
     assert_eq!(top.len(), 3, "{what}");
     assert_eq!(solved.optimality, Optimality::Proven, "{what}");
-    for ((got, _), want) in top.iter().zip(&expected) {
-        assert_eq!(got.build, want.build, "{what}");
-        let e = got.e.at(point);
+    for (got, want) in top.iter().zip(&expected) {
+        assert_eq!(got.candidate.build, want.build, "{what}");
+        let e = got.e(point);
         assert_eq!(e.to_bits(), want.dpr(query).to_bits(), "{what}");
     }
     assert_eq!(solved.ranked[0].build, expected[0].build, "{what}");
@@ -357,7 +357,7 @@ fn each_shown_build_is_the_best_of_its_build_signature_and_no_two_share_one() {
             let ranked = pool.rank(pool.grid().query_point(), &lens);
             assert_eq!(result.ranked.len(), 3, "{name}, {lens:?}");
             assert_eq!(
-                result.ranked[0].build, ranked[0].0.build,
+                result.ranked[0].build, ranked[0].candidate.build,
                 "{name}, {lens:?}"
             );
             let mut seen = Vec::new();
@@ -366,9 +366,9 @@ fn each_shown_build_is_the_best_of_its_build_signature_and_no_two_share_one() {
                 seen.push(&shown.signature);
                 let best = ranked
                     .iter()
-                    .find(|(c, _)| c.signature == shown.signature)
+                    .find(|r| r.candidate.signature == shown.signature)
                     .expect("its signature is in the pool");
-                assert_eq!(best.0.build, shown.build, "{name}, {lens:?}");
+                assert_eq!(best.candidate.build, shown.build, "{name}, {lens:?}");
             }
         }
     }
@@ -458,7 +458,7 @@ fn a_collapsed_build_within_a_tenth_of_its_card_is_its_sidegrade() {
         .rank(pool.grid().query_point(), &Lens::Expected)
         .into_iter()
         .take(3)
-        .map(|(candidate, _)| candidate.build.clone())
+        .map(|r| r.candidate.build.clone())
         .collect();
     let first = &result.ranked[0];
     assert_eq!(first.build, unpruned[0]);
