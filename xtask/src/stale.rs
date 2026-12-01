@@ -18,6 +18,12 @@
 //! ticket can state what a diff made untrue, as #92's on #95 and #96 did after #94. Closed
 //! issues are the record and are not searched.
 //!
+//! A phrase found inside a longer word (`Merge::incumbent` in `Merge::incumbents`) is still
+//! reported, since a plural or a longer form of the old wording can be stale too, and the
+//! report names the word it sits in, so a new name that merely starts with the old one
+//! reads as such (#102). A word here is a run of letters, digits and `_`; only an end of
+//! the phrase that is itself a word character can sit inside a longer word.
+//!
 //! A file that is not UTF-8, or holds a NUL byte, is not text and is skipped. Matching is
 //! case-sensitive. A wrap inside a word, or at other markup (a `>` quote, a `-` list
 //! marker), is not folded.
@@ -126,13 +132,41 @@ fn search(report: &mut Report<Check>, phrases: &[String], at: &str, contents: &[
     for phrase in phrases {
         for (start, _) in text.joined.match_indices(phrase.as_str()) {
             let index = text.line_at(start);
+            let word = within(&text.joined, start, start + phrase.len());
+            let suffix = if word == phrase {
+                String::new()
+            } else {
+                format!(" within \"{word}\"")
+            };
             report.push(Check::Stale.problem(
                 at_line(at, index),
-                format!("\"{phrase}\": {}", text.lines[index].trim()),
+                format!("\"{phrase}\"{suffix}: {}", text.lines[index].trim()),
             ));
         }
     }
     true
+}
+
+/// The match `start..end` of `joined`, widened at each end across the word it continues:
+/// at an end where the match ends in a word character and the text goes on with more.
+fn within(joined: &str, start: usize, end: usize) -> &str {
+    let word_char = |c: char| c.is_alphanumeric() || c == '_';
+    let (before, after) = (&joined[..start], &joined[end..]);
+    let start = if before.chars().next_back().is_some_and(word_char)
+        && joined[start..].chars().next().is_some_and(word_char)
+    {
+        before.trim_end_matches(word_char).len()
+    } else {
+        start
+    };
+    let end = if after.chars().next().is_some_and(word_char)
+        && joined[..end].chars().next_back().is_some_and(word_char)
+    {
+        joined.len() - after.trim_start_matches(word_char).len()
+    } else {
+        end
+    };
+    &joined[start..end]
 }
 
 /// The open issues, from `gh` run at `root` or from a file.
