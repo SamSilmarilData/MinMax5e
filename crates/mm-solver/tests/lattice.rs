@@ -9,9 +9,7 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use mm_core::kind;
-use mm_core::query::Mode;
-use mm_core::{AbilityScores, Build, ContentId, Query, RulingSet};
+use mm_core::{Build, ContentId, Query, RulingSet};
 use mm_load::Pack;
 use mm_solver::Options;
 use mm_solver::lattice::{Lattice, lattice};
@@ -21,7 +19,10 @@ use mm_testkit::{brute_force, fixtures};
 use proptest::prelude::*;
 
 mod common;
+#[path = "common/subsets.rs"]
+mod subsets;
 use common::{compilable, id};
+use subsets::queries_on_subsets;
 
 /// The fixture Queries, and variants that reach other levels and the require and forbid
 /// filters.
@@ -128,77 +129,6 @@ fn pruning_drops_entries_but_not_the_top_k() {
     let whole = built(&pack, &headline, &options(false, 3)).entries.len();
     let pruned = built(&pack, &headline, &options(true, 3)).entries.len();
     assert!(pruned < whole, "{pruned} of {whole}");
-}
-
-/// Content a generated Query may forbid or require: every species, feat, weapon, class
-/// and subclass of the pack.
-fn content(pack: &Pack<TestRules>) -> Vec<ContentId> {
-    let mut all: Vec<ContentId> = Vec::new();
-    all.extend(
-        pack.features_defs::<kind::Species>()
-            .iter()
-            .map(|d| d.record.id.clone()),
-    );
-    all.extend(
-        pack.features_defs::<kind::Feat>()
-            .iter()
-            .map(|d| d.record.id.clone()),
-    );
-    all.extend(pack.weapons().iter().map(|w| w.id.clone()));
-    all.extend(pack.classes().iter().map(|d| d.record.id.clone()));
-    all.extend(pack.subclasses().iter().map(|d| d.record.id.clone()));
-    all
-}
-
-/// A Query on a random part of the fixture pack: what it forbids is left out of the pack,
-/// at a random level, grid point and set of base arrays.
-fn queries_on_subsets() -> impl Strategy<Value = (Query, usize)> {
-    let pack = fixtures::pack::<TestRules>();
-    let content = content(&pack);
-    // Arrays that differ in Str alone fill the skyline's windows: the dominance it prunes
-    // by is between scores that agree everywhere else.
-    let arrays: Vec<AbilityScores> = (8..=18)
-        .flat_map(|str| {
-            [
-                AbilityScores {
-                    str,
-                    dex: 13,
-                    con: 14,
-                    int: 8,
-                    wis: 12,
-                    cha: 10,
-                },
-                AbilityScores {
-                    str,
-                    dex: 15,
-                    con: 14,
-                    int: 10,
-                    wis: 13,
-                    cha: 8,
-                },
-            ]
-        })
-        .collect();
-    let n = content.len();
-    (
-        1..=8u8,
-        proptest::sample::subsequence(content.clone(), 0..=n),
-        proptest::sample::subsequence(content, 0..=1),
-        proptest::sample::subsequence(arrays, 1..=8),
-        prop_oneof![Just(Mode::Nova), Just(Mode::Sustained)],
-        10..=25i32,
-        1..=40usize,
-    )
-        .prop_map(|(level, forbid, require, base_arrays, mode, ac, top)| {
-            let mut query = fixtures::query_under::<TestRules>("l8-sustained-ac17");
-            query.level = level;
-            query.forbid = forbid;
-            query.require = require;
-            query.base_arrays = base_arrays;
-            query.mode = mode;
-            query.assumptions.encounter_profile.target_ac = ac;
-            (compilable(query), top)
-        })
 }
 
 proptest! {

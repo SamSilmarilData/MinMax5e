@@ -3,8 +3,8 @@
 //!
 //! - `mm-cli solve [query.ron] [--level] [--class] [--mode nova|sustained] [--ac] [--hp]
 //!   [--adv dis|none|adv] [--resist [on|off]] [--require <id>]… [--forbid <id>]… [--top K]
-//!   [--rulings <file.ron>] [--pack-dir <dir>]… [--format text|ron]`: its defaults are in
-//!   the `solve` module's doc.
+//!   [--budget <kits>] [--rulings <file.ron>] [--pack-dir <dir>]… [--format text|ron]`: its
+//!   defaults are in the `solve` module's doc.
 //! - `mm-cli evaluate <build.ron> [--assumptions <file.ron>] [--ac <AC>] [--hp <HP>]
 //!   [--nova-rounds <N>] [--mode nova|sustained|both] [--rulings <file.ron>]
 //!   [--pack-dir <dir>]… [--format text|ron]`

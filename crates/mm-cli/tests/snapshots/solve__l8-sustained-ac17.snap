@@ -582,4 +582,5 @@ expression: ron
             },
         ),
     ],
+    optimality: Proven,
 )

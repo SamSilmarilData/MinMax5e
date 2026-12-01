@@ -340,6 +340,8 @@ The tape is cheap (≈2–340 µs per kit), but B&B needs bounds that are cheape
 
 Tightening bounds is the main open tuning knob once real content exists (spike S2′).
 
+> *Amended 2026-12-01 ([#101](https://github.com/SamSilmarilData/MinMax5e/issues/101#issuecomment-7308806755)):* S3 bounds each compiled kit, not each factor: `mm_solver::bound(&CombatKit, &Query)`, per Lane of the Query's mode, without a Tape. `plan` already compiles each joined row's least Build to merge equal kits (§5.2's amendment), so a factor-level bound would save no compile. With a whole Build no ability increase is left, so the accuracy relaxation is the roll mode: each attack at the better of normal and advantage odds where a hit can grant advantage. Until the pool covers the Encounter grid (#102), pruning compares at the Query's grid point only. The relaxations and why each holds are in [`crates/mm-solver/src/bound.rs`](../crates/mm-solver/src/bound.rs)'s module doc.
+
 ### 5.4 Curves (ADR-0016)
 
 The level-DAG DP reuses the factor tables per level. A DP state is a lattice entry plus the path-relevant columns (starting class, feat set). Per-level values come from that level's pool. V\*\_L frontiers are cached by fingerprint (ADR-0038, ADR-0052).
@@ -381,6 +383,8 @@ pub enum Job {
 > *Amended 2026-12-01 ([#99](https://github.com/SamSilmarilData/MinMax5e/issues/99#issuecomment-7294982808)):* S1 builds the sketch above with these differences, recorded in ADR-0050's amendment of this date: `plan` also takes `Options` (Job size, top K, Ruling Set); `run_job` takes `&mut SolveCtx` and no hint until S3's bounds; `chunk_ix` is a `usize`; `snapshot` returns a `SolveResult`; and the one `Job` variant is `Screen { builds }`, a block of Builds, until S2's join gives kits for `Screen { shape, kits }` to range over.
 
 > *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* S2 gives the `Job` variant as `Screen { entries }`, kit lattice entries in canonical Build order, rather than `Screen { shape, kits }`: `plan` runs the join and merges equal kits itself, so there are no `Join` Jobs and no shape affinity yet (ADR-0050's amendment of this date).
+
+> *Amended 2026-12-01 ([#101](https://github.com/SamSilmarilData/MinMax5e/issues/101#issuecomment-7308806755)):* S3 gives `run_job` its hint as an `f64`, the K-th best E merged so far, rather than an `&Incumbent`; each entry of a Screen Job carries its bound, and `plan` orders them by bound, then canonical Build; `Merge::new` takes the plan, whose `unexplored` field records what a budget left out, and `SolveResult` carries the `Optimality`. ADR-0050's amendment of this date has the details.
 
 ### 6.2 Executors [measured where stated]
 
