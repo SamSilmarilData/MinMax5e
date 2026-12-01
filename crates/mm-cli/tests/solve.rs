@@ -41,6 +41,23 @@ struct Shown {
     dpr: f64,
 }
 
+/// `solve --format ron`'s output split into the result as the result goldens hold it, and
+/// the S2′ counters, the last field, as their own snapshot holds them (ADR-0050: the
+/// result is an executor's outcome and the counters its trajectory).
+fn result_and_counters(ron: &str) -> (String, String) {
+    let (result, counters) = ron
+        .split_once("\n    counters: ")
+        .expect("the counters are the last field");
+    let counters = counters
+        .strip_suffix(",\n)\n")
+        .expect("the counters close the output");
+    // Nested one level in, each line of the counters after the first is indented by 4.
+    let counters: Vec<&str> = (counters.lines())
+        .map(|line| line.strip_prefix("    ").unwrap_or(line))
+        .collect();
+    (format!("{result}\n)\n"), counters.join("\n") + "\n")
+}
+
 fn solved(ron: &str) -> Solved {
     ron::Options::default()
         .from_str(ron)
@@ -84,8 +101,18 @@ fn each_fixture_querys_result_is_snapshotted_and_keeps_brute_forces_number_1() {
     // the duelist is #1's Sidegrade. The headline Query's #1 is unchanged.
     for name in fixtures::queries() {
         let ron = stdout_of(&solve(&[&query_path(&name), "--format", "ron"]));
-        insta::assert_snapshot!(name.clone(), ron);
+        let (result, _) = result_and_counters(&ron);
+        insta::assert_snapshot!(name.clone(), result);
         assert_brute_forces(&fixtures::query(&name), &solved(&ron).ranked, &name);
+    }
+}
+
+#[test]
+fn each_fixture_querys_s2_counters_are_snapshotted_apart_from_its_result() {
+    for name in fixtures::queries() {
+        let ron = stdout_of(&solve(&[&query_path(&name), "--format", "ron"]));
+        let (_, counters) = result_and_counters(&ron);
+        insta::assert_snapshot!(format!("{name}-counters"), counters);
     }
 }
 
@@ -186,6 +213,17 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
         "#2  E 24.036  SD 7.146  p10 8.0  p50 21.0  p90 34.0  Floor 8.0\n    relevance  87.3% of \
          #1, below the 90% Quality floor: shown to fill the list\n",
         "2024:feat/test-duelist|tst, 2024:feat/test-heavy-hitter|tst\n",
+        // The counters follow the Optimality line; the time is read by no test.
+        "\nOptimality: proven optimal\nS2′ counters for the Partition (Inline executor):\n    \
+         lattice    ",
+        " distinct kits, ",
+        " Kit Shapes, ",
+        " origin-and-feats rows the skyline dropped\n    screened   ",
+        "\n    slack      at the Query's grid point, least ",
+        "\n    Tape       ",
+        " nodes × Lanes read\n    pool       ",
+        " Candidates of at most 5760\n    exact      3 finalists\n",
+        "\nWall-clock: ",
         "QueryFp ",
     ] {
         assert!(text.contains(line), "{line:?} missing from:\n{text}");

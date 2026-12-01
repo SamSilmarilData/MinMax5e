@@ -46,14 +46,14 @@ pub(crate) struct OriginKey {
 type Start = (BackgroundKey, AbilityScores);
 
 /// The origin-and-feats factor table for a class with `slots` (its feat slots up to the
-/// Query's level). With `k`, each step keeps only the values fewer than `k` others
-/// dominate.
+/// Query's level), and how many rows the skyline dropped. With `k`, each step keeps only
+/// the values fewer than `k` others dominate.
 pub(crate) fn origins<R: Ruleset>(
     pack: &Pack<R>,
     projector: &mut Projector<'_>,
     slots: &[FeatSlot],
     k: Option<usize>,
-) -> Table<OriginKey, OriginAndFeats> {
+) -> (Table<OriginKey, OriginAndFeats>, usize) {
     let feats: Vec<&FeatRecord> = pack
         .features_defs::<kind::Feat>()
         .iter()
@@ -62,7 +62,9 @@ pub(crate) fn origins<R: Ruleset>(
         .collect();
     let mut starts: Vec<(Start, BTreeSet<(ContentId, ContentId)>)> =
         starts(pack, projector, slots, &feats).into_iter().collect();
+    let mut dropped = 0;
     if let Some(k) = k {
+        let before = starts.len();
         // Str is compared as a score, parity included: an odd Str keeps its option value
         // for a half-feat to come.
         let headroom = str_headroom(slots, &feats);
@@ -77,23 +79,27 @@ pub(crate) fn origins<R: Ruleset>(
             |((_, scores), _)| scores.str,
             |low, high| skyline::strictly_above(low, high, headroom),
         );
+        dropped += before - starts.len();
     }
     let table = with_feats(pack, projector, slots, &feats, starts);
-    match k {
-        Some(k) => skyline::top_k(
-            table.into_iter().collect(),
-            k,
-            |(key, _)| OriginKey {
-                str_modifier: 0,
-                ..key.clone()
-            },
-            |(key, _)| key.str_modifier,
-            |low, high| low < high,
-        )
-        .into_iter()
-        .collect(),
-        None => table,
-    }
+    let Some(k) = k else {
+        return (table, dropped);
+    };
+    let before = table.len();
+    let kept: Table<OriginKey, OriginAndFeats> = skyline::top_k(
+        table.into_iter().collect(),
+        k,
+        |(key, _)| OriginKey {
+            str_modifier: 0,
+            ..key.clone()
+        },
+        |(key, _)| key.str_modifier,
+        |low, high| low < high,
+    )
+    .into_iter()
+    .collect();
+    dropped += before - kept.len();
+    (kept, dropped)
 }
 
 /// Each of `starts` with every legal choice of `feats` in `slots`, by the projection of

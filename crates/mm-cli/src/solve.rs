@@ -25,7 +25,10 @@
 //! same kit), and its Sidegrades: the Builds of its signature within a tenth of it. A Build
 //! shown below the Quality floor, only to fill the list, says so with its relevance. The
 //! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
-//! Solve short, the Optimality gap.
+//! Solve short, the Optimality gap; then the S2′ counters ([`mm_solver::Counters`]), with
+//! the bound slack at the Query's grid point, and the wall-clock time, which is advisory:
+//! no test reads it, and `--format ron` leaves it out (ADR-0050). `--format ron` prints the
+//! result, then the counters as its last field, `counters`.
 //!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
@@ -35,6 +38,7 @@ use std::fmt::Write as _;
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
@@ -45,7 +49,8 @@ use mm_core::{
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{ClassPick, OriginAndFeats};
-use mm_solver::{Exact, Lens, Optimality, Options, QUALITY_FLOOR, Ranked, SolveResult};
+use mm_solver::{Counters, Exact, Lens, Optimality, Options, QUALITY_FLOOR, Ranked, SolveResult};
+use serde::Serialize;
 
 use crate::{Format, load_pack, read_rulings};
 
@@ -188,16 +193,39 @@ pub fn solve(args: &SolveArgs) -> Result<String> {
         ..Options::default()
     };
     let pack = load_pack::<Rules2024>(&args.pack_dirs)?;
-    let result = mm_solver::solve(&pack, &query, &options).context("solving the Query")?;
+    let started = Instant::now();
+    let (result, counters) =
+        mm_solver::solve_with_counters(&pack, &query, &options).context("solving the Query")?;
+    let elapsed = started.elapsed();
     match args.format {
-        Format::Text => Ok(render_text(&query, &options.lens, &result)),
+        Format::Text => Ok(render_text(
+            &query,
+            &options.lens,
+            &result,
+            &counters,
+            elapsed,
+        )),
         Format::Ron => {
-            let mut ron = ron::ser::to_string_pretty(&result, ron::ser::PrettyConfig::default())
+            let printed = Printed {
+                ranked: &result.ranked,
+                optimality: result.optimality,
+                counters: &counters,
+            };
+            let mut ron = ron::ser::to_string_pretty(&printed, ron::ser::PrettyConfig::default())
                 .context("serialising the Solve's result")?;
             ron.push('\n');
             Ok(ron)
         }
     }
+}
+
+/// What `--format ron` prints: the result, as [`SolveResult`] serialises it, and the S2′
+/// counters last, so a test can snapshot each apart.
+#[derive(Serialize)]
+struct Printed<'a> {
+    ranked: &'a [Ranked],
+    optimality: Optimality,
+    counters: &'a Counters,
 }
 
 /// The Query file, or the defaults, with the flags on top.
@@ -280,7 +308,13 @@ fn defaults(level: u8, ac: Option<i32>, hp: Option<NonZeroU32>) -> Result<Query>
     })
 }
 
-fn render_text(query: &Query, lens: &Lens, result: &SolveResult) -> String {
+fn render_text(
+    query: &Query,
+    lens: &Lens,
+    result: &SolveResult,
+    counters: &Counters,
+    elapsed: Duration,
+) -> String {
     let mut out = String::new();
     let class = query
         .class
@@ -347,8 +381,55 @@ fn render_text(query: &Query, lens: &Lens, result: &SolveResult) -> String {
         ),
         Optimality::BestFound { .. } => writeln!(out, "Optimality: best found, gap unbounded"),
     };
+    render_counters(&mut out, counters);
+    let _ = writeln!(
+        out,
+        "Wall-clock: {:.1} ms (advisory: timings vary by machine and run)",
+        elapsed.as_secs_f64() * 1000.0
+    );
     let _ = writeln!(out, "QueryFp {}", query.fp());
     out
+}
+
+/// The S2′ counters, one line a kind.
+fn render_counters(out: &mut String, counters: &Counters) {
+    let Counters {
+        lattice,
+        work,
+        pool,
+        capacity,
+    } = counters;
+    let _ = writeln!(out, "S2′ counters for the Partition (Inline executor):");
+    let _ = writeln!(
+        out,
+        "    lattice    {} distinct kits, {} Kit Shapes, {} origin-and-feats rows the skyline \
+         dropped",
+        lattice.kits, lattice.shapes, lattice.dropped
+    );
+    let ratio = counters.prune_ratio().map_or_else(
+        || "none planned".to_owned(),
+        |r| format!("{:.1}%", r * 100.0),
+    );
+    let _ = writeln!(
+        out,
+        "    screened   {} kits, pruned {} (prune ratio {ratio}), unexplored {}",
+        work.screened, work.pruned, work.unexplored
+    );
+    let _ = if work.screened == 0 {
+        writeln!(out, "    slack      none: no kit screened")
+    } else {
+        writeln!(
+            out,
+            "    slack      at the Query's grid point, least {:.3}, largest {:.3}",
+            work.slack.least, work.slack.most
+        )
+    };
+    let _ = writeln!(out, "    Tape       {} nodes × Lanes read", work.node_lanes);
+    let _ = writeln!(
+        out,
+        "    pool       {pool} Candidates of at most {capacity}"
+    );
+    let _ = writeln!(out, "    exact      {} finalists", work.exact);
 }
 
 /// One shown Build: its figures, its choices and the Rulings it read.
