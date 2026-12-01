@@ -2,7 +2,8 @@
 # hashes (ADR-0050). Each entry is run by `mm-testkit`'s `xhash-jobs`
 # (crates/mm-testkit/src/bin/xhash-jobs.rs); the results must hash alike on both targets.
 #
-# A [[build]] is a Screen Job of one fixture Build, run for Nova and then Sustained DPR on
+# A [[build]] is a Screen Job of one fixture Build and then the Exact Job of it, which gives
+# its SD, Reliability Band and Rulings read, run for Nova and then Sustained DPR on
 # the fixture pack under the Ruleset its Content IDs name (`TestRules` for a test-only
 # Build). Every Build under crates/mm-testkit/fixtures/ (every .ron file in a builds/
 # directory, test-only/builds/ included) must be listed here, as a [[build]] or as an
@@ -20,7 +21,8 @@
 # Build's level, and `ac` and `hp` override the `assumptions` file; without
 # `rulings`, every Ruling takes its default.
 #
-# A [[query]] is every Job of a fixture Query's plan:
+# A [[query]] is every Job of a fixture Query's plan, and then the Exact Job of the
+# finalists its result shows:
 #
 #   [[query]]
 #   path = "crates/mm-testkit/fixtures/queries/<name>.ron"

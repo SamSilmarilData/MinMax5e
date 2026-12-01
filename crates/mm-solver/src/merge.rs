@@ -163,8 +163,9 @@ impl Work {
 }
 
 /// The results merged so far: the Candidate pool they make, how many Jobs' results they
-/// hold, the work done, and what the plan's budget left out; and what the result shows,
-/// the top K at the Query's grid point by the Lens.
+/// hold, the work done, what the plan's budget left out, and the finalists' exact figures;
+/// and what the result shows, the Lens's ranking at the Query's grid point re-ranked for
+/// diversity, K Builds.
 #[derive(Debug, Clone)]
 pub struct Merge {
     top: usize,
@@ -212,7 +213,9 @@ impl Merge {
     }
 }
 
-/// Folds `out`, the result of the plan's Job `chunk_ix`, into `acc`.
+/// Folds `out`, the result of Job `chunk_ix`, into `acc`: one of the plan's Jobs, in plan
+/// order, or the Exact Job of the finalists ([`finalists`]), last, at `chunk_ix` equal to
+/// the number of the plan's Jobs.
 ///
 /// # Panics
 /// Unless Jobs are merged in chunk order, each once: `chunk_ix` must be the number of Jobs
@@ -264,7 +267,11 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
                     regret,
                 })
                 .collect();
-            candidate.shown(grid, point, regret, exact, sidegrades)
+            Ranked {
+                exact,
+                sidegrades,
+                ..candidate.shown(grid, point, regret)
+            }
         })
         .collect();
     let incumbent = acc

@@ -88,13 +88,16 @@ fn is_key<R: Ruleset>(pack: &Pack<R>, feat: &ContentId) -> bool {
 }
 
 /// MMR's weight on relevance against similarity to the Builds already shown (research 05
-/// §5).
+/// §5's value). Unpinned: no Query of the fixture pack yet decides between nearby values.
 const LAMBDA: f64 = 0.7;
 /// The quality floor: the least relevance, as a fraction of the Lens's #1, at which MMR
-/// may promote a Build for being different (research 05 §5).
+/// may promote a Build for being different (research 05 §5's value). It bounds what
+/// diversity may promote, not what is shown: see [`diversify`]'s fill.
 const FLOOR: f64 = 0.9;
 /// How far behind a shown Build, as a fraction of its E, a collapsed Build of its
-/// signature may fall and still be listed as its Sidegrade.
+/// signature may fall and still be listed as its Sidegrade. It is the floor's tenth, so
+/// a Sidegrade is a Build that would clear the floor against its own card: one MMR would
+/// have been allowed to show, had its signature been new.
 const SIDEGRADE: f64 = 0.1;
 
 /// A shown Build: the Candidate the result shows, and its regret under the Lens.
@@ -117,6 +120,10 @@ pub(crate) struct Card<'p> {
 ///    goes to the first in Lens order.
 /// 3. **Fill:** if fewer than `top` winners clear the floor, the rest follow in Lens
 ///    order, so a Solve shows `top` Builds whenever the pool holds `top` signatures.
+///    Research 05 §5 has the floor reject a Build outright, "so diversity never shows
+///    junk"; here it stops diversity from promoting a weak Build over a stronger one,
+///    and a Build below it is shown only where the Lens itself ranks it next among the
+///    signatures, as the K real options spec #89 asks for (story 26).
 ///
 /// A winner's relevance ([`relevance`]) is how close it comes to the Lens's #1, so the #1
 /// has relevance 1, and diversity never changes it.
@@ -163,7 +170,8 @@ fn collapse<'p>(ranked: &[Shown<'p>], grid: &Grid, point: GridPoint) -> Vec<Card
         let signature = &member.0.signature;
         match cards.iter_mut().find(|c| &c.shown.0.signature == signature) {
             Some(card) => {
-                if gap(grid, point, card.shown, member) <= SIDEGRADE * e(grid, point, card.shown) {
+                if gap(grid, point, card.shown, member) <= SIDEGRADE * e_at(grid, point, card.shown)
+                {
                     card.sidegrades.push(member);
                 }
             }
@@ -180,7 +188,7 @@ fn collapse<'p>(ranked: &[Shown<'p>], grid: &Grid, point: GridPoint) -> Vec<Card
 /// #1's E at `point` and the gap is how far `candidate` falls behind it under the Lens. If
 /// E₁ is not above 0, 1 for no gap and 0 otherwise.
 fn relevance(grid: &Grid, point: GridPoint, first: Shown<'_>, candidate: Shown<'_>) -> f64 {
-    let (e1, gap) = (e(grid, point, first), gap(grid, point, first, candidate));
+    let (e1, gap) = (e_at(grid, point, first), gap(grid, point, first, candidate));
     if e1 > 0.0 {
         1.0 - gap / e1
     } else if gap > 0.0 {
@@ -191,7 +199,7 @@ fn relevance(grid: &Grid, point: GridPoint, first: Shown<'_>, candidate: Shown<'
 }
 
 /// A shown Build's E at `point`.
-fn e(grid: &Grid, point: GridPoint, shown: Shown<'_>) -> f64 {
+fn e_at(grid: &Grid, point: GridPoint, shown: Shown<'_>) -> f64 {
     shown.0.e.at(grid, point)
 }
 
@@ -200,7 +208,7 @@ fn e(grid: &Grid, point: GridPoint, shown: Shown<'_>) -> f64 {
 fn gap(grid: &Grid, point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
     match (a.1, b.1) {
         (Some(regret_a), Some(regret_b)) => regret_b - regret_a,
-        _ => e(grid, point, a) - e(grid, point, b),
+        _ => e_at(grid, point, a) - e_at(grid, point, b),
     }
 }
 
@@ -209,7 +217,8 @@ fn gap(grid: &Grid, point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
 /// Jaccard index) and their behavioural similarity (the cosine of their AC sensitivity
 /// curves: the change in E from each AC to the next across the Lanes at `point`'s horizon,
 /// advantage state and resistance), so that a different shape across AC counts as
-/// different (ADR-0018).
+/// different (ADR-0018). The two are weighted equally because ADR-0018 names both and ranks
+/// neither; the weight is unpinned, like [`LAMBDA`].
 pub(crate) fn similarity(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candidate) -> f64 {
     let (x, y) = (&a.signature, &b.signature);
     let same = |equal: bool| if equal { 1.0 } else { 0.0 };
