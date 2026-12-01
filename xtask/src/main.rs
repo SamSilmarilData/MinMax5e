@@ -142,6 +142,10 @@ enum Command {
         /// Look at the commits since the merge base of this revision and HEAD.
         #[arg(long, default_value = "main")]
         base: String,
+        /// Print each amendment's URL and reason, to link from the first commit, and check
+        /// nothing.
+        #[arg(long)]
+        list: bool,
     },
     /// Check that the staged changes touch no proptest seed file the commit message does not
     /// name: the `commit-msg` hook's guard.
@@ -227,11 +231,13 @@ fn main() -> ExitCode {
             issue,
             issue_json,
             base,
+            list,
         } => amendments::run(
             &root.unwrap_or_else(repo_root),
             &base,
             issue,
             issue_json.as_ref(),
+            list,
         ),
         Command::ProptestSeeds { root, message_file } => {
             proptest_seeds::run(&root.unwrap_or_else(repo_root), &message_file)

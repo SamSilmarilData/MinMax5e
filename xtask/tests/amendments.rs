@@ -74,6 +74,17 @@ fn a_heads_up_from_another_ticket_is_an_amendment_too() {
 }
 
 #[test]
+fn an_amendment_with_no_reason_in_brackets_needs_a_link_too() {
+    let tree = branch(&["work"]);
+    let comments = [(1, "*Amended 2026-11-30:* what.")];
+    amendments(&tree, &comments, &[]).assert_fails_with(&[&format!("{URL}1: [unlinked]")]);
+    let listed = amendments(&tree, &comments, &["--list"])
+        .assert_ok()
+        .stdout();
+    assert_eq!(listed, format!("{URL}1\n"));
+}
+
+#[test]
 fn a_comment_that_is_not_an_amendment_needs_no_link() {
     let tree = branch(&["work"]);
     let comments = [
@@ -106,4 +117,28 @@ fn a_branch_named_for_no_ticket_needs_issue() {
         &["--issue", "7"],
     )
     .assert_fails_with(&["#7's amendment"]);
+}
+
+#[test]
+fn list_prints_each_amendment_url_to_link_before_any_branch_commit() {
+    // No commit on the branch yet: the first one can link every URL `--list` prints.
+    let tree = TempTree::git();
+    tree.run_git(&["checkout", "--quiet", "-b", "main"]);
+    tree.track("a.txt", "base\n").commit("base");
+    tree.run_git(&["checkout", "--quiet", "-b", "7-slug"]);
+    let comments = [
+        (1, "*Amended 2026-11-30 (why):* what."),
+        (2, "**Summary, #7** (PR #8)"),
+        (3, "*Amended 2026-12-01 (heads-up from #5 (S3)):* do this."),
+    ];
+    let run = amendments(&tree, &comments, &["--list"]);
+    run.assert_ok();
+    let listed: Vec<String> = run.stdout().lines().map(str::to_owned).collect();
+    assert_eq!(
+        listed,
+        [
+            format!("{URL}1 (why)"),
+            format!("{URL}3 (heads-up from #5 (S3))"),
+        ]
+    );
 }

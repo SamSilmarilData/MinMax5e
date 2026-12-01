@@ -12,6 +12,11 @@
 //! branch named for no ticket (`retro-<n>`, `main`) is an error: pass `--issue` or skip the
 //! check. The PR body and the Current criteria block are not checked: both are edited by
 //! hand beside the amendment, and the commit is written before it.
+//!
+//! With `--list`, it checks nothing: it prints each amendment's URL and its reason in
+//! brackets, if it gives one, one a line, so the branch's first commit can link them all.
+//! #101's first commit linked its own amendment and missed the heads-ups other tickets had
+//! posted on it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -54,19 +59,31 @@ struct Comment {
 }
 
 /// Checks that each amendment on ticket `issue` (or the one the branch at `root` names) is
-/// linked from a commit message between the merge base with `base` and `HEAD`. The comments
-/// come from `issue_json` if given (for tests), else from `gh`.
+/// linked from a commit message between the merge base with `base` and `HEAD`, or with
+/// `list`, prints each amendment's URL and reason instead. The comments come from
+/// `issue_json` if given (for tests), else from `gh`.
 pub fn run(
     root: &Path,
     base: &str,
     issue: Option<u32>,
     issue_json: Option<&PathBuf>,
+    list: bool,
 ) -> Result<Outcome> {
     let issue = match issue {
         Some(issue) => issue,
         None => branch_issue(root)?,
     };
     let comments = comments(root, issue, issue_json)?;
+    let amendments = amendments(&comments);
+    if list {
+        for (comment, reason) in &amendments {
+            match reason {
+                Some(reason) => println!("{} {reason}", comment.url),
+                None => println!("{}", comment.url),
+            }
+        }
+        return Ok(Outcome::Clean);
+    }
     let merge_base = git::stdout(root, &["merge-base", base, "HEAD"])?;
     let messages = git::stdout(
         root,
@@ -76,14 +93,8 @@ pub fn run(
             &format!("{}..HEAD", merge_base.trim()),
         ],
     )?;
-    let amended = Regex::new(r"^\*Amended \d{4}-\d{2}-\d{2}").expect("valid regex");
     let mut report = Report::new(NAME);
-    let mut found = 0;
-    for comment in comments
-        .iter()
-        .filter(|comment| amended.is_match(comment.body.trim_start()))
-    {
-        found += 1;
+    for (comment, _) in &amendments {
         if !messages.contains(&comment.url) {
             report.push(Check::Unlinked.problem(
                 &comment.url,
@@ -92,10 +103,31 @@ pub fn run(
         }
     }
     Ok(report.finish(
-        &format!("{found} amendment(s) on #{issue}, each linked from a commit message"),
+        &format!(
+            "{} amendment(s) on #{issue}, each linked from a commit message",
+            amendments.len()
+        ),
         "Link each from the message of a commit on the branch: the fix commit, if it came \
          after review (CODING_STANDARDS.md, \"Deviations travel with their record\").",
     ))
+}
+
+/// The comments of `comments` that open with a dated amendment (`*Amended YYYY-MM-DD`),
+/// each with its reason in brackets if it gives one: everything up to the `):*` that closes
+/// the marker, so a reason may hold brackets of its own.
+fn amendments(comments: &[Comment]) -> Vec<(&Comment, Option<String>)> {
+    let amended =
+        Regex::new(r"^\*Amended \d{4}-\d{2}-\d{2}(?: (\(.*?\)):\*)?").expect("valid regex");
+    comments
+        .iter()
+        .filter_map(|comment| {
+            let found = amended.captures(comment.body.trim_start())?;
+            Some((
+                comment,
+                found.get(1).map(|reason| reason.as_str().to_owned()),
+            ))
+        })
+        .collect()
 }
 
 /// The ticket the current branch at `root` is named for: the number before its first `-`.
