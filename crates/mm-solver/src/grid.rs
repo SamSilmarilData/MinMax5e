@@ -60,6 +60,10 @@ pub struct GridValues(Vec<f64>);
 
 impl Grid {
     /// `query`'s Encounter grid, with the Query's own point (the module doc).
+    ///
+    /// # Panics
+    /// If the Query's horizon is not among the grid's: never, as [`Horizons::covering`]
+    /// grows the horizons to cover it.
     pub fn of(query: &Query) -> Grid {
         let horizons = Horizons::default().covering(&query.assumptions);
         let days = horizons.days();
@@ -175,7 +179,7 @@ impl GridPoint {
     /// If `ac` has no Lane.
     #[must_use]
     pub fn with_ac(self, ac: i32) -> GridPoint {
-        lane(ac);
+        assert!(LANE_ACS.contains(&ac), "AC {ac} has a Lane");
         GridPoint { ac, ..self }
     }
 }
