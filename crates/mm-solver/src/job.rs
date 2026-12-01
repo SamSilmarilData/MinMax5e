@@ -51,7 +51,7 @@ use serde::{Deserialize, Serialize};
 use crate::bound::bound;
 use crate::diversity::BuildSignature;
 use crate::factor::reaches;
-use crate::grid::{Grid, GridPoint, GridValues};
+use crate::grid::{Grid, GridValues};
 use crate::lattice::{self, Entry, LatticeSize};
 use crate::merge::{Exact, Finalist, Work};
 use crate::pool::{Candidate, Lens, Pool, larger};
@@ -295,7 +295,7 @@ pub fn plan<R: Ruleset>(
     }
     check_content(pack, query)?;
     let grid = Grid::of(query);
-    let point = grid.point_of(query);
+    let point = grid.query_point();
     let lattice = lattice::lattice(pack, query, options)?;
     if lattice.entries.is_empty() {
         return Err(SolveError::NoBuild {
@@ -316,8 +316,8 @@ pub fn plan<R: Ruleset>(
         .collect::<Result<Vec<_>, SolveError>>()?;
     bounded.sort_by(|a, b| {
         b.bound
-            .at(&grid, point)
-            .total_cmp(&a.bound.at(&grid, point))
+            .at(point)
+            .total_cmp(&a.bound.at(point))
             .then_with(|| a.entry.canonical.cmp(&b.entry.canonical))
     });
     let planned = options.budget.map_or(bounded.len(), NonZeroUsize::get);
@@ -328,7 +328,7 @@ pub fn plan<R: Ruleset>(
         // highest.
         bound: left_out
             .first()
-            .map_or(f64::NEG_INFINITY, |first| first.bound.at(&grid, point)),
+            .map_or(f64::NEG_INFINITY, |first| first.bound.at(point)),
     };
     let jobs = bounded
         .chunks(options.job_size.get())
@@ -405,24 +405,17 @@ pub struct SolveCtx<'p, R: Ruleset> {
     pack: &'p Pack<R>,
     query: &'p Query,
     grid: Grid,
-    point: GridPoint,
     options: &'p Options,
     tapes: TapeCache,
 }
 
 impl<'p, R: Ruleset> SolveCtx<'p, R> {
     /// A fresh context for solving `query` on `pack` under `options`.
-    ///
-    /// # Panics
-    /// If the Query's horizon is not on its own grid: never, as [`Grid::of`] covers it.
     pub fn new(pack: &'p Pack<R>, query: &'p Query, options: &'p Options) -> SolveCtx<'p, R> {
-        let grid = Grid::of(query);
-        let point = grid.point_of(query);
         SolveCtx {
             pack,
             query,
-            grid,
-            point,
+            grid: Grid::of(query),
             options,
             tapes: TapeCache::default(),
         }
@@ -537,10 +530,8 @@ pub fn run_job<R: Ruleset>(
             }
         }
         let scored = ctx.score(&bounded.entry)?;
-        work.screened(
-            bounded.bound.at(&ctx.grid, ctx.point),
-            scored.e.at(&ctx.grid, ctx.point),
-        );
+        let at_query = ctx.grid.query_point();
+        work.screened(bounded.bound.at(at_query), scored.e.at(at_query));
         own.add([scored]);
     }
     work.node_lanes = ctx.tapes.node_lanes() - read_before;

@@ -87,23 +87,23 @@ pub(crate) fn larger(a: f64, b: f64) -> f64 {
 
 /// The ranking order at one grid point: higher E first, and equal E in canonical `Build`
 /// order.
-fn by_e(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering {
-    b.e.at(grid, point)
-        .total_cmp(&a.e.at(grid, point))
+fn by_e(point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering {
+    b.e.at(point)
+        .total_cmp(&a.e.at(point))
         .then_with(|| a.build.cmp(&b.build))
 }
 
 impl Candidate {
-    /// This Candidate as the result shows it at `point` of `grid`, with its `regret` under
+    /// This Candidate as the result shows it at `point`, with its `regret` under
     /// the Lens, and no exact figures or Sidegrades yet: `snapshot` adds those.
-    pub(crate) fn shown(&self, grid: &Grid, point: GridPoint, regret: Option<f64>) -> Ranked {
+    pub(crate) fn shown(&self, point: GridPoint, regret: Option<f64>) -> Ranked {
         Ranked {
             build: self.build.clone(),
             rows: self.rows.clone(),
             signature: self.signature.clone(),
             relevance: 1.0,
-            dpr: self.e.at(grid, point),
-            by_ac: self.e.lanes(grid, point).to_vec(),
+            dpr: self.e.at(point),
+            by_ac: self.e.lanes(point).to_vec(),
             regret,
             exact: None,
             sidegrades: Vec::new(),
@@ -149,7 +149,7 @@ impl Pool {
         let mut keep = vec![false; all.len()];
         let mut order: Vec<usize> = (0..all.len()).collect();
         for point in self.grid.points() {
-            order.sort_by(|&a, &b| by_e(&self.grid, point, &all[a], &all[b]));
+            order.sort_by(|&a, &b| by_e(point, &all[a], &all[b]));
             for &i in order.iter().take(self.size) {
                 keep[i] = true;
             }
@@ -177,23 +177,21 @@ impl Pool {
     }
 
     /// The Candidates ranked by `lens` at `point`, best first, each with its regret under
-    /// the Robust Lens.
+    /// the Robust Lens. `point` is a point of the pool's grid.
     ///
     /// # Panics
-    /// If `point` is not on the grid, or a Robust range has an AC with no Lane.
+    /// If a Robust range has an AC with no Lane.
     pub fn rank(&self, point: GridPoint, lens: &Lens) -> Vec<(&Candidate, Option<f64>)> {
-        let grid = &self.grid;
         let mut ranked: Vec<(&Candidate, Option<f64>)> = match lens {
             Lens::Expected => self.candidates.iter().map(|c| (c, None)).collect(),
             Lens::Robust { acs } => {
-                let at = |ac| GridPoint { ac, ..point };
                 let best: Vec<(i32, f64)> = acs
                     .clone()
                     .map(|ac| {
                         let best = self
                             .candidates
                             .iter()
-                            .map(|c| c.e.at(grid, at(ac)))
+                            .map(|c| c.e.at(point.with_ac(ac)))
                             .fold(f64::NEG_INFINITY, larger);
                         (ac, best)
                     })
@@ -203,7 +201,7 @@ impl Pool {
                     .map(|c| {
                         let regret = best
                             .iter()
-                            .map(|&(ac, best)| best - c.e.at(grid, at(ac)))
+                            .map(|&(ac, best)| best - c.e.at(point.with_ac(ac)))
                             .fold(f64::NEG_INFINITY, larger);
                         (c, Some(regret))
                     })
@@ -215,7 +213,7 @@ impl Pool {
                 (Some(ra), Some(rb)) => ra.total_cmp(rb),
                 _ => Ordering::Equal,
             };
-            regret.then_with(|| by_e(grid, point, a, b))
+            regret.then_with(|| by_e(point, a, b))
         });
         ranked
     }

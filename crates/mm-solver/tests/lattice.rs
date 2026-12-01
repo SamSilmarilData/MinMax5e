@@ -198,13 +198,13 @@ proptest! {
         prop_assert_eq!(contradictory, None);
         prop_assert!(!expected.is_empty());
         // The top K by E before diversity, which brute force ranks.
-        let (pool, point) = (&solved.pool, solved.pool.grid().point_of(&query));
+        let (pool, point) = (&solved.pool, solved.pool.grid().query_point());
         let ranked = pool.rank(point, &Lens::Expected);
         let got: Vec<_> = ranked.iter().take(top).collect();
         prop_assert_eq!(got.len(), expected.len().min(top));
         for ((got, _), want) in got.iter().zip(&expected) {
             prop_assert_eq!(&got.build, &want.build);
-            prop_assert_eq!(got.e.at(pool.grid(), point).to_bits(), want.dpr(&query).to_bits());
+            prop_assert_eq!(got.e.at(point).to_bits(), want.dpr(&query).to_bits());
         }
     }
 }

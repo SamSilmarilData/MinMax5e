@@ -74,11 +74,11 @@ fn assert_brute_forces(query: &Query, shown: &[Shown], what: &str) {
         query,
     ));
     let result = mm_solver::solve(&pack, query, &Options::default()).expect("solves");
-    let (pool, point) = (&result.pool, result.pool.grid().point_of(query));
+    let (pool, point) = (&result.pool, result.pool.grid().query_point());
     let top = pool.rank(point, &Lens::Expected);
     for ((got, _), want) in top.iter().take(3).zip(&expected) {
         assert_eq!(got.build, want.build, "{what}");
-        let e = got.e.at(pool.grid(), point);
+        let e = got.e.at(point);
         assert_eq!(e.to_bits(), want.dpr(query).to_bits(), "{what}");
     }
     assert_eq!(shown.len(), 3, "{what}");

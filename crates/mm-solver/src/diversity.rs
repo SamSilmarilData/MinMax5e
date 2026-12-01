@@ -28,7 +28,7 @@ use mm_core::{Build, ContentId, Ruleset, kind};
 use mm_load::Pack;
 use serde::Serialize;
 
-use crate::grid::{Grid, GridPoint};
+use crate::grid::GridPoint;
 use crate::pool::Candidate;
 
 /// How a Build wields its weapon, from the weapon's properties: the weapon-style part of its
@@ -158,19 +158,14 @@ pub(crate) struct Card<'p> {
 ///
 /// A winner's relevance ([`relevance`]) is how close it comes to the Lens's #1, so the #1
 /// has relevance 1, and diversity never changes it.
-pub(crate) fn diversify<'p>(
-    ranked: &[Shown<'p>],
-    grid: &Grid,
-    point: GridPoint,
-    top: usize,
-) -> Vec<Card<'p>> {
-    let mut rest = collapse(ranked, grid, point);
+pub(crate) fn diversify<'p>(ranked: &[Shown<'p>], point: GridPoint, top: usize) -> Vec<Card<'p>> {
+    let mut rest = collapse(ranked, point);
     if rest.is_empty() {
         return rest;
     }
     let first = rest[0].shown;
     for card in &mut rest {
-        card.relevance = relevance(grid, point, first, card.shown);
+        card.relevance = relevance(point, first, card.shown);
     }
     let mut shown = vec![rest.remove(0)];
     while shown.len() < top {
@@ -178,7 +173,7 @@ pub(crate) fn diversify<'p>(
             .filter(|(_, card)| card.relevance >= QUALITY_FLOOR)
             .map(|(i, card)| {
                 let nearest = (shown.iter())
-                    .map(|s| similarity(grid, point, s.shown.0, card.shown.0))
+                    .map(|s| similarity(point, s.shown.0, card.shown.0))
                     .fold(f64::NEG_INFINITY, crate::pool::larger);
                 (i, LAMBDA * card.relevance - (1.0 - LAMBDA) * nearest)
             })
@@ -197,14 +192,13 @@ pub(crate) fn diversify<'p>(
 
 /// `ranked`, in Lens order, collapsed by Build Signature: a Card for each signature's
 /// first, holding the others of it within [`SIDEGRADE`] of it as its Sidegrades.
-fn collapse<'p>(ranked: &[Shown<'p>], grid: &Grid, point: GridPoint) -> Vec<Card<'p>> {
+fn collapse<'p>(ranked: &[Shown<'p>], point: GridPoint) -> Vec<Card<'p>> {
     let mut cards: Vec<Card<'p>> = Vec::new();
     for &member in ranked {
         let signature = &member.0.signature;
         match cards.iter_mut().find(|c| &c.shown.0.signature == signature) {
             Some(card) => {
-                if gap(grid, point, card.shown, member) <= SIDEGRADE * e_at(grid, point, card.shown)
-                {
+                if gap(point, card.shown, member) <= SIDEGRADE * e_at(point, card.shown) {
                     card.sidegrades.push(member);
                 }
             }
@@ -221,8 +215,8 @@ fn collapse<'p>(ranked: &[Shown<'p>], grid: &Grid, point: GridPoint) -> Vec<Card
 /// How close `candidate` comes to `first`, the Lens's #1: `1 − gap / E₁`, where E₁ is
 /// #1's E at `point` and the gap is how far `candidate` falls behind it under the Lens. If
 /// E₁ is not above 0, 1 for no gap and 0 otherwise.
-fn relevance(grid: &Grid, point: GridPoint, first: Shown<'_>, candidate: Shown<'_>) -> f64 {
-    let (e1, gap) = (e_at(grid, point, first), gap(grid, point, first, candidate));
+fn relevance(point: GridPoint, first: Shown<'_>, candidate: Shown<'_>) -> f64 {
+    let (e1, gap) = (e_at(point, first), gap(point, first, candidate));
     if e1 > 0.0 {
         1.0 - gap / e1
     } else if gap > 0.0 {
@@ -233,16 +227,16 @@ fn relevance(grid: &Grid, point: GridPoint, first: Shown<'_>, candidate: Shown<'
 }
 
 /// A shown Build's E at `point`.
-fn e_at(grid: &Grid, point: GridPoint, shown: Shown<'_>) -> f64 {
-    shown.0.e.at(grid, point)
+fn e_at(point: GridPoint, shown: Shown<'_>) -> f64 {
+    shown.0.e.at(point)
 }
 
 /// How far `b` falls behind `a` under the Lens: by E under the Expected Lens, by regret
 /// under the Robust Lens.
-fn gap(grid: &Grid, point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
+fn gap(point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
     match (a.1, b.1) {
         (Some(regret_a), Some(regret_b)) => regret_b - regret_a,
-        _ => e_at(grid, point, a) - e_at(grid, point, b),
+        _ => e_at(point, a) - e_at(point, b),
     }
 }
 
@@ -253,7 +247,7 @@ fn gap(grid: &Grid, point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
 /// advantage state and resistance), so that a different shape across AC counts as
 /// different (ADR-0018). The two are weighted equally because ADR-0018 names both and ranks
 /// neither; the weight is unpinned, like [`LAMBDA`].
-pub(crate) fn similarity(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candidate) -> f64 {
+pub(crate) fn similarity(point: GridPoint, a: &Candidate, b: &Candidate) -> f64 {
     let (x, y) = (&a.signature, &b.signature);
     let same = |equal: bool| if equal { 1.0 } else { 0.0 };
     let shared = x.feats.iter().filter(|feat| y.feats.contains(feat)).count();
@@ -273,8 +267,8 @@ pub(crate) fn similarity(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candi
         + feats)
         / 4.0;
     let behavioural = shape(
-        &sensitivity(a.e.lanes(grid, point)),
-        &sensitivity(b.e.lanes(grid, point)),
+        &sensitivity(a.e.lanes(point)),
+        &sensitivity(b.e.lanes(point)),
     );
     f64::midpoint(structural, behavioural)
 }

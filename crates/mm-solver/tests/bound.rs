@@ -55,7 +55,7 @@ fn violations(pack: &Pack<TestRules>, query: &Query) -> Vec<String> {
         let bound = mm_solver::bound(&kit, &grid);
         for (point, e) in e_over_grid(&mut tapes, &kit, &grid) {
             // Bit for bit: pruning compares the bound itself with an E.
-            let bound = bound.at(&grid, point);
+            let bound = bound.at(point);
             if bound < e {
                 found.push(format!(
                     "{point:?}: bound {bound} < E {e} for {:?}",
