@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::diversity::{BuildSignature, Card, diversify};
 use crate::grid::{GridPoint, GridValues};
 use crate::job::{Job, JobOut, JobPlan, Options, Unexplored};
-use crate::lattice::FactorClasses;
+use crate::lattice::{FactorClasses, LatticeSize};
 use crate::pool::{Lens, Lens::Expected, Pool};
 
 /// A Candidate as the result shows it at the Query's grid point: its canonical Build, its
@@ -68,8 +68,10 @@ pub struct Finalist {
 /// Query's grid point re-ranked for diversity (the `diversity` module's doc); whether the
 /// Expected Lens's top K there, before diversity, are proven; and the pool.
 ///
-/// `mm-cli solve --format ron` prints it whole but for the pool, so a field added here
-/// changes the solve snapshots in `crates/mm-cli/tests/snapshots/`.
+/// `mm-cli solve --format ron` prints each of its fields but the pool, and then the
+/// [`Counters`]. It destructures the result exhaustively, so a field added here does not
+/// compile until `mm-cli` prints or skips it, and once printed it changes the solve
+/// snapshots in `crates/mm-cli/tests/snapshots/`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SolveResult {
     pub ranked: Vec<Ranked>,
@@ -97,8 +99,8 @@ pub enum Optimality {
 }
 
 /// What a Solve's Jobs did: how many lattice entries they screened and pruned, how many a
-/// budget left out of the plan, how loose the bounds of the screened ones were, and how
-/// many finalists the exact tier evaluated.
+/// budget left out of the plan, how loose the bounds of the screened ones were, how many
+/// Tape nodes × Lanes screening them read, and how many finalists the exact tier evaluated.
 ///
 /// Pruning depends on the hints each Job was given, so these figures are a trajectory's,
 /// not the result's: they can differ between executors and chunkings (ADR-0050), and on
@@ -110,6 +112,11 @@ pub struct Work {
     /// Set by the [`Merge`] from the plan; a Job's own work leaves it at 0.
     pub unexplored: usize,
     pub slack: Slack,
+    /// The Tape nodes × Lanes the Screen Jobs' backward passes read
+    /// ([`TapeCache::node_lanes`](mm_engine::TapeCache::node_lanes)): each screened kit's
+    /// Tape once at each advantage state and resistance. The exact tier's passes are not
+    /// counted; `exact` counts its finalists.
+    pub node_lanes: u64,
     pub exact: usize,
 }
 
@@ -162,8 +169,45 @@ impl Work {
         self.pruned += other.pruned;
         self.unexplored += other.unexplored;
         self.slack.widen(other.slack.least, other.slack.most);
+        self.node_lanes += other.node_lanes;
         self.exact += other.exact;
     }
+}
+
+/// The S2′ work counters of a Solve (spec #89, #104): the size of its Partition's kit
+/// lattice, the work its Jobs did, and how full the Candidate pool is. They decide, on the
+/// real corpus at build-order step 6, whether the kit count is small enough and the bounds
+/// tight enough to prune (architecture §12's risks); in CI their snapshot gates regressions
+/// (ADR-0050).
+///
+/// They are trajectory figures, as [`Work`] says: deterministic on the `Inline` executor,
+/// and kept out of [`SolveResult`].
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Counters {
+    pub lattice: LatticeSize,
+    pub work: Work,
+    /// The Candidates the pool holds: those in the top N at some grid point.
+    pub pool: usize,
+    /// The most it could hold: grid points × N, when no Candidate is in the top N at two.
+    pub capacity: usize,
+}
+
+impl Counters {
+    /// The prune ratio as ADR-0057 defines it: kits evaluated (screened) over kits in the
+    /// Partition (the lattice's), or `None` for an empty lattice. Lower is more pruning.
+    /// For display: no scored value reads it.
+    pub fn prune_ratio(&self) -> Option<f64> {
+        let kits = self.lattice.kits;
+        (kits > 0).then(|| to_f64(self.work.screened) / to_f64(kits))
+    }
+}
+
+/// `count` as an `f64`, exact below 2⁵³.
+fn to_f64(count: usize) -> f64 {
+    // A count of kits is far below 2⁵³ on every corpus, so the conversion is exact.
+    #[expect(clippy::cast_precision_loss, reason = "a kit count is below 2⁵³")]
+    let count = count as f64;
+    count
 }
 
 /// The results merged so far: the Candidate pool they make, how many Jobs' results they
@@ -179,6 +223,7 @@ pub struct Merge {
     pool: Pool,
     work: Work,
     unexplored: Unexplored,
+    lattice: LatticeSize,
     /// The finalists' exact figures merged so far, by canonical Build.
     exact: BTreeMap<Build, Exact>,
 }
@@ -201,6 +246,7 @@ impl Merge {
                 ..Work::default()
             },
             unexplored: plan.unexplored,
+            lattice: plan.lattice,
             exact: BTreeMap::new(),
         }
     }
@@ -214,6 +260,16 @@ impl Merge {
     /// The work the Jobs merged so far did.
     pub fn work(&self) -> &Work {
         &self.work
+    }
+
+    /// The S2′ counters of the Jobs merged so far.
+    pub fn counters(&self) -> Counters {
+        Counters {
+            lattice: self.lattice,
+            work: self.work.clone(),
+            pool: self.pool.candidates().len(),
+            capacity: self.pool.grid().len() * self.pool.size(),
+        }
     }
 }
 

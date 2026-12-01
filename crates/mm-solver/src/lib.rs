@@ -17,6 +17,8 @@
 //! the Exact Job last: the
 //! determinism reference the `Rayon` and `WorkerPool` executors will match (steps 7 and 8).
 //! The result does not depend on how the plan is chunked into Jobs.
+//! [`solve_with_counters`] gives the S2′ [`Counters`] beside it, trajectory figures as
+//! [`Work`] says.
 //!
 //! # What a Solve searches
 //!
@@ -53,8 +55,8 @@ pub use job::{
     Bounded, Job, JobOut, JobPlan, Options, SolveCtx, SolveError, Unexplored, plan, run_job,
 };
 pub use merge::{
-    Exact, Finalist, Merge, Optimality, Ranked, Sidegrade, Slack, SolveResult, Work, finalists,
-    merge, snapshot,
+    Counters, Exact, Finalist, Merge, Optimality, Ranked, Sidegrade, Slack, SolveResult, Work,
+    finalists, merge, snapshot,
 };
 pub use pool::{Candidate, Lens, Pool};
 
@@ -68,6 +70,19 @@ pub fn solve<R: Ruleset>(
     query: &Query,
     options: &Options,
 ) -> Result<SolveResult, SolveError> {
+    solve_with_counters(pack, query, options).map(|(result, _)| result)
+}
+
+/// [`solve`], with the S2′ [`Counters`] of the Solve on the `Inline` executor beside its
+/// result.
+///
+/// # Errors
+/// As [`solve`].
+pub fn solve_with_counters<R: Ruleset>(
+    pack: &Pack<R>,
+    query: &Query,
+    options: &Options,
+) -> Result<(SolveResult, Counters), SolveError> {
     let plan = plan(pack, query, options)?;
     let mut ctx = SolveCtx::new(pack, query, options);
     let mut acc = Merge::new(query, &plan, options);
@@ -78,5 +93,5 @@ pub fn solve<R: Ruleset>(
     let exact = finalists(&acc);
     let out = run_job(&mut ctx, &exact, &acc.incumbents())?;
     merge(&mut acc, out, plan.jobs.len());
-    Ok(snapshot(&acc))
+    Ok((snapshot(&acc), acc.counters()))
 }

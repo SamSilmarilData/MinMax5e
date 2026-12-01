@@ -135,6 +135,26 @@ fn pruning_drops_entries_but_not_the_top_k() {
     assert!(pruned < whole, "{pruned} of {whole}");
 }
 
+#[test]
+fn the_lattice_counts_its_kit_shapes_and_the_rows_its_skyline_drops() {
+    let pack = fixtures::pack::<TestRules>();
+    for query in queries() {
+        for prune in [false, true] {
+            let built = built(&pack, &query, &options(prune, 3));
+            let shapes: BTreeSet<_> = (built.entries.iter())
+                .map(|entry| keys(&pack, &entry.canonical).shape_key)
+                .collect();
+            assert_eq!(built.shapes, shapes.len(), "prune {prune}, {query:?}");
+            assert!(built.shapes <= built.entries.len(), "{query:?}");
+            if !prune {
+                assert_eq!(built.dropped, 0, "{query:?}");
+            }
+        }
+    }
+    let headline = compilable(fixtures::query_under::<TestRules>("l8-sustained-ac17"));
+    assert!(built(&pack, &headline, &options(true, 3)).dropped > 0);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
 

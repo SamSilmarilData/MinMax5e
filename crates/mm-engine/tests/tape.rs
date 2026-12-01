@@ -537,6 +537,22 @@ fn node_counts_and_peak_live_slots_per_fixture_build() {
 }
 
 #[test]
+fn expected_counts_the_nodes_of_each_pass_times_the_lanes_whether_or_not_it_traced() {
+    let lanes = u64::try_from(mm_dice::LANES).expect("16 fits");
+    for (build, kit) in fixture_kits() {
+        let nodes = tape::reduce(&tape::trace_canonical(&kit.shape)).len();
+        let pass = u64::try_from(nodes).expect("fits") * lanes;
+        let mut cache = TapeCache::default();
+        assert_eq!(cache.node_lanes(), 0, "{build}");
+        cache.expected(&kit);
+        assert_eq!(cache.node_lanes(), pass, "{build}: traced, then read");
+        cache.expected(&kit);
+        assert_eq!(cache.node_lanes(), 2 * pass, "{build}: read from the cache");
+        assert_eq!(cache.traced(), 1, "{build}");
+    }
+}
+
+#[test]
 fn a_nova_horizon_the_shape_supports_selects_a_root_and_keeps_the_shape_key() {
     // The compiled shape supports Nova over rounds 1–2, so asking for one round reads a
     // root of the same Tape: the ShapeKey is the compiled one.

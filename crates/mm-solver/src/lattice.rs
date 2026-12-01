@@ -75,10 +75,37 @@ use crate::factor::{Projector, Required};
 use crate::job::{Options, SolveError};
 pub use crate::origin::OriginAndFeats;
 
-/// The kit lattice of a Query: each distinct kit once, in canonical Build order.
+/// The kit lattice of a Query: each distinct kit once, in canonical Build order, and what
+/// building it counted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lattice {
     pub entries: Vec<Entry>,
+    /// The distinct Kit Shapes of its entries' kits, by `ShapeKey`.
+    pub shapes: usize,
+    /// The origin-and-feats rows the skyline dropped, at either of its steps ("The
+    /// skyline", above): a start dropped before the feats counts once, however many rows its
+    /// feats would have made. 0 with pruning off.
+    pub dropped: usize,
+}
+
+impl Lattice {
+    /// How big the lattice is.
+    pub fn size(&self) -> LatticeSize {
+        LatticeSize {
+            kits: self.entries.len(),
+            shapes: self.shapes,
+            dropped: self.dropped,
+        }
+    }
+}
+
+/// How big a kit lattice is: its distinct kits and Kit Shapes, and the origin-and-feats rows
+/// its skyline dropped ([`Lattice`]'s fields).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct LatticeSize {
+    pub kits: usize,
+    pub shapes: usize,
+    pub dropped: usize,
 }
 
 /// One distinct kit of the lattice: its canonical Build, and every joined row whose Builds
@@ -212,12 +239,16 @@ pub fn lattice<R: Ruleset>(
     let every: Required = (0..query.require.len()).collect();
     let mut origins_by_slots = BTreeMap::new();
     let mut kits = Kits::new();
+    let mut dropped = 0;
     for (class_key, class_members) in &classes {
         let origins = match origins_by_slots.entry(class_key.slots) {
             btree_map::Entry::Occupied(found) => found.into_mut(),
             btree_map::Entry::Vacant(slot) => {
                 let slots = projector.slot_list(class_key.slots).to_vec();
-                slot.insert(crate::origin::origins(pack, &mut projector, &slots, k))
+                let (table, skyline_dropped) =
+                    crate::origin::origins(pack, &mut projector, &slots, k);
+                dropped += skyline_dropped;
+                slot.insert(table)
             }
         };
         for (origin_key, origin_members) in &*origins {
@@ -243,6 +274,10 @@ pub fn lattice<R: Ruleset>(
             }
         }
     }
+    // Kits are keyed by `ShapeKey` first, so the kits of one shape are adjacent.
+    let mut shapes: Vec<&Fp> = kits.keys().map(|(shape, _)| shape).collect();
+    shapes.dedup();
+    let shapes = shapes.len();
     let mut entries: Vec<Entry> = kits
         .into_values()
         .map(|mut rows| {
@@ -254,7 +289,11 @@ pub fn lattice<R: Ruleset>(
         })
         .collect();
     entries.sort_by(|a, b| a.canonical.cmp(&b.canonical));
-    Ok(Lattice { entries })
+    Ok(Lattice {
+        entries,
+        shapes,
+        dropped,
+    })
 }
 
 /// The joined rows so far, each with its least Build, by their kit's `ShapeKey` and

@@ -189,6 +189,78 @@ fn branch_and_bound_prunes_lattice_entries_and_counts_its_work() {
 }
 
 #[test]
+fn solve_with_counters_gives_the_result_and_counts_the_partitions_lattice_work_and_pool() {
+    let pack = fixtures::pack::<TestRules>();
+    let budget = Options {
+        budget: Some(NonZeroUsize::new(3).expect("not zero")),
+        ..Options::default()
+    };
+    for name in fixtures::queries() {
+        let query = compilable(fixtures::query_under::<TestRules>(&name));
+        for options in [Options::default(), budget.clone()] {
+            let (result, counters) =
+                mm_solver::solve_with_counters(&pack, &query, &options).expect("solves");
+            assert_eq!(
+                result,
+                mm_solver::solve(&pack, &query, &options).expect("solves")
+            );
+            let (_, work, _) = run(&pack, &query, &options, Merge::incumbents);
+            assert_eq!(counters.work, work, "{name}");
+            let built = lattice_of(&pack, &query, &options);
+            let lattice = &counters.lattice;
+            assert_eq!(lattice.kits, built.entries.len(), "{name}");
+            assert_eq!(lattice.shapes, built.shapes, "{name}");
+            assert_eq!(lattice.dropped, built.dropped, "{name}");
+            assert_eq!(
+                lattice.kits,
+                work.screened + work.pruned + work.unexplored,
+                "{name}: {counters:?}"
+            );
+            assert_eq!(counters.pool, result.pool.candidates().len(), "{name}");
+            let grid = mm_solver::Grid::of(&query);
+            assert_eq!(counters.capacity, grid.len() * 20, "{name}");
+            assert!(counters.pool <= counters.capacity, "{name}");
+        }
+    }
+}
+
+fn lattice_of(
+    pack: &Pack<TestRules>,
+    query: &Query,
+    options: &Options,
+) -> mm_solver::lattice::Lattice {
+    mm_solver::lattice::lattice(pack, query, options).expect("builds")
+}
+
+#[test]
+fn unpruned_the_tape_counter_is_every_kits_tape_read_at_each_advantage_state_and_resistance() {
+    let pack = fixtures::pack::<TestRules>();
+    let options = Options {
+        prune: false,
+        ..Options::default()
+    };
+    let lanes = u64::try_from(mm_dice::LANES).expect("16 fits");
+    for name in fixtures::queries() {
+        let query = compilable(fixtures::query_under::<TestRules>(&name));
+        let grid = mm_solver::Grid::of(&query);
+        let (_, counters) =
+            mm_solver::solve_with_counters(&pack, &query, &options).expect("solves");
+        let mut expected = 0;
+        for entry in &lattice_of(&pack, &query, &options).entries {
+            let shape = mm_engine::compile(&pack, &entry.canonical, &RulingSet::default())
+                .expect("compiles")
+                .with_horizons(grid.horizons().clone())
+                .shape;
+            let nodes = mm_engine::tape::reduce(&mm_engine::tape::trace_canonical(&shape)).len();
+            // Each kit is read once at each advantage state and resistance.
+            let reads = ADVANTAGES.len() * RESISTANCES.len();
+            expected += u64::try_from(nodes * reads).expect("fits") * lanes;
+        }
+        assert_eq!(counters.work.node_lanes, expected, "{name}");
+    }
+}
+
+#[test]
 fn a_stale_hint_prunes_less_but_never_changes_the_result() {
     let pack = fixtures::pack::<TestRules>();
     let options = Options {

@@ -50,7 +50,7 @@ use serde::{Deserialize, Serialize};
 use crate::bound::bound;
 use crate::diversity::BuildSignature;
 use crate::grid::{Grid, GridPoint, GridValues};
-use crate::lattice::{self, Entry};
+use crate::lattice::{self, Entry, LatticeSize};
 use crate::merge::{Exact, Finalist, Work};
 use crate::pool::{Candidate, Lens, Pool, larger};
 
@@ -149,11 +149,13 @@ pub struct Bounded {
     pub entry: Entry,
 }
 
-/// A Solve's Jobs, in the order their results merge, and what a budget left out of them.
+/// A Solve's Jobs, in the order their results merge, what a budget left out of them, and
+/// the size of the kit lattice they were planned from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JobPlan {
     pub jobs: Vec<Job>,
     pub unexplored: Unexplored,
+    pub lattice: LatticeSize,
 }
 
 /// The lattice entries a budget left out of the plan.
@@ -208,7 +210,9 @@ pub fn plan<R: Ruleset>(
     }
     let grid = Grid::of(query);
     let point = grid.point_of(query);
-    let mut bounded = lattice::lattice(pack, query, options)?
+    let lattice = lattice::lattice(pack, query, options)?;
+    let size = lattice.size();
+    let mut bounded = lattice
         .entries
         .into_iter()
         .map(|entry| {
@@ -241,7 +245,11 @@ pub fn plan<R: Ruleset>(
             entries: entries.to_vec(),
         })
         .collect();
-    Ok(JobPlan { jobs, unexplored })
+    Ok(JobPlan {
+        jobs,
+        unexplored,
+        lattice: size,
+    })
 }
 
 /// `build` compiled under `rulings`.
@@ -380,6 +388,7 @@ pub fn run_job<R: Ruleset>(
         }
     };
     let mut work = Work::default();
+    let read_before = ctx.tapes.node_lanes();
     // The Candidates this Job has screened that are in its own top N somewhere.
     let mut own = Pool::new(ctx.grid.clone(), ctx.options.pool_size());
     for bounded in entries {
@@ -400,6 +409,7 @@ pub fn run_job<R: Ruleset>(
         );
         own.add([scored]);
     }
+    work.node_lanes = ctx.tapes.node_lanes() - read_before;
     Ok(JobOut {
         candidates: own.into_candidates(),
         finalists: Vec::new(),

@@ -7,7 +7,7 @@
 //! they refresh on a short rest.
 
 use mm_core::{AdventuringDayModel, AssumptionSet, Fp, RulingSet};
-use mm_dice::{AcLanes, LANE_ACS, Moments, Pmf};
+use mm_dice::{AcLanes, LANE_ACS, LANES, Moments, Pmf};
 use rustc_hash::FxHashMap;
 use serde::Serialize;
 
@@ -149,6 +149,9 @@ pub fn evaluate(
     TapeCache::default().evaluate(kit, assumptions, mode, engine)
 }
 
+/// The Lanes of an [`AcLanes`], as the node counter counts them.
+const LANES_U64: u64 = LANES as u64;
+
 /// The Tapes [`TapeCache::evaluate`] has traced, kept in memory per `ShapeKey`
 /// (architecture §2.5), so kits of one shape share one trace. The disk cache is build-order
 /// step 9 (ADR-0038).
@@ -158,6 +161,9 @@ pub struct TapeCache {
     by_shape: FxHashMap<(Fp, bool), Traced>,
     /// How many Tapes have been traced: a work counter.
     traced: usize,
+    /// The nodes of each Tape [`TapeCache::expected`] has read, times the Lanes each node
+    /// holds: a work counter.
+    node_lanes: u64,
 }
 
 /// One shape's Tape, and its reduced Tape once one is asked for.
@@ -172,6 +178,14 @@ impl TapeCache {
     /// however many kits of that shape it has evaluated.
     pub fn traced(&self) -> usize {
         self.traced
+    }
+
+    /// The Tape nodes × Lanes [`TapeCache::expected`] has read: the length of the Tape of
+    /// each backward pass it ran, times [`LANES`], each kit counted whether
+    /// its Tape was traced for it or held already. A work counter that does not depend on
+    /// what the cache held (ADR-0050); [`TapeCache::evaluate`]'s passes are not counted.
+    pub fn node_lanes(&self) -> u64 {
+        self.node_lanes
     }
 
     /// Evaluates `kit` in `mode` under `assumptions`, on `engine`, tracing its shape's
@@ -255,15 +269,16 @@ impl TapeCache {
         self.hold(&kit.shape, canonical, reduced);
         let tape = self.held(&kit.shape, canonical, reduced);
         let values = tape.backward(&mut tape::Moments::new(&kit.params));
-        kit.shape
-            .horizons
-            .days()
-            .iter()
+        let expected = (kit.shape.horizons.days().iter())
             .map(|day| {
                 let root = tape.root(day).expect("a root per horizon");
                 AcLanes::from_fn(|ac| per_round(values[root][ac], day))
             })
-            .collect()
+            .collect();
+        // usize is at most 64 bits on every target this builds for.
+        let nodes = u64::try_from(tape.len()).expect("a Tape's length fits in u64");
+        self.node_lanes += nodes * LANES_U64;
+        expected
     }
 
     /// Traces `shape`'s Tape, canonical or plain, and reduces it if `reduced`, unless the
