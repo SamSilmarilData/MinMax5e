@@ -15,7 +15,7 @@ use mm_engine::tape::{self, NodeIx, NodeKind, Tape};
 use mm_engine::turn::{self, TurnState};
 use mm_engine::{
     AttackSource, CombatKit, Engine, Horizons, KitLabels, KitParams, KitShape, Mode, OutcomeDamage,
-    RiderParams, RiderShape, RowParams, RowShape, SlotShape, TapeCache,
+    RiderParams, RiderShape, RowParams, RowShape, SlotShape, TapeCache, TapeKind,
 };
 use mm_testkit::evaluation::{ENGINES, lane};
 use mm_testkit::fixtures;
@@ -151,33 +151,24 @@ fn the_moments_algebra_at_each_root_gives_the_interpreters_e_over_that_horizon_b
 }
 
 /// The plain Tape engine, neither canonical nor reduced.
-const PLAIN: Engine = Engine::Tape {
-    canonical: false,
-    reduced: false,
-};
+const PLAIN: Engine = Engine::Tape(TapeKind::PLAIN);
 
 /// The canonical Tape engine (ADR-0048), not reduced.
-const CANONICAL: Engine = Engine::Tape {
+const CANONICAL: Engine = Engine::Tape(TapeKind {
     canonical: true,
     reduced: false,
-};
+});
 
 /// The Tape engines, plain and canonical, reduced.
 const REDUCED: [(Engine, Engine); 2] = [
     (
         PLAIN,
-        Engine::Tape {
+        Engine::Tape(TapeKind {
             canonical: false,
             reduced: true,
-        },
+        }),
     ),
-    (
-        CANONICAL,
-        Engine::Tape {
-            canonical: true,
-            reduced: true,
-        },
-    ),
+    (CANONICAL, Engine::Tape(TapeKind::DEFAULT)),
 ];
 
 /// The Assumption Sets `evaluate` is checked under: the defaults against AC 16, a Nova of

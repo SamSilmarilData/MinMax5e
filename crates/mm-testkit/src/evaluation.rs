@@ -4,17 +4,11 @@
 //! and Monte Carlo tests run on both [`ENGINES`]: a test that passes on one and fails on
 //! the other has found a fault in the Tape or in its reference.
 
-use mm_engine::{Engine, LaneResult};
+use mm_engine::{Engine, LaneResult, TapeKind};
 
 /// The engines every `evaluate` test runs on: the interpreter, and the default, the
 /// canonical reduced Tape.
-pub const ENGINES: [Engine; 2] = [
-    Engine::Interp,
-    Engine::Tape {
-        canonical: true,
-        reduced: true,
-    },
-];
+pub const ENGINES: [Engine; 2] = [Engine::Interp, Engine::Tape(TapeKind::DEFAULT)];
 
 /// The lane of `lanes` at AC `ac`.
 ///
