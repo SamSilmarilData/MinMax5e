@@ -115,6 +115,7 @@ fn screen<R: Ruleset>(
         ..Options::default()
     };
     let kit = mm_engine::compile(&pack, build, rulings).map_err(|e| e.to_string())?;
+    let ac = assumptions.encounter_profile.target_ac;
     for mode in [Mode::Nova, Mode::Sustained] {
         let level = u8::try_from(build.level()).map_err(|e| e.to_string())?;
         let query = Query {
@@ -130,11 +131,9 @@ fn screen<R: Ruleset>(
         };
         let job = Job::Screen {
             entries: vec![Bounded {
-                // Outside the Lanes, the Job reports the AC as screening finds it.
-                bound: mm_solver::bound(&kit, &query)
-                    .get(assumptions.encounter_profile.target_ac)
-                    .copied()
-                    .unwrap_or(f64::INFINITY),
+                bound: *mm_solver::bound(&kit, &query)
+                    .get(ac)
+                    .ok_or(format!("the target AC {ac} is outside the Lanes"))?,
                 entry: Entry::of(build),
             }],
         };

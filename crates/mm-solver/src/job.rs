@@ -44,7 +44,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bound::bound;
 use crate::lattice::{self, Entry};
-use crate::merge::{Ranked, Work};
+use crate::merge::{Ranked, Work, kth};
 
 /// How a Solve runs, beside the Query it answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,11 +310,7 @@ pub fn run_job<R: Ruleset>(
     // The E of the best K this Job has screened, highest first.
     let mut best: Vec<f64> = Vec::new();
     for (i, bounded) in entries.iter().enumerate() {
-        let own = if best.len() == top {
-            best[top - 1]
-        } else {
-            f64::NEG_INFINITY
-        };
+        let own = kth(best.iter().copied(), top);
         let incumbent = if own > hint { own } else { hint };
         if ctx.options.prune && bounded.bound < incumbent {
             work.pruned = entries.len() - i;

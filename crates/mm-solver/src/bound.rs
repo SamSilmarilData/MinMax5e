@@ -90,7 +90,7 @@ struct Relaxed<'k> {
 
 /// How a rider is limited.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+enum RiderLimit {
     /// No cost and no limit: on every attack whose outcome triggers it.
     Free,
     /// Once a turn at most, and no slot.
@@ -99,13 +99,13 @@ enum Kind {
     Slot,
 }
 
-fn kind(rider: &RiderShape) -> Kind {
+fn limit_of(rider: &RiderShape) -> RiderLimit {
     if rider.costs.contains(&Cost::SpellSlot) {
-        Kind::Slot
+        RiderLimit::Slot
     } else if once_a_turn(rider) {
-        Kind::OncePerTurn
+        RiderLimit::OncePerTurn
     } else {
-        Kind::Free
+        RiderLimit::Free
     }
 }
 
@@ -218,11 +218,11 @@ impl<'k> Relaxed<'k> {
             .collect()
     }
 
-    /// The riders of `kind`, by index.
-    fn riders_of(&self, kind_of: Kind) -> Vec<usize> {
+    /// The riders limited as `limit`, by index.
+    fn riders_of(&self, limit: RiderLimit) -> Vec<usize> {
         let riders = &self.kit.shape.riders;
         (0..riders.len())
-            .filter(|&i| kind(&riders[i]) == kind_of)
+            .filter(|&i| limit_of(&riders[i]) == limit)
             .collect()
     }
 
@@ -235,15 +235,17 @@ impl<'k> Relaxed<'k> {
             .map_or(0.0, |damage| mean(by_outcome(damage)[outcome]))
     }
 
+    /// Whether row `row`'s rolls can trigger rider `rider`.
+    fn row_carries(&self, row: usize, rider: usize) -> bool {
+        self.kit.shape.rows[row]
+            .riders
+            .iter()
+            .any(|&r| usize::from(r) == rider)
+    }
+
     /// The rows whose rolls can trigger rider `rider`.
     fn rows_triggering(&self, rider: usize) -> impl Iterator<Item = usize> + '_ {
-        self.kit
-            .shape
-            .rows
-            .iter()
-            .enumerate()
-            .filter(move |(_, row)| row.riders.iter().any(|&r| usize::from(r) == rider))
-            .map(|(i, _)| i)
+        (0..self.kit.shape.rows.len()).filter(move |&row| self.row_carries(row, rider))
     }
 
     /// The most rider `rider` deals on one attack at `ac`, spending a slot of level index
@@ -283,7 +285,7 @@ impl<'k> Relaxed<'k> {
     fn attacks(&self, ac: i32) -> f64 {
         let shape = &self.kit.shape;
         let params = &self.kit.params;
-        let free = self.riders_of(Kind::Free);
+        let free = self.riders_of(RiderLimit::Free);
         let value = |row: usize| {
             let dealt = [
                 &params.rows[row].miss,
@@ -295,10 +297,7 @@ impl<'k> Relaxed<'k> {
                     .map(|o| {
                         let riders: f64 = free
                             .iter()
-                            .filter(|&&i| {
-                                triggers(&shape.riders[i], o)
-                                    && shape.rows[row].riders.iter().any(|&r| usize::from(r) == i)
-                            })
+                            .filter(|&&i| triggers(&shape.riders[i], o) && self.row_carries(row, i))
                             .map(|&i| self.rider_mean(i, 0, o))
                             .sum();
                         odds[o] * (mean(dealt[o]) + riders)
@@ -329,7 +328,7 @@ impl<'k> Relaxed<'k> {
 
     /// The most the riders limited to once a turn, with no slot, add to a turn at `ac`.
     fn once_per_turn(&self, ac: i32) -> f64 {
-        self.riders_of(Kind::OncePerTurn)
+        self.riders_of(RiderLimit::OncePerTurn)
             .into_iter()
             .map(|i| {
                 smaller(
@@ -343,7 +342,7 @@ impl<'k> Relaxed<'k> {
     /// The most the riders that spend slots add over the horizon at `ac`: the least of the
     /// module doc's three bounds.
     fn slot_riders(&self, ac: i32) -> f64 {
-        let riders = self.riders_of(Kind::Slot);
+        let riders = self.riders_of(RiderLimit::Slot);
         if riders.is_empty() {
             return 0.0;
         }

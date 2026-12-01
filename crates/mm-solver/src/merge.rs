@@ -54,6 +54,7 @@ pub enum Optimality {
 pub struct Work {
     pub screened: usize,
     pub pruned: usize,
+    /// Set by the [`Merge`] from the plan; a Job's own work leaves it at 0.
     pub unexplored: usize,
     pub slack: Slack,
 }
@@ -77,6 +78,18 @@ impl Default for Slack {
     }
 }
 
+impl Slack {
+    /// Widens the range to take in `least` to `most`.
+    fn widen(&mut self, least: f64, most: f64) {
+        if least < self.least {
+            self.least = least;
+        }
+        if most > self.most {
+            self.most = most;
+        }
+    }
+}
+
 impl Work {
     /// Counts a kit screened with bound `bound` and E `e`.
     pub(crate) fn screened(&mut self, bound: f64, e: f64) {
@@ -86,12 +99,7 @@ impl Work {
         } else {
             0.0
         };
-        if slack < self.slack.least {
-            self.slack.least = slack;
-        }
-        if slack > self.slack.most {
-            self.slack.most = slack;
-        }
+        self.slack.widen(slack, slack);
     }
 
     /// Adds `other`'s counts to these.
@@ -99,13 +107,14 @@ impl Work {
         self.screened += other.screened;
         self.pruned += other.pruned;
         self.unexplored += other.unexplored;
-        if other.slack.least < self.slack.least {
-            self.slack.least = other.slack.least;
-        }
-        if other.slack.most > self.slack.most {
-            self.slack.most = other.slack.most;
-        }
+        self.slack.widen(other.slack.least, other.slack.most);
     }
+}
+
+/// The `top`-th of `best`, Es sorted highest first, or −∞ if it holds fewer: the
+/// incumbent branch-and-bound prunes by.
+pub(crate) fn kth(mut best: impl Iterator<Item = f64>, top: usize) -> f64 {
+    best.nth(top - 1).unwrap_or(f64::NEG_INFINITY)
 }
 
 /// The results merged so far: the best K of them, how many Jobs' results they hold, the
@@ -137,11 +146,7 @@ impl Merge {
     /// The incumbent: the K-th best E merged so far, or −∞ before there are K. It is the
     /// hint [`run_job`](crate::run_job) prunes by.
     pub fn incumbent(&self) -> f64 {
-        if self.best.len() == self.top {
-            self.best[self.top - 1].dpr
-        } else {
-            f64::NEG_INFINITY
-        }
+        kth(self.best.iter().map(|ranked| ranked.dpr), self.top)
     }
 
     /// The work the Jobs merged so far did.
