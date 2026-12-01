@@ -195,16 +195,8 @@ fn point(
     resistance: Resistance,
     ac: i32,
 ) -> GridPoint {
-    // Their indexes in `ADVANTAGES` and `RESISTANCES`.
-    let advantage_ix = match advantage {
-        AdvantageState::Disadvantage => 0,
-        AdvantageState::Normal => 1,
-        AdvantageState::Advantage => 2,
-    };
-    let resistance_ix = match resistance {
-        Resistance::Off => 0,
-        Resistance::On => 1,
-    };
+    let advantage_ix = index_in(&ADVANTAGES, advantage);
+    let resistance_ix = index_in(&RESISTANCES, resistance);
     GridPoint {
         horizon,
         advantage,
@@ -213,6 +205,14 @@ fn point(
         start: ((advantage_ix * RESISTANCES.len() + resistance_ix) * horizons + horizon) * LANES,
         grid_len: horizons * ADVANTAGES.len() * RESISTANCES.len() * LANES,
     }
+}
+
+/// The index of `value` in `all`, one of the grid's lists: [`ADVANTAGES`] or
+/// [`RESISTANCES`], so each list's order lives in it alone.
+fn index_in<T: PartialEq>(all: &[T], value: T) -> usize {
+    all.iter()
+        .position(|each| *each == value)
+        .expect("the grid's list holds every value of its type")
 }
 
 impl GridValues {
