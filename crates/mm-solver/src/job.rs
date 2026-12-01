@@ -376,11 +376,11 @@ fn no_build<R: Ruleset>(pack: &Pack<R>, query: &Query) -> NoBuildReason {
     if pack.classes().is_empty() {
         return NoBuildReason::NoClass;
     }
-    let allowed = pack
+    let mut allowed = pack
         .classes()
         .iter()
         .filter(|class| query.class.as_ref().is_none_or(|id| *id == class.record.id));
-    if allowed.clone().all(|class| !reaches(class, query.level)) {
+    if !allowed.any(|class| reaches(class, query.level)) {
         return NoBuildReason::NoClassAtLevel { level: query.level };
     }
     NoBuildReason::NoLegalBuild
