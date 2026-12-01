@@ -1,5 +1,6 @@
 //! `cargo xtask lint` as a process against throwaway workspaces: clippy for CI's Linux
-//! target catches what host clippy on the Mac cannot.
+//! target catches what host clippy on the Mac cannot, and rustdoc's link check catches a
+//! doc link that resolves to nothing or reaches a private item.
 
 #![allow(
     clippy::unwrap_used,
