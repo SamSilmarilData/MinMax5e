@@ -38,6 +38,7 @@
 //! budget leaves out depends on the plan alone, so a budgeted result is as deterministic
 //! as an unbudgeted one.
 
+use std::fmt;
 use std::num::NonZeroUsize;
 
 use mm_core::query::Mode;
@@ -130,12 +131,40 @@ pub enum SolveError {
     NoBuild { reason: NoBuildReason },
     /// A Build of the lattice does not compile: a Ruling option the pack lacks, or an
     /// encoding the pack gets wrong.
-    #[error("{build:?} does not compile: {error}")]
+    #[error("the Build {} does not compile", ContentIds(build))]
     Compile {
         build: Box<Build>,
         #[source]
         error: CompileError,
     },
+}
+
+/// A Build by its class, level and Content IDs, as an error names it.
+struct ContentIds<'b>(&'b Build);
+
+impl fmt::Display for ContentIds<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let build = self.0;
+        match build.levels.first() {
+            Some(class) => write!(f, "{class} {}", build.level())?,
+            None => write!(f, "of no class levels")?,
+        }
+        for id in &build.subclasses {
+            write!(f, ", {id}")?;
+        }
+        write!(
+            f,
+            "; {}; {} with {}; ",
+            build.species, build.background, build.origin_feat
+        )?;
+        if build.feats.is_empty() {
+            write!(f, "no feats")?;
+        }
+        for (i, feat) in build.feats.iter().enumerate() {
+            write!(f, "{}{feat}", if i == 0 { "" } else { ", " })?;
+        }
+        write!(f, "; {}", build.loadout.main_hand)
+    }
 }
 
 /// Where a Query names a Content ID.
@@ -358,7 +387,7 @@ fn no_build<R: Ruleset>(pack: &Pack<R>, query: &Query) -> NoBuildReason {
 }
 
 /// `build` compiled under `rulings`.
-fn compile<R: Ruleset>(
+pub(crate) fn compile<R: Ruleset>(
     pack: &Pack<R>,
     build: &Build,
     rulings: &RulingSet,

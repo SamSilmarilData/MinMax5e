@@ -311,12 +311,7 @@ fn add<R: Ruleset>(
     let Some(least) = row.least(level) else {
         return Ok(());
     };
-    let kit = mm_engine::compile(pack, &least, &options.rulings).map_err(|error| {
-        SolveError::Compile {
-            build: Box::new(least.clone()),
-            error,
-        }
-    })?;
+    let kit = crate::job::compile(pack, &least, &options.rulings)?;
     kits.entry((kit.shape.key(), kit.params.fp()))
         .or_default()
         .push((least, row));

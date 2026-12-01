@@ -388,6 +388,17 @@ fn content_the_pack_lacks_or_has_as_another_kind_is_refused_by_id() {
 }
 
 #[test]
+fn a_build_that_does_not_compile_is_named_by_its_content_ids_and_its_cause_shown_once() {
+    let mut args = headline_at("1");
+    args.extend(["--pack-dir", "malformed/unencoded"]);
+    args.extend(["--class", "2024:class/test-unencoded|tst"]);
+    let error = refusal(&args);
+    assert_eq!(error.matches("has no encoding").count(), 1, "{error}");
+    assert!(!error.contains("Build {"), "{error}");
+    insta::assert_snapshot!("does-not-compile", error);
+}
+
+#[test]
 fn an_id_both_required_and_forbidden_is_refused_by_id() {
     let mut args = headline_at("8");
     let folk = "2024:species/test-folk|tst";
