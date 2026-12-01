@@ -17,8 +17,8 @@
 //! the Exact Job last: the
 //! determinism reference the `Rayon` and `WorkerPool` executors will match (steps 7 and 8).
 //! The result does not depend on how the plan is chunked into Jobs.
-//! [`solve_with_counters`] gives the S2′ [`Counters`] beside it: they depend on the hints each
-//! Job was given, so the chunking and the executor can change them (ADR-0050).
+//! [`solve_with_counters`] gives the S2′ [`Counters`] beside it, trajectory figures as
+//! [`Work`] says.
 //!
 //! # What a Solve searches
 //!

@@ -206,9 +206,16 @@ pub fn solve(args: &SolveArgs) -> Result<String> {
             elapsed,
         )),
         Format::Ron => {
+            // Exhaustive, so a field `SolveResult` gains fails to compile until it is
+            // printed here or skipped as the pool is.
+            let SolveResult {
+                ranked,
+                optimality,
+                pool: _,
+            } = &result;
             let printed = Printed {
-                ranked: &result.ranked,
-                optimality: result.optimality,
+                ranked,
+                optimality: *optimality,
                 counters: &counters,
             };
             let mut ron = ron::ser::to_string_pretty(&printed, ron::ser::PrettyConfig::default())
@@ -219,8 +226,8 @@ pub fn solve(args: &SolveArgs) -> Result<String> {
     }
 }
 
-/// What `--format ron` prints: the result, as [`SolveResult`] serialises it, and the S2′
-/// counters last, so a test can snapshot each apart.
+/// What `--format ron` prints: the [`SolveResult`]'s fields but for the pool, in its order,
+/// and then the S2′ counters, last, so a test can snapshot each apart.
 #[derive(Serialize)]
 struct Printed<'a> {
     ranked: &'a [Ranked],

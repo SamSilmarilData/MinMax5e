@@ -340,7 +340,7 @@ The set of values of one Build factor (species, origin, ability array, …) that
 _Avoid_: equivalence group
 
 **Kit lattice**:
-Each distinct kit of a Query's Build space once, with its canonical Build (lowest Content IDs) and the factor classes whose Builds compile to it (ADR-0049). A Solve screens its entries.
+Each distinct kit of a Query's Build space once, with its canonical Build (lowest Content IDs) and the factor classes whose Builds compile to it (ADR-0049). It also reports its distinct Kit Shapes and the origin-and-feats rows its skyline dropped. A Solve screens its entries.
 _Avoid_: kit memo, kit cache
 
 **Occupancy**:

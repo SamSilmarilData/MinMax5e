@@ -68,9 +68,10 @@ pub struct Finalist {
 /// Query's grid point re-ranked for diversity (the `diversity` module's doc); whether the
 /// Expected Lens's top K there, before diversity, are proven; and the pool.
 ///
-/// `mm-cli solve --format ron` prints it whole but for the pool, and then the
-/// [`Counters`], so a field added here changes the solve snapshots in
-/// `crates/mm-cli/tests/snapshots/`.
+/// `mm-cli solve --format ron` prints each of its fields but the pool, and then the
+/// [`Counters`]. It destructures the result exhaustively, so a field added here does not
+/// compile until `mm-cli` prints or skips it, and once printed it changes the solve
+/// snapshots in `crates/mm-cli/tests/snapshots/`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SolveResult {
     pub ranked: Vec<Ranked>,

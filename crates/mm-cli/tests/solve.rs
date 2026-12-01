@@ -42,8 +42,8 @@ struct Shown {
 }
 
 /// `solve --format ron`'s output split into the result as the result goldens hold it, and
-/// the S2′ counters, the last field, as their own snapshot holds them (ADR-0050: the
-/// result is an executor's outcome and the counters its trajectory).
+/// the S2′ counters, the last field, as their own snapshot holds them (why they are apart:
+/// `mm_solver::Work`'s doc).
 fn result_and_counters(ron: &str) -> (String, String) {
     let (result, counters) = ron
         .split_once("\n    counters: ")
