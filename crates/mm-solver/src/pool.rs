@@ -38,12 +38,11 @@
 use std::cmp::Ordering;
 use std::ops::RangeInclusive;
 
-use mm_core::Build;
 use serde::Serialize;
 
 use crate::diversity::BuildSignature;
 use crate::grid::{Grid, GridPoint, GridValues};
-use crate::lattice::FactorClasses;
+use crate::lattice::Entry;
 use crate::merge::Ranked;
 
 /// A lattice entry scored over the Encounter grid by the screen tier (ADR-0020): its
@@ -51,10 +50,9 @@ use crate::merge::Ranked;
 /// Rulings read are the exact tier's, for the shown Builds only ([`Exact`](crate::Exact)).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Candidate {
-    pub build: Build,
-    /// The entry's rows: the factor classes whose Builds share the kit, the canonical
-    /// Build's first. Their other members are its DPR-neutral alternatives.
-    pub rows: Vec<FactorClasses>,
+    /// Its canonical Build, and its rows: the factor classes whose Builds share the kit,
+    /// the canonical Build's first. Their other members are its DPR-neutral alternatives.
+    pub entry: Entry,
     /// E at every point of the Query's Encounter grid.
     pub e: GridValues,
     pub signature: BuildSignature,
@@ -98,7 +96,7 @@ pub(crate) fn larger(a: f64, b: f64) -> f64 {
 fn by_e(point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering {
     b.e.at(point)
         .total_cmp(&a.e.at(point))
-        .then_with(|| a.build.cmp(&b.build))
+        .then_with(|| a.entry.canonical.cmp(&b.entry.canonical))
 }
 
 impl Ranking<'_> {
@@ -112,8 +110,7 @@ impl Ranking<'_> {
     pub(crate) fn shown(&self, point: GridPoint) -> Ranked {
         let candidate = self.candidate;
         Ranked {
-            build: candidate.build.clone(),
-            rows: candidate.rows.clone(),
+            entry: candidate.entry.clone(),
             signature: candidate.signature.clone(),
             relevance: 1.0,
             dpr: candidate.e.at(point),
@@ -159,7 +156,7 @@ impl Pool {
     pub(crate) fn add(&mut self, more: impl IntoIterator<Item = Candidate>) {
         let mut all = std::mem::take(&mut self.candidates);
         all.extend(more);
-        all.sort_by(|a, b| a.build.cmp(&b.build));
+        all.sort_by(|a, b| a.entry.canonical.cmp(&b.entry.canonical));
         let mut keep = vec![false; all.len()];
         let mut order: Vec<usize> = (0..all.len()).collect();
         for point in self.grid.points() {

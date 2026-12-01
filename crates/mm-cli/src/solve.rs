@@ -476,7 +476,7 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     }
     let row: Vec<String> = ranked.by_ac.iter().map(|e| format!("{e:.2}")).collect();
     let _ = writeln!(out, "    E by AC    10–25: {}", row.join(" "));
-    let build = &ranked.build;
+    let build = &ranked.entry.canonical;
     let class = build
         .levels
         .first()
@@ -523,14 +523,18 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
 /// The other values of each factor that give `ranked`'s kit, each once, in the order its
 /// rows list them; the RON format holds the rows themselves.
 fn render_alternatives(out: &mut String, ranked: &Ranked) {
-    let build = &ranked.build;
+    let build = &ranked.entry.canonical;
     let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
     let mut classes = Vec::new();
     let mut species = Vec::new();
     let mut origins = Vec::new();
     let mut weapons = Vec::new();
-    for row in &ranked.rows {
-        for other in row.classes.iter().filter(|&c| Some(c) != class.as_ref()) {
+    for row in &ranked.entry.rows {
+        for other in row
+            .class_picks
+            .iter()
+            .filter(|&c| Some(c) != class.as_ref())
+        {
             let mut text = other.class.to_string();
             for subclass in &other.subclasses {
                 let _ = write!(text, ", {subclass}");
@@ -588,7 +592,7 @@ fn render_sidegrades(out: &mut String, ranked: &Ranked) {
         return;
     }
     let _ = writeln!(out, "    Sidegrades:");
-    let shown = &ranked.build;
+    let shown = &ranked.entry.canonical;
     for sidegrade in &ranked.sidegrades {
         let build = &sidegrade.build;
         let mut differs = Vec::new();

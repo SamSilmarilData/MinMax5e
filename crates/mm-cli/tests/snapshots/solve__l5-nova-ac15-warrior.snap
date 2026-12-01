@@ -1,93 +1,95 @@
 ---
 source: crates/mm-cli/tests/solve.rs
-expression: ron
+expression: result
 ---
 (
     ranked: [
         (
-            build: (
-                species: "2024:species/test-folk|tst",
-                background: "2024:background/test-drillhand|tst",
-                origin_feat: "2024:feat/test-steady|tst",
-                abilities: (
-                    str: 18,
-                    dex: 13,
-                    con: 15,
-                    int: 8,
-                    wis: 12,
-                    cha: 10,
+            entry: (
+                canonical: (
+                    species: "2024:species/test-folk|tst",
+                    background: "2024:background/test-drillhand|tst",
+                    origin_feat: "2024:feat/test-steady|tst",
+                    abilities: (
+                        str: 18,
+                        dex: 13,
+                        con: 15,
+                        int: 8,
+                        wis: 12,
+                        cha: 10,
+                    ),
+                    levels: [
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                    ],
+                    subclasses: [
+                        "2024:subclass/test-warrior/test-vanguard|tst",
+                    ],
+                    feats: [
+                        "2024:feat/test-great-style|tst",
+                        "2024:feat/test-heavy-hitter|tst",
+                    ],
+                    loadout: (
+                        main_hand: "2024:item/test-greatblade|tst",
+                    ),
                 ),
-                levels: [
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
+                rows: [
+                    (
+                        class_picks: [
+                            (
+                                class: "2024:class/test-warrior|tst",
+                                subclasses: [
+                                    "2024:subclass/test-warrior/test-vanguard|tst",
+                                ],
+                            ),
+                        ],
+                        species: [
+                            "2024:species/test-folk|tst",
+                            "2024:species/test-kin|tst",
+                        ],
+                        origins: [
+                            (
+                                background: "2024:background/test-drillhand|tst",
+                                origin_feat: "2024:feat/test-steady|tst",
+                                abilities: (
+                                    str: 18,
+                                    dex: 13,
+                                    con: 15,
+                                    int: 8,
+                                    wis: 12,
+                                    cha: 10,
+                                ),
+                                feats: [
+                                    "2024:feat/test-great-style|tst",
+                                    "2024:feat/test-heavy-hitter|tst",
+                                ],
+                            ),
+                            (
+                                background: "2024:background/test-drillhand|tst",
+                                origin_feat: "2024:feat/test-steady|tst",
+                                abilities: (
+                                    str: 18,
+                                    dex: 14,
+                                    con: 14,
+                                    int: 8,
+                                    wis: 12,
+                                    cha: 10,
+                                ),
+                                feats: [
+                                    "2024:feat/test-great-style|tst",
+                                    "2024:feat/test-heavy-hitter|tst",
+                                ],
+                            ),
+                        ],
+                        weapons: [
+                            "2024:item/test-greatblade|tst",
+                        ],
+                    ),
                 ],
-                subclasses: [
-                    "2024:subclass/test-warrior/test-vanguard|tst",
-                ],
-                feats: [
-                    "2024:feat/test-great-style|tst",
-                    "2024:feat/test-heavy-hitter|tst",
-                ],
-                loadout: (
-                    main_hand: "2024:item/test-greatblade|tst",
-                ),
             ),
-            rows: [
-                (
-                    classes: [
-                        (
-                            class: "2024:class/test-warrior|tst",
-                            subclasses: [
-                                "2024:subclass/test-warrior/test-vanguard|tst",
-                            ],
-                        ),
-                    ],
-                    species: [
-                        "2024:species/test-folk|tst",
-                        "2024:species/test-kin|tst",
-                    ],
-                    origins: [
-                        (
-                            background: "2024:background/test-drillhand|tst",
-                            origin_feat: "2024:feat/test-steady|tst",
-                            abilities: (
-                                str: 18,
-                                dex: 13,
-                                con: 15,
-                                int: 8,
-                                wis: 12,
-                                cha: 10,
-                            ),
-                            feats: [
-                                "2024:feat/test-great-style|tst",
-                                "2024:feat/test-heavy-hitter|tst",
-                            ],
-                        ),
-                        (
-                            background: "2024:background/test-drillhand|tst",
-                            origin_feat: "2024:feat/test-steady|tst",
-                            abilities: (
-                                str: 18,
-                                dex: 14,
-                                con: 14,
-                                int: 8,
-                                wis: 12,
-                                cha: 10,
-                            ),
-                            feats: [
-                                "2024:feat/test-great-style|tst",
-                                "2024:feat/test-heavy-hitter|tst",
-                            ],
-                        ),
-                    ],
-                    weapons: [
-                        "2024:item/test-greatblade|tst",
-                    ],
-                ),
-            ],
             signature: (
                 classes: [
                     ("2024:class/test-warrior|tst", 5),
@@ -171,89 +173,91 @@ expression: ron
             ],
         ),
         (
-            build: (
-                species: "2024:species/test-folk|tst",
-                background: "2024:background/test-drillhand|tst",
-                origin_feat: "2024:feat/test-steady|tst",
-                abilities: (
-                    str: 18,
-                    dex: 13,
-                    con: 15,
-                    int: 8,
-                    wis: 12,
-                    cha: 10,
+            entry: (
+                canonical: (
+                    species: "2024:species/test-folk|tst",
+                    background: "2024:background/test-drillhand|tst",
+                    origin_feat: "2024:feat/test-steady|tst",
+                    abilities: (
+                        str: 18,
+                        dex: 13,
+                        con: 15,
+                        int: 8,
+                        wis: 12,
+                        cha: 10,
+                    ),
+                    levels: [
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                    ],
+                    subclasses: [
+                        "2024:subclass/test-warrior/test-spellblade|tst",
+                    ],
+                    feats: [
+                        "2024:feat/test-great-style|tst",
+                        "2024:feat/test-heavy-hitter|tst",
+                    ],
+                    loadout: (
+                        main_hand: "2024:item/test-greatblade|tst",
+                    ),
                 ),
-                levels: [
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
+                rows: [
+                    (
+                        class_picks: [
+                            (
+                                class: "2024:class/test-warrior|tst",
+                                subclasses: [
+                                    "2024:subclass/test-warrior/test-spellblade|tst",
+                                ],
+                            ),
+                        ],
+                        species: [
+                            "2024:species/test-folk|tst",
+                            "2024:species/test-kin|tst",
+                        ],
+                        origins: [
+                            (
+                                background: "2024:background/test-drillhand|tst",
+                                origin_feat: "2024:feat/test-steady|tst",
+                                abilities: (
+                                    str: 18,
+                                    dex: 13,
+                                    con: 15,
+                                    int: 8,
+                                    wis: 12,
+                                    cha: 10,
+                                ),
+                                feats: [
+                                    "2024:feat/test-great-style|tst",
+                                    "2024:feat/test-heavy-hitter|tst",
+                                ],
+                            ),
+                            (
+                                background: "2024:background/test-drillhand|tst",
+                                origin_feat: "2024:feat/test-steady|tst",
+                                abilities: (
+                                    str: 18,
+                                    dex: 14,
+                                    con: 14,
+                                    int: 8,
+                                    wis: 12,
+                                    cha: 10,
+                                ),
+                                feats: [
+                                    "2024:feat/test-great-style|tst",
+                                    "2024:feat/test-heavy-hitter|tst",
+                                ],
+                            ),
+                        ],
+                        weapons: [
+                            "2024:item/test-greatblade|tst",
+                        ],
+                    ),
                 ],
-                subclasses: [
-                    "2024:subclass/test-warrior/test-spellblade|tst",
-                ],
-                feats: [
-                    "2024:feat/test-great-style|tst",
-                    "2024:feat/test-heavy-hitter|tst",
-                ],
-                loadout: (
-                    main_hand: "2024:item/test-greatblade|tst",
-                ),
             ),
-            rows: [
-                (
-                    classes: [
-                        (
-                            class: "2024:class/test-warrior|tst",
-                            subclasses: [
-                                "2024:subclass/test-warrior/test-spellblade|tst",
-                            ],
-                        ),
-                    ],
-                    species: [
-                        "2024:species/test-folk|tst",
-                        "2024:species/test-kin|tst",
-                    ],
-                    origins: [
-                        (
-                            background: "2024:background/test-drillhand|tst",
-                            origin_feat: "2024:feat/test-steady|tst",
-                            abilities: (
-                                str: 18,
-                                dex: 13,
-                                con: 15,
-                                int: 8,
-                                wis: 12,
-                                cha: 10,
-                            ),
-                            feats: [
-                                "2024:feat/test-great-style|tst",
-                                "2024:feat/test-heavy-hitter|tst",
-                            ],
-                        ),
-                        (
-                            background: "2024:background/test-drillhand|tst",
-                            origin_feat: "2024:feat/test-steady|tst",
-                            abilities: (
-                                str: 18,
-                                dex: 14,
-                                con: 14,
-                                int: 8,
-                                wis: 12,
-                                cha: 10,
-                            ),
-                            feats: [
-                                "2024:feat/test-great-style|tst",
-                                "2024:feat/test-heavy-hitter|tst",
-                            ],
-                        ),
-                    ],
-                    weapons: [
-                        "2024:item/test-greatblade|tst",
-                    ],
-                ),
-            ],
             signature: (
                 classes: [
                     ("2024:class/test-warrior|tst", 5),
@@ -337,89 +341,91 @@ expression: ron
             ],
         ),
         (
-            build: (
-                species: "2024:species/test-folk|tst",
-                background: "2024:background/test-drillhand|tst",
-                origin_feat: "2024:feat/test-steady|tst",
-                abilities: (
-                    str: 18,
-                    dex: 13,
-                    con: 15,
-                    int: 8,
-                    wis: 12,
-                    cha: 10,
+            entry: (
+                canonical: (
+                    species: "2024:species/test-folk|tst",
+                    background: "2024:background/test-drillhand|tst",
+                    origin_feat: "2024:feat/test-steady|tst",
+                    abilities: (
+                        str: 18,
+                        dex: 13,
+                        con: 15,
+                        int: 8,
+                        wis: 12,
+                        cha: 10,
+                    ),
+                    levels: [
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                        "2024:class/test-warrior|tst",
+                    ],
+                    subclasses: [
+                        "2024:subclass/test-warrior/test-vanguard|tst",
+                    ],
+                    feats: [
+                        "2024:feat/test-athlete|tst",
+                        "2024:feat/test-great-style|tst",
+                    ],
+                    loadout: (
+                        main_hand: "2024:item/test-greatblade|tst",
+                    ),
                 ),
-                levels: [
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
-                    "2024:class/test-warrior|tst",
+                rows: [
+                    (
+                        class_picks: [
+                            (
+                                class: "2024:class/test-warrior|tst",
+                                subclasses: [
+                                    "2024:subclass/test-warrior/test-vanguard|tst",
+                                ],
+                            ),
+                        ],
+                        species: [
+                            "2024:species/test-folk|tst",
+                            "2024:species/test-kin|tst",
+                        ],
+                        origins: [
+                            (
+                                background: "2024:background/test-drillhand|tst",
+                                origin_feat: "2024:feat/test-steady|tst",
+                                abilities: (
+                                    str: 18,
+                                    dex: 13,
+                                    con: 15,
+                                    int: 8,
+                                    wis: 12,
+                                    cha: 10,
+                                ),
+                                feats: [
+                                    "2024:feat/test-athlete|tst",
+                                    "2024:feat/test-great-style|tst",
+                                ],
+                            ),
+                            (
+                                background: "2024:background/test-drillhand|tst",
+                                origin_feat: "2024:feat/test-steady|tst",
+                                abilities: (
+                                    str: 18,
+                                    dex: 14,
+                                    con: 14,
+                                    int: 8,
+                                    wis: 12,
+                                    cha: 10,
+                                ),
+                                feats: [
+                                    "2024:feat/test-athlete|tst",
+                                    "2024:feat/test-great-style|tst",
+                                ],
+                            ),
+                        ],
+                        weapons: [
+                            "2024:item/test-greatblade|tst",
+                        ],
+                    ),
                 ],
-                subclasses: [
-                    "2024:subclass/test-warrior/test-vanguard|tst",
-                ],
-                feats: [
-                    "2024:feat/test-athlete|tst",
-                    "2024:feat/test-great-style|tst",
-                ],
-                loadout: (
-                    main_hand: "2024:item/test-greatblade|tst",
-                ),
             ),
-            rows: [
-                (
-                    classes: [
-                        (
-                            class: "2024:class/test-warrior|tst",
-                            subclasses: [
-                                "2024:subclass/test-warrior/test-vanguard|tst",
-                            ],
-                        ),
-                    ],
-                    species: [
-                        "2024:species/test-folk|tst",
-                        "2024:species/test-kin|tst",
-                    ],
-                    origins: [
-                        (
-                            background: "2024:background/test-drillhand|tst",
-                            origin_feat: "2024:feat/test-steady|tst",
-                            abilities: (
-                                str: 18,
-                                dex: 13,
-                                con: 15,
-                                int: 8,
-                                wis: 12,
-                                cha: 10,
-                            ),
-                            feats: [
-                                "2024:feat/test-athlete|tst",
-                                "2024:feat/test-great-style|tst",
-                            ],
-                        ),
-                        (
-                            background: "2024:background/test-drillhand|tst",
-                            origin_feat: "2024:feat/test-steady|tst",
-                            abilities: (
-                                str: 18,
-                                dex: 14,
-                                con: 14,
-                                int: 8,
-                                wis: 12,
-                                cha: 10,
-                            ),
-                            feats: [
-                                "2024:feat/test-athlete|tst",
-                                "2024:feat/test-great-style|tst",
-                            ],
-                        ),
-                    ],
-                    weapons: [
-                        "2024:item/test-greatblade|tst",
-                    ],
-                ),
-            ],
             signature: (
                 classes: [
                     ("2024:class/test-warrior|tst", 5),

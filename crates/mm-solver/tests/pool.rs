@@ -79,7 +79,7 @@ fn the_pool_ranks_brute_forces_top_20_at_every_grid_point_to_the_bit() {
                 .rank(point, &Lens::Expected)
                 .into_iter()
                 .take(20)
-                .map(|r| (&r.candidate.build, r.e(point)))
+                .map(|r| (&r.candidate.entry.canonical, r.e(point)))
                 .collect();
             assert_eq!(got.len(), 20, "{name}, {point:?}");
             for (got, want) in got.iter().zip(&expected) {
@@ -93,12 +93,12 @@ fn the_pool_ranks_brute_forces_top_20_at_every_grid_point_to_the_bit() {
                 pool.rank(point, &Lens::Expected)
                     .iter()
                     .take(20)
-                    .any(|r| r.candidate.build == candidate.build)
+                    .any(|r| r.candidate.entry.canonical == candidate.entry.canonical)
             });
             assert!(
                 somewhere,
                 "{name}: {:?} is in no point's top 20",
-                candidate.build
+                candidate.entry.canonical
             );
         }
     }
@@ -112,8 +112,9 @@ fn every_pool_value_is_a_fresh_evaluate_of_its_build_there_bit_for_bit() {
         let grid = pool.grid();
         let novas = grid.horizons().nova.get();
         for candidate in pool.candidates() {
-            let compiled = mm_engine::compile(&pack, &candidate.build, &RulingSet::default())
-                .expect("compiles");
+            let compiled =
+                mm_engine::compile(&pack, &candidate.entry.canonical, &RulingSet::default())
+                    .expect("compiles");
             for advantage in ADVANTAGES {
                 for resistance in RESISTANCES {
                     let kit = compiled.at(advantage, resistance);
@@ -142,7 +143,7 @@ fn every_pool_value_is_a_fresh_evaluate_of_its_build_there_bit_for_bit() {
                                 candidate.e.at(point).to_bits(),
                                 lane.dpr.to_bits(),
                                 "{name}, {:?}, {point:?}",
-                                candidate.build
+                                candidate.entry.canonical
                             );
                         }
                     }
@@ -177,7 +178,7 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
         let candidate = pool
             .candidates()
             .iter()
-            .find(|c| &c.build == build)
+            .find(|c| &c.entry.canonical == build)
             .expect("in the pool");
         candidate.e.at(point.with_ac(ac))
     };
@@ -186,7 +187,7 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
         .map(|ac| {
             pool.candidates()
                 .iter()
-                .map(|c| e(&c.build, ac))
+                .map(|c| e(&c.entry.canonical, ac))
                 .fold(f64::NEG_INFINITY, |m, x| if x > m { x } else { m })
         })
         .collect();
@@ -197,9 +198,13 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
             let regret = acs
                 .clone()
                 .zip(&best)
-                .map(|(ac, &best)| best - e(&c.build, ac))
+                .map(|(ac, &best)| best - e(&c.entry.canonical, ac))
                 .fold(f64::NEG_INFINITY, |m, x| if x > m { x } else { m });
-            (regret, e(&c.build, point.ac()), &c.build)
+            (
+                regret,
+                e(&c.entry.canonical, point.ac()),
+                &c.entry.canonical,
+            )
         })
         .collect();
     by_regret.sort_by(|a, b| {
@@ -210,7 +215,7 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
     let ranked = pool.rank(point, &options.lens);
     assert_eq!(ranked.len(), by_regret.len());
     for (got, (regret, dpr, build)) in ranked.iter().zip(&by_regret) {
-        assert_eq!(&got.candidate.build, *build);
+        assert_eq!(&got.candidate.entry.canonical, *build);
         assert_eq!(got.regret.map(f64::to_bits), Some(regret.to_bits()));
         assert_eq!(got.e(point).to_bits(), dpr.to_bits());
     }
@@ -218,13 +223,15 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
     for shown in &robust.ranked {
         let got = ranked
             .iter()
-            .find(|r| r.candidate.build == shown.build)
+            .find(|r| r.candidate.entry.canonical == shown.entry.canonical)
             .expect("in the pool");
         assert_eq!(shown.regret.map(f64::to_bits), got.regret.map(f64::to_bits));
     }
     // Each shown Build's E row is its E across AC 10–25 at the Query's grid point.
     for shown in &robust.ranked {
-        let row: Vec<u64> = (10..=25).map(|ac| e(&shown.build, ac).to_bits()).collect();
+        let row: Vec<u64> = (10..=25)
+            .map(|ac| e(&shown.entry.canonical, ac).to_bits())
+            .collect();
         assert_eq!(
             shown.by_ac.iter().map(|e| e.to_bits()).collect::<Vec<_>>(),
             row

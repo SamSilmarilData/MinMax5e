@@ -123,7 +123,7 @@ pub struct Entry {
 /// One joined row: a factor class of each factor, by its members.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FactorClasses {
-    pub classes: Vec<ClassPick>,
+    pub class_picks: Vec<ClassPick>,
     pub species: Vec<ContentId>,
     pub origins: Vec<OriginAndFeats>,
     pub weapons: Vec<ContentId>,
@@ -134,7 +134,7 @@ impl FactorClasses {
     pub fn builds(&self, level: usize) -> impl Iterator<Item = Build> + '_ {
         self.species.iter().flat_map(move |species| {
             self.origins.iter().flat_map(move |origin| {
-                self.classes.iter().flat_map(move |class| {
+                self.class_picks.iter().flat_map(move |class| {
                     self.weapons
                         .iter()
                         .map(move |weapon| assemble(species, origin, class, weapon, level))
@@ -149,7 +149,7 @@ impl FactorClasses {
         Some(assemble(
             self.species.first()?,
             self.origins.first()?,
-            self.classes.first()?,
+            self.class_picks.first()?,
             self.weapons.first()?,
             level,
         ))
@@ -168,7 +168,7 @@ impl Entry {
         Entry {
             canonical: build.clone(),
             rows: vec![FactorClasses {
-                classes: ClassPick::of(build).into_iter().collect(),
+                class_picks: ClassPick::of(build).into_iter().collect(),
                 species: vec![build.species.clone()],
                 origins: vec![OriginAndFeats::of(build)],
                 weapons: vec![build.loadout.main_hand.clone()],
@@ -264,7 +264,7 @@ pub fn lattice<R: Ruleset>(
                         continue;
                     }
                     let row = FactorClasses {
-                        classes: class_members.iter().cloned().collect(),
+                        class_picks: class_members.iter().cloned().collect(),
                         species: species_members.iter().cloned().collect(),
                         origins: origin_members.iter().cloned().collect(),
                         weapons: weapon_members.iter().cloned().collect(),

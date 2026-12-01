@@ -437,8 +437,7 @@ impl<'p, R: Ruleset> SolveCtx<'p, R> {
             .grid
             .values(|advantage, resistance| tapes.expected(&traced.at(advantage, resistance)));
         Ok(Candidate {
-            build: build.clone(),
-            rows: entry.rows.clone(),
+            entry: entry.clone(),
             e,
             signature: BuildSignature::of(self.pack, build),
         })

@@ -37,8 +37,13 @@ struct Solved {
 
 #[derive(Debug, Deserialize)]
 struct Shown {
-    build: Build,
+    entry: ShownEntry,
     dpr: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct ShownEntry {
+    canonical: Build,
 }
 
 /// `solve --format ron`'s output split into the result as the result goldens hold it, and
@@ -77,15 +82,15 @@ fn assert_brute_forces(query: &Query, shown: &[Shown], what: &str) {
     let (pool, point) = (&result.pool, result.pool.grid().query_point());
     let top = pool.rank(point, &Lens::Expected);
     for (got, want) in top.iter().take(3).zip(&expected) {
-        assert_eq!(got.candidate.build, want.build, "{what}");
+        assert_eq!(got.candidate.entry.canonical, want.build, "{what}");
         let e = got.e(point);
         assert_eq!(e.to_bits(), want.dpr(query).to_bits(), "{what}");
     }
     assert_eq!(shown.len(), 3, "{what}");
-    assert_eq!(shown[0].build, expected[0].build, "{what}");
+    assert_eq!(shown[0].entry.canonical, expected[0].build, "{what}");
     for got in shown {
         let want = (expected.iter())
-            .find(|kit| kit.build == got.build)
+            .find(|kit| kit.build == got.entry.canonical)
             .expect("a kit of the space");
         // RON prints the shortest text that reads back as the same f64.
         assert_eq!(got.dpr.to_bits(), want.dpr(query).to_bits(), "{what}");

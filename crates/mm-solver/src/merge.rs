@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::diversity::{BuildSignature, Card, diversify};
 use crate::grid::GridValues;
 use crate::job::{Job, JobOut, JobPlan, Options, Unexplored};
-use crate::lattice::{FactorClasses, LatticeSize};
+use crate::lattice::{Entry, LatticeSize};
 use crate::pool::{Lens, Lens::Expected, Pool};
 
 /// A Candidate as the result shows it at the Query's grid point: its canonical Build, its
@@ -17,10 +17,9 @@ use crate::pool::{Lens, Lens::Expected, Pool};
 /// advantage state and resistance, its regret under the Robust Lens, and its exact figures.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ranked {
-    pub build: Build,
-    /// The entry's rows: the factor classes whose Builds share the kit, the canonical
-    /// Build's first. Their other members are its DPR-neutral alternatives.
-    pub rows: Vec<FactorClasses>,
+    /// Its canonical Build, and its rows: the factor classes whose Builds share the kit,
+    /// the canonical Build's first. Their other members are its DPR-neutral alternatives.
+    pub entry: Entry,
     pub signature: BuildSignature,
     /// How close it comes to the shown #1 under the Lens, as a fraction of #1's E: 1 for
     /// #1. Below [`QUALITY_FLOOR`](crate::QUALITY_FLOOR), it was shown only to fill the
@@ -289,7 +288,7 @@ pub fn merge(acc: &mut Merge, out: JobOut, chunk_ix: usize) {
 pub fn finalists(acc: &Merge) -> Job {
     Job::Exact {
         finalists: (acc.shown().into_iter())
-            .map(|card| card.shown.candidate.build.clone())
+            .map(|card| card.shown.candidate.entry.canonical.clone())
             .collect(),
     }
 }
@@ -318,10 +317,10 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
                  relevance,
                  sidegrades,
              }| {
-                let exact = acc.exact.get(&shown.candidate.build).cloned();
+                let exact = acc.exact.get(&shown.candidate.entry.canonical).cloned();
                 let sidegrades = (sidegrades.into_iter())
                     .map(|sidegrade| Sidegrade {
-                        build: sidegrade.candidate.build.clone(),
+                        build: sidegrade.candidate.entry.canonical.clone(),
                         dpr: sidegrade.e(point),
                         regret: sidegrade.regret,
                     })

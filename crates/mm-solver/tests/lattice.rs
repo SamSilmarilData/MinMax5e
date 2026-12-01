@@ -203,7 +203,7 @@ proptest! {
         let got: Vec<_> = ranked.iter().take(top).collect();
         prop_assert_eq!(got.len(), expected.len().min(top));
         for (got, want) in got.iter().zip(&expected) {
-            prop_assert_eq!(&got.candidate.build, &want.build);
+            prop_assert_eq!(&got.candidate.entry.canonical, &want.build);
             prop_assert_eq!(got.e(point).to_bits(), want.dpr(&query).to_bits());
         }
     }
