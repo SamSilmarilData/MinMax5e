@@ -155,6 +155,19 @@ fn the_lattice_counts_its_kit_shapes_and_the_rows_its_skyline_drops() {
     assert!(built(&pack, &headline, &options(true, 3)).dropped > 0);
 }
 
+#[test]
+fn at_a_pool_of_3_the_headline_querys_counters_show_the_skyline_dropping_rows() {
+    // At the default pool of 20 the skyline drops no row on the fixture pack, so the CLI's
+    // counter snapshots read `dropped: 0`; this one pins what it drops at a pool of 3, so
+    // a skyline that stopped pruning changes a snapshot.
+    let pack = fixtures::pack::<TestRules>();
+    let headline = compilable(fixtures::query_under::<TestRules>("l8-sustained-ac17"));
+    let (_, counters) =
+        mm_solver::solve_with_counters(&pack, &headline, &options(true, 3)).expect("solves");
+    assert!(counters.lattice.dropped > 0, "{counters:?}");
+    insta::assert_ron_snapshot!("l8-sustained-ac17-pool-3-counters", counters);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
 

@@ -3,7 +3,7 @@
 //! The Query is the `query.ron` file if one is given, or else the defaults below; each
 //! flag then overrides what either gives. Every flag has a default:
 //!
-//! - `--level`: 1;
+//! - `--level`: 1, and 1 to 20 if given;
 //! - `--class`: any class in the pack;
 //! - `--mode`: `sustained`;
 //! - `--ac` and `--hp`: the Encounter Baseline's at CR = the level (ADR-0024);
@@ -33,6 +33,10 @@
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
 //! `evaluate` does, and runs [`mm_solver::solve`] on the `Inline` executor.
+//!
+//! The solver refuses a Query that names Content the pack lacks, requires an ID it forbids,
+//! or has no legal Build ([`mm_solver::plan`]). The embedded 2024 pack has no class until
+//! build-order step 6, so a Solve needs `--pack-dir` to add one, and the error says so.
 
 use std::fmt::Write as _;
 use std::num::{NonZeroU32, NonZeroUsize};
