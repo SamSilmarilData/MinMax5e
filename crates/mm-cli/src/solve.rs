@@ -493,11 +493,9 @@ fn render_sidegrades(out: &mut String, ranked: &Ranked) {
         if build.species != shown.species {
             differs.push(format!("species {}", build.species));
         }
-        if OriginAndFeats::of(build) != OriginAndFeats::of(shown) {
-            differs.push(format!(
-                "origin {}",
-                origin_text(&OriginAndFeats::of(build))
-            ));
+        let origin = OriginAndFeats::of(build);
+        if origin != OriginAndFeats::of(shown) {
+            differs.push(format!("origin {}", origin_text(&origin)));
         }
         if build.loadout != shown.loadout {
             differs.push(format!("weapon {}", build.loadout.main_hand));

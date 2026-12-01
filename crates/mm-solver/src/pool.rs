@@ -48,7 +48,7 @@ use crate::merge::Ranked;
 
 /// A lattice entry scored over the Encounter grid by the screen tier (ADR-0020): its
 /// canonical Build and rows, and its E at every grid point. Its SD, Reliability Band and
-/// Rulings read are the exact tier's, for the shown Builds only ([`Exact`]).
+/// Rulings read are the exact tier's, for the shown Builds only ([`Exact`](crate::Exact)).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Candidate {
     pub build: Build,

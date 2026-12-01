@@ -119,14 +119,15 @@ fn is_key<R: Ruleset>(pack: &Pack<R>, feat: &ContentId) -> bool {
 const LAMBDA: f64 = 0.7;
 /// The Quality floor (GLOSSARY.md): the least relevance, as a fraction of the Lens's #1, at
 /// which MMR may promote a Build for being different (research 05 §5's value). It bounds
-/// what diversity may promote, not what is shown: see [`diversify`]'s fill. A shown Build
-/// below it carries its relevance, so the result says so.
+/// what diversity may promote, not what is shown: when fewer signatures clear it than the
+/// result shows, the rest fill the list in Lens order, each carrying its relevance, so the
+/// result says it is below the floor.
 pub const QUALITY_FLOOR: f64 = 0.9;
 /// How far behind a shown Build, as a fraction of its E, a collapsed Build of its
 /// signature may fall and still be listed as its Sidegrade. It is 1 − [`QUALITY_FLOOR`],
 /// so a Sidegrade is a Build that would clear the floor against its own card: one MMR
 /// would have been allowed to show, had its signature been new.
-const SIDEGRADE: f64 = 0.1;
+const SIDEGRADE: f64 = 1.0 - QUALITY_FLOOR;
 
 /// A shown Build: the Candidate the result shows, and its regret under the Lens.
 pub(crate) type Shown<'p> = (&'p Candidate, Option<f64>);
@@ -291,7 +292,8 @@ fn sensitivity(lanes: &[f64]) -> Vec<f64> {
 /// fixture pack's Builds all point within a few degrees of each other, and their cosines
 /// sit between 0.990 and 0.9997, a near-constant that would only dilute the structural
 /// half. The distance spreads them about eight times wider (0.90 to 0.98), from the same
-/// angle.
+/// angle. These figures are unpinned: measured by hand on the headline Query's winners at
+/// levels 4 and 8, at its grid point, when #103 chose the measure.
 fn shape(a: &[f64], b: &[f64]) -> f64 {
     let dot = |u: &[f64], v: &[f64]| u.iter().zip(v).fold(0.0, |sum, (p, q)| sum + p * q);
     let (aa, bb) = (dot(a, a), dot(b, b));
