@@ -691,6 +691,8 @@ Spike parity (within 1e-9) is a one-off check recorded in research 13, not a gat
 
 ### Risks
 
+> *Amended 2026-12-01 ([#144](https://github.com/SamSilmarilData/MinMax5e/issues/144#issuecomment-7320579511)):* on the S2′ rows below. At the default pool of 20, the skyline drops no origin-and-feats row on the fixture pack, so both `mm-cli solve` counter snapshots read `dropped: 0`. Step 6's gate therefore reads `dropped` on the real corpus too, beside distinct kits, bound slack and the prune ratio. Until then, a snapshot of the headline Query's counters at a pool of 3 shows the skyline dropping rows (`at_a_pool_of_3_the_headline_querys_counters_show_the_skyline_dropping_rows` in `crates/mm-solver/tests/lattice.rs`).
+
 | Risk | Status | Fallback |
 |---|---|---|
 | Rotation MDP too costly per kit (S2) | **Largely retired** [measured]: canonical tapes cost 2–340 µs per kit up to a 12-round day | long horizons beyond the slot total (≈5 ms per kit at 20 rounds) become background/cached partitions |
