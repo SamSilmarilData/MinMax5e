@@ -251,10 +251,9 @@ impl Scored {
     /// # Panics
     /// If the evaluation lacks the mode, or the target AC has no lane.
     pub fn dpr(&self, query: &Query) -> f64 {
-        let result = match engine_mode(query.mode) {
-            Mode::Nova => &self.evaluation.nova,
-            Mode::Sustained => &self.evaluation.sustained,
-            Mode::Both => unreachable!("a Query ranks by one mode"),
+        let result = match query.mode {
+            mm_core::query::Mode::Nova => &self.evaluation.nova,
+            mm_core::query::Mode::Sustained => &self.evaluation.sustained,
         };
         let lanes = &result
             .as_ref()
