@@ -137,17 +137,16 @@ impl AssumptionSet {
         ac: Option<i32>,
         hp: Option<NonZeroU32>,
     ) -> Result<AssumptionSet, L::Error> {
-        let profile = match (ac, hp) {
-            (Some(target_ac), Some(target_hp)) => EncounterProfile {
+        let profile = if let (Some(target_ac), Some(target_hp)) = (ac, hp) {
+            EncounterProfile {
                 target_ac,
                 target_hp,
-            },
-            _ => {
-                let baseline = EncounterProfile::baseline(level.try_into()?);
-                EncounterProfile {
-                    target_ac: ac.unwrap_or(baseline.target_ac),
-                    target_hp: hp.unwrap_or(baseline.target_hp),
-                }
+            }
+        } else {
+            let baseline = EncounterProfile::baseline(level.try_into()?);
+            EncounterProfile {
+                target_ac: ac.unwrap_or(baseline.target_ac),
+                target_hp: hp.unwrap_or(baseline.target_hp),
             }
         };
         Ok(AssumptionSet::against(profile))
