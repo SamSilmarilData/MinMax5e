@@ -205,11 +205,20 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
             .then_with(|| b.1.total_cmp(&a.1))
             .then_with(|| a.2.cmp(b.2))
     });
-    assert_eq!(robust.ranked.len(), 3);
-    for (shown, (regret, dpr, build)) in robust.ranked.iter().zip(&by_regret) {
-        assert_eq!(&shown.build, *build);
-        assert_eq!(shown.regret.map(f64::to_bits), Some(regret.to_bits()));
-        assert_eq!(shown.dpr.to_bits(), dpr.to_bits());
+    let ranked = pool.rank(point, &options.lens);
+    assert_eq!(ranked.len(), by_regret.len());
+    for ((candidate, got), (regret, dpr, build)) in ranked.iter().zip(&by_regret) {
+        assert_eq!(&candidate.build, *build);
+        assert_eq!(got.map(f64::to_bits), Some(regret.to_bits()));
+        assert_eq!(candidate.e.at(grid, point).to_bits(), dpr.to_bits());
+    }
+    // Each shown Build carries its regret.
+    for shown in &robust.ranked {
+        let (_, regret) = ranked
+            .iter()
+            .find(|(c, _)| c.build == shown.build)
+            .expect("in the pool");
+        assert_eq!(shown.regret.map(f64::to_bits), regret.map(f64::to_bits));
     }
     // Each shown Build's E row is its E across AC 10–25 at the Query's grid point.
     for shown in &robust.ranked {

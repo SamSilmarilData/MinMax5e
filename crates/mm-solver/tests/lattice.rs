@@ -11,8 +11,8 @@ use std::num::NonZeroUsize;
 
 use mm_core::{Build, ContentId, Query, RulingSet};
 use mm_load::Pack;
-use mm_solver::Options;
 use mm_solver::lattice::{Lattice, lattice};
+use mm_solver::{Lens, Options};
 use mm_testkit::keys::Keys;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
@@ -146,10 +146,14 @@ proptest! {
             brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
             &query,
         ));
-        prop_assert_eq!(solved.ranked.len(), expected.len().min(top));
-        for (got, want) in solved.ranked.iter().zip(&expected) {
+        // The top K by E before diversity, which brute force ranks.
+        let (pool, point) = (&solved.pool, solved.pool.grid().point_of(&query));
+        let ranked = pool.rank(point, &Lens::Expected);
+        let got: Vec<_> = ranked.iter().take(top).collect();
+        prop_assert_eq!(got.len(), expected.len().min(top));
+        for ((got, _), want) in got.iter().zip(&expected) {
             prop_assert_eq!(&got.build, &want.build);
-            prop_assert_eq!(got.dpr.to_bits(), want.dpr(&query).to_bits());
+            prop_assert_eq!(got.e.at(pool.grid(), point).to_bits(), want.dpr(&query).to_bits());
         }
     }
 }

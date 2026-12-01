@@ -38,17 +38,17 @@
 use std::cmp::Ordering;
 use std::ops::RangeInclusive;
 
-use mm_core::{Build, RulingSet};
-use mm_engine::ReliabilityBand;
+use mm_core::Build;
 use serde::Serialize;
 
+use crate::diversity::BuildSignature;
 use crate::grid::{Grid, GridPoint, GridValues};
 use crate::lattice::FactorClasses;
 use crate::merge::Ranked;
 
-/// A lattice entry scored over the Encounter grid: its canonical Build and rows, its E at
-/// every grid point, and its SD, Reliability Band and Rulings read at the Query's grid
-/// point (ADR-0006).
+/// A lattice entry scored over the Encounter grid by the screen tier (ADR-0020): its
+/// canonical Build and rows, and its E at every grid point. Its SD, Reliability Band and
+/// Rulings read are the exact tier's, for the shown Builds only ([`Exact`](crate::Exact)).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Candidate {
     pub build: Build,
@@ -57,9 +57,7 @@ pub struct Candidate {
     pub rows: Vec<FactorClasses>,
     /// E at every point of the Query's Encounter grid.
     pub e: GridValues,
-    pub sd: f64,
-    pub band: ReliabilityBand,
-    pub rulings: RulingSet,
+    pub signature: BuildSignature,
 }
 
 /// How the pool is ranked at a grid point (the module doc's "Lenses").
@@ -97,17 +95,18 @@ fn by_e(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering
 
 impl Candidate {
     /// This Candidate as the result shows it at `point` of `grid`, with its `regret` under
-    /// the Lens.
+    /// the Lens, and no exact figures or Sidegrades yet: `snapshot` adds those.
     pub(crate) fn shown(&self, grid: &Grid, point: GridPoint, regret: Option<f64>) -> Ranked {
         Ranked {
             build: self.build.clone(),
             rows: self.rows.clone(),
+            signature: self.signature.clone(),
+            relevance: 1.0,
             dpr: self.e.at(grid, point),
-            sd: self.sd,
-            band: self.band,
             by_ac: self.e.lanes(grid, point).to_vec(),
             regret,
-            rulings: self.rulings.clone(),
+            exact: None,
+            sidegrades: Vec::new(),
         }
     }
 }

@@ -7,7 +7,7 @@ use std::process::{Command, Output};
 use common::{stderr_of_failure, stdout_of};
 use mm_core::{AdvantageState, Build, Query, Resistance, RulingSet};
 use mm_rules_2024::Rules2024;
-use mm_solver::Options;
+use mm_solver::{Lens, Options};
 use mm_testkit::keys::Keys;
 use mm_testkit::{brute_force, fixtures};
 use serde::Deserialize;
@@ -47,25 +47,45 @@ fn solved(ron: &str) -> Solved {
         .expect("the result parses")
 }
 
+/// Asserts that `query`'s top 3 by E before diversity are brute force's top 3 kits, to the
+/// bit; that `shown`, its result as printed, keeps brute force's #1 first (diversity never
+/// changes it); and that each shown Build's E is brute force's for it.
+fn assert_brute_forces(query: &Query, shown: &[Shown], what: &str) {
+    let pack = fixtures::pack::<Rules2024>();
+    let expected = brute_force::ranked_kits(brute_force::ranked(
+        brute_force::evaluate_all(&pack, query, &RulingSet::default()),
+        query,
+    ));
+    let result = mm_solver::solve(&pack, query, &Options::default()).expect("solves");
+    let (pool, point) = (&result.pool, result.pool.grid().point_of(query));
+    let top = pool.rank(point, &Lens::Expected);
+    for ((got, _), want) in top.iter().take(3).zip(&expected) {
+        assert_eq!(got.build, want.build, "{what}");
+        let e = got.e.at(pool.grid(), point);
+        assert_eq!(e.to_bits(), want.dpr(query).to_bits(), "{what}");
+    }
+    assert_eq!(shown.len(), 3, "{what}");
+    assert_eq!(shown[0].build, expected[0].build, "{what}");
+    for got in shown {
+        let want = (expected.iter())
+            .find(|kit| kit.build == got.build)
+            .expect("a kit of the space");
+        // RON prints the shortest text that reads back as the same f64.
+        assert_eq!(got.dpr.to_bits(), want.dpr(query).to_bits(), "{what}");
+    }
+}
+
 #[test]
-fn each_fixture_querys_result_is_snapshotted_and_is_brute_forces_top_3_kits() {
+fn each_fixture_querys_result_is_snapshotted_and_keeps_brute_forces_number_1() {
+    // The near-duplicate Query's unpruned #2 and #3 share #1's Build Signature (the
+    // greatblade with the duelist, a fighting style it cannot use, and the plainblade, a
+    // weapon of the same style), so its snapshot shows the best of two other signatures in
+    // their place: the spellblade, and the vanguard with Athlete in place of Heavy Hitter;
+    // the duelist is #1's Sidegrade. The headline Query's #1 is unchanged.
     for name in fixtures::queries() {
         let ron = stdout_of(&solve(&[&query_path(&name), "--format", "ron"]));
         insta::assert_snapshot!(name.clone(), ron);
-
-        let query = fixtures::query(&name);
-        let pack = fixtures::pack::<Rules2024>();
-        let expected = brute_force::ranked_kits(brute_force::ranked(
-            brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
-            &query,
-        ));
-        let shown = solved(&ron).ranked;
-        assert_eq!(shown.len(), 3, "{name}");
-        for (got, want) in shown.iter().zip(&expected) {
-            assert_eq!(got.build, want.build, "{name}");
-            // RON prints the shortest text that reads back as the same f64.
-            assert_eq!(got.dpr.to_bits(), want.dpr(&query).to_bits(), "{name}");
-        }
+        assert_brute_forces(&fixtures::query(&name), &solved(&ron).ranked, &name);
     }
 }
 
@@ -154,12 +174,18 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
     for line in [
         "Solve: level 5, 2024:class/test-warrior|tst, single-class Builds only, ranked by Nova DPR",
         "Grid point: AC 15, 95 HP, no advantage, no resistance",
-        "the top 20 at each of 288 grid points\nTop 3 by the Expected Lens (E):\n",
+        "the top 20 at each of 288 grid points\nTop 3 by the Expected Lens (E), one per Build \
+         Signature, re-ranked for diversity:\n",
         "    E by AC    10–25: ",
         "Rulings read: R-TST-HEW-BONUS = attack-action-only",
-        // The twin species is a DPR-neutral alternative, and the dominated weapon is #3.
+        // The twin species is a DPR-neutral alternative, and the greatblade with the
+        // duelist is #1's Sidegrade.
         "    DPR-neutral alternatives:\n      species  2024:species/test-kin|tst\n",
-        "    weapon     2024:item/test-plainblade|tst\n    DPR-neutral alternatives:",
+        "    Sidegrades:\n      E 26.078  origin ",
+        // The spellblade, #2, fills the list from below the floor.
+        "#2  E 24.036  SD 7.146  p10 8.0  p50 21.0  p90 34.0  Floor 8.0\n    relevance  87.3% of \
+         #1, below the 90% Quality floor: shown to fill the list\n",
+        "2024:feat/test-duelist|tst, 2024:feat/test-heavy-hitter|tst\n",
         "QueryFp ",
     ] {
         assert!(text.contains(line), "{line:?} missing from:\n{text}");
@@ -169,7 +195,6 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
 
 #[test]
 fn adv_and_resist_rank_at_the_grid_point_asked_for() {
-    let pack = fixtures::pack::<Rules2024>();
     let base = fixtures::query("l5-nova-ac15-warrior");
     for (adv, advantage) in [
         ("dis", AdvantageState::Disadvantage),
@@ -190,20 +215,8 @@ fn adv_and_resist_rank_at_the_grid_point_asked_for() {
                 resistance,
                 ..base.clone()
             };
-            let expected = brute_force::ranked_kits(brute_force::ranked(
-                brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
-                &query,
-            ));
             let shown = solved(&ron).ranked;
-            assert_eq!(shown.len(), 3, "{adv}, {resist}");
-            for (got, want) in shown.iter().zip(&expected) {
-                assert_eq!(got.build, want.build, "{adv}, {resist}");
-                assert_eq!(
-                    got.dpr.to_bits(),
-                    want.dpr(&query).to_bits(),
-                    "{adv}, {resist}"
-                );
-            }
+            assert_brute_forces(&query, &shown, &format!("{adv}, {resist}"));
         }
     }
 }
@@ -218,7 +231,9 @@ fn the_robust_lens_takes_an_ac_range_and_shows_each_builds_regret() {
         "14-20",
     ]));
     assert!(
-        text.contains("Top 3 by the Robust Lens (minimax regret over AC 14–20):\n"),
+        text.contains(
+            "Top 3 by the Robust Lens (minimax regret over AC 14–20), one per Build Signature"
+        ),
         "{text}"
     );
     assert_eq!(text.matches("\n    regret     ").count(), 3, "{text}");

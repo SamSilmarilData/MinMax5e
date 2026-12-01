@@ -299,6 +299,10 @@ _Avoid_: archetype, family
 A Build with the same Build Signature as a shown Build and a score within tolerance of it, collapsed under that Build's card.
 _Avoid_: variant, alt
 
+**Quality floor**:
+The least share of the shown #1's score at which diversity may show a Build for being different. A Build below it is shown only to fill the list, and says so.
+_Avoid_: cutoff, threshold
+
 **Level score**:
 A Build's objective value at one level, normalised by the best value achievable at that level under the same constraints.
 _Avoid_: relative power, rating

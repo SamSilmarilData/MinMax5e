@@ -97,6 +97,8 @@ Each stage is a pure function from a fingerprinted input to a fingerprinted outp
             └────────► Pool ─► top-K per grid point ─► Signature collapse ─► MMR ─► view models ─► UI
 ```
 
+> *Amended 2026-12-01 ([#103](https://github.com/SamSilmarilData/MinMax5e/issues/103#issuecomment-7316137607)):* the pool's Lens ranking at the Query's grid point goes to Signature collapse and MMR, and the exact tier (`Pmf`, the Reliability Band) runs only for the Builds MMR shows, as an Exact Job after the Screen Jobs (ADR-0018's acceptance, ADR-0020's and ADR-0050's amendments).
+
 > *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* the factor tables and the Kit lattice live in one public module, `mm_solver::lattice` (with private `factor`, `origin` and `skyline`), not `mm-solver::factor` and `mm-solver::join`; only the origin-and-feats table is skyline-pruned (§5.2's amendment).
 
 **Fingerprints record what was read, not everything that was available** [design, after salsa]. While compiling a kit and tracing its shape, the engine records which Rulings it actually consulted. `ShapeKey` and `ParamsFp` hash only those Rulings, each the ones read while building its own half (ADR-0052 amendment), which is salsa's dependency recording ([research 14](research/14-prior-art-and-refinements.md)). Two consequences:
@@ -391,6 +393,8 @@ pub enum Job {
 > *Amended 2026-12-01 ([#101](https://github.com/SamSilmarilData/MinMax5e/issues/101#issuecomment-7308806755)):* S3 gives `run_job` its hint as an `f64`, the K-th best E merged so far, rather than an `&Incumbent`; each entry of a Screen Job carries its bound, and `plan` orders them by bound, then canonical Build; `Merge::new` takes the plan, whose `unexplored` field records what a budget left out, and `SolveResult` carries the `Optimality`. ADR-0050's amendment of this date has the details.
 
 > *Amended 2026-12-01 ([#102](https://github.com/SamSilmarilData/MinMax5e/issues/102#issuecomment-7310427316)):* S4 makes the hint a figure per grid point: `run_job(&mut SolveCtx, &Job, hint: &GridValues)`, the N-th best E merged so far at each grid point (`Merge::incumbents`). Each entry of a Screen Job carries its bound at every grid point, a `JobOut` carries Candidates with their E at every grid point, and `SolveResult` carries the Candidate pool. ADR-0050's amendment of this date has the details.
+
+> *Amended 2026-12-01 ([#103](https://github.com/SamSilmarilData/MinMax5e/issues/103#issuecomment-7316137607)):* S5 gives the Exact variant as `Exact { finalists }`, the canonical Builds the result shows, rather than `Exact { kit, ac }`. A fifth function, `finalists(&Merge) -> Job`, builds it after the Screen Jobs merge, and it merges last (ADR-0050's amendment of this date).
 
 ### 6.2 Executors [measured where stated]
 

@@ -2,12 +2,13 @@
 //! (ADR-0050, `xtask/xhash.toml`), and prints each Job's result as RON.
 //!
 //! - `xhash-jobs build <build.ron> [--assumptions <file>] [--ac <AC>] [--hp <HP>]
-//!   [--rulings <file>]`: a Screen Job of that one Build, run for Nova and then Sustained
-//!   DPR, under the Ruleset its Content IDs name. The target is the Encounter Baseline for
-//!   its level unless the flags say otherwise; `--ac` and `--hp` override the file.
+//!   [--rulings <file>]`: a Screen Job of that one Build, then the Exact Job of it, run for
+//!   Nova and then Sustained DPR, under the Ruleset its Content IDs name. The target is the
+//!   Encounter Baseline for its level unless the flags say otherwise; `--ac` and `--hp`
+//!   override the file.
 //! - `xhash-jobs query <query.ron> [--ruleset 2024|test] [--rulings <file>]`: every Job of
-//!   that Query's plan, under the 2024 Ruleset, or `TestRules` with the Query's Content IDs
-//!   mirrored to its prefix.
+//!   that Query's plan and then the Exact Job of its finalists, under the 2024 Ruleset, or
+//!   `TestRules` with the Query's Content IDs mirrored to its prefix.
 //!
 //! Every pack is the fixture pack under that Ruleset ([`fixtures::pack`]), `TestRules`'s own
 //! content included, which `mm-cli` cannot load. The fixtures are found by this crate's
@@ -104,7 +105,8 @@ fn assumptions<'a>(
     Ok(assumptions)
 }
 
-/// Runs a Screen Job of `build` alone, for Nova and then Sustained DPR.
+/// Runs a Screen Job of `build` alone and then the Exact Job of it, for Nova and then
+/// Sustained DPR.
 fn screen<R: Ruleset>(
     build: &Build,
     assumptions: &AssumptionSet,
@@ -142,13 +144,19 @@ fn screen<R: Ruleset>(
         };
         let mut ctx = SolveCtx::new(&pack, &query, &options);
         let hint = grid.filled(f64::NEG_INFINITY);
-        print(&mm_solver::run_job(&mut ctx, &job, &hint).map_err(|e| e.to_string())?)?;
+        let exact = Job::Exact {
+            finalists: vec![build.clone()],
+        };
+        for job in [job, exact] {
+            print(&mm_solver::run_job(&mut ctx, &job, &hint).map_err(|e| e.to_string())?)?;
+        }
     }
     Ok(())
 }
 
-/// Runs every Job of the plan of the Query `text`, mirrored under `R`, on the `Inline`
-/// executor: each Job is given the incumbent of the results merged before it.
+/// Runs every Job of the plan of the Query `text`, mirrored under `R`, and then the Exact
+/// Job of its finalists, on the `Inline` executor: each Job is given the incumbent of the
+/// results merged before it.
 fn plan<R: Ruleset>(text: &str, rulings: &RulingSet) -> Result<(), String> {
     let query: Query = parse(&fixtures::mirror::<R>(text))?;
     let pack = fixtures::pack::<R>();
@@ -165,6 +173,8 @@ fn plan<R: Ruleset>(text: &str, rulings: &RulingSet) -> Result<(), String> {
         print(&out)?;
         mm_solver::merge(&mut acc, out, chunk_ix);
     }
+    let exact = mm_solver::finalists(&acc);
+    print(&mm_solver::run_job(&mut ctx, &exact, &acc.incumbents()).map_err(|e| e.to_string())?)?;
     Ok(())
 }
 

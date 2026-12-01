@@ -1,37 +1,72 @@
 //! Merging Job results into a Solve's result (ADR-0050).
 
+use std::collections::BTreeMap;
+
 use mm_core::{Build, Query, RulingSet};
 use mm_engine::ReliabilityBand;
 use serde::Serialize;
 
+use crate::diversity::{BuildSignature, Card, diversify};
 use crate::grid::{GridPoint, GridValues};
-use crate::job::{JobOut, JobPlan, Options, Unexplored};
+use crate::job::{Job, JobOut, JobPlan, Options, Unexplored};
 use crate::lattice::FactorClasses;
 use crate::pool::{Lens, Lens::Expected, Pool};
 
-/// A Candidate as the result shows it, ranked by the Lens at the Query's grid point: its
-/// canonical Build, its E (the DPR the Query ranks by), SD and Reliability Band there, its
-/// E across AC 10–25 at the Query's horizon, advantage state and resistance, its regret
-/// under the Robust Lens, and the Rulings it read with their options (ADR-0006).
+/// A Candidate as the result shows it at the Query's grid point: its canonical Build, its
+/// E there (the DPR the Query ranks by), its E across AC 10–25 at the Query's horizon,
+/// advantage state and resistance, its regret under the Robust Lens, and its exact figures.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ranked {
     pub build: Build,
     /// The entry's rows: the factor classes whose Builds share the kit, the canonical
     /// Build's first. Their other members are its DPR-neutral alternatives.
     pub rows: Vec<FactorClasses>,
+    pub signature: BuildSignature,
+    /// How close it comes to the shown #1 under the Lens, as a fraction of #1's E: 1 for
+    /// #1. Below [`QUALITY_FLOOR`](crate::QUALITY_FLOOR), it was shown only to fill the
+    /// list, not chosen for being different (the `diversity` module's doc).
+    pub relevance: f64,
     pub dpr: f64,
-    pub sd: f64,
-    pub band: ReliabilityBand,
     /// E at each Lane, in increasing AC.
     pub by_ac: Vec<f64>,
     /// The largest shortfall from the pool's best E over the Robust Lens's ACs; none
     /// under the Expected Lens.
     pub regret: Option<f64>,
+    /// Its exact tier's figures, once the Exact Job of the finalists is merged.
+    pub exact: Option<Exact>,
+    /// The Builds of its Build Signature collapsed under it within tolerance, in Lens
+    /// order (the `diversity` module's doc).
+    pub sidegrades: Vec<Sidegrade>,
+}
+
+/// A Sidegrade of a shown Build: its canonical Build, its E at the Query's grid point, and
+/// its regret under the Robust Lens.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Sidegrade {
+    pub build: Build,
+    pub dpr: f64,
+    pub regret: Option<f64>,
+}
+
+/// A finalist's figures from the exact tier (ADR-0020) at the Query's grid point: its SD
+/// and Reliability Band there, and the Rulings its kit read with their options (ADR-0006).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Exact {
+    pub sd: f64,
+    pub band: ReliabilityBand,
     pub rulings: RulingSet,
 }
 
-/// A Solve's result: the top K of the Candidate pool by the Lens at the Query's grid
-/// point, best first; whether the Expected Lens's top K there are proven; and the pool.
+/// A finalist's canonical Build and its exact figures, as an Exact Job gives them.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Finalist {
+    pub build: Build,
+    pub exact: Exact,
+}
+
+/// A Solve's result: the K Builds it shows, the Lens's ranking of the Candidate pool at the
+/// Query's grid point re-ranked for diversity (the `diversity` module's doc); whether the
+/// Expected Lens's top K there, before diversity, are proven; and the pool.
 ///
 /// `mm-cli solve --format ron` prints it whole but for the pool, so a field added here
 /// changes the solve snapshots in `crates/mm-cli/tests/snapshots/`.
@@ -62,7 +97,8 @@ pub enum Optimality {
 }
 
 /// What a Solve's Jobs did: how many lattice entries they screened and pruned, how many a
-/// budget left out of the plan, and how loose the bounds of the screened ones were.
+/// budget left out of the plan, how loose the bounds of the screened ones were, and how
+/// many finalists the exact tier evaluated.
 ///
 /// Pruning depends on the hints each Job was given, so these figures are a trajectory's,
 /// not the result's: they can differ between executors and chunkings (ADR-0050), and on
@@ -74,6 +110,7 @@ pub struct Work {
     /// Set by the [`Merge`] from the plan; a Job's own work leaves it at 0.
     pub unexplored: usize,
     pub slack: Slack,
+    pub exact: usize,
 }
 
 /// The bound slack of the screened kits: each one's `(bound − E) / bound` at the Query's
@@ -125,12 +162,14 @@ impl Work {
         self.pruned += other.pruned;
         self.unexplored += other.unexplored;
         self.slack.widen(other.slack.least, other.slack.most);
+        self.exact += other.exact;
     }
 }
 
 /// The results merged so far: the Candidate pool they make, how many Jobs' results they
-/// hold, the work done, and what the plan's budget left out; and what the result shows,
-/// the top K at the Query's grid point by the Lens.
+/// hold, the work done, what the plan's budget left out, and the finalists' exact figures;
+/// and what the result shows, the Lens's ranking at the Query's grid point re-ranked for
+/// diversity, K Builds.
 #[derive(Debug, Clone)]
 pub struct Merge {
     top: usize,
@@ -140,6 +179,8 @@ pub struct Merge {
     pool: Pool,
     work: Work,
     unexplored: Unexplored,
+    /// The finalists' exact figures merged so far, by canonical Build.
+    exact: BTreeMap<Build, Exact>,
 }
 
 impl Merge {
@@ -160,6 +201,7 @@ impl Merge {
                 ..Work::default()
             },
             unexplored: plan.unexplored,
+            exact: BTreeMap::new(),
         }
     }
 
@@ -175,7 +217,9 @@ impl Merge {
     }
 }
 
-/// Folds `out`, the result of the plan's Job `chunk_ix`, into `acc`.
+/// Folds `out`, the result of Job `chunk_ix`, into `acc`: one of the plan's Jobs, in plan
+/// order, or the Exact Job of the finalists ([`finalists`]), last, at `chunk_ix` equal to
+/// the number of the plan's Jobs.
 ///
 /// # Panics
 /// Unless Jobs are merged in chunk order, each once: `chunk_ix` must be the number of Jobs
@@ -185,20 +229,61 @@ pub fn merge(acc: &mut Merge, out: JobOut, chunk_ix: usize) {
     acc.merged += 1;
     acc.work.add(&out.work);
     acc.pool.add(out.candidates);
+    acc.exact
+        .extend((out.finalists.into_iter()).map(|finalist| (finalist.build, finalist.exact)));
 }
 
-/// The result `acc` holds: the top K by the Lens at the Query's grid point of the pool of
-/// every Job merged so far, and the Optimality of the top K by E there, which is final
-/// once every Job is merged. Those are proven if no kit was left unexplored, or every
-/// unexplored bound there is below the K-th best E, as pruning has it.
+/// The Exact Job of the Builds the result `acc` holds would show: run after every Screen
+/// Job is merged, and merged as the last chunk, it gives them their exact figures.
+pub fn finalists(acc: &Merge) -> Job {
+    Job::Exact {
+        finalists: (acc.shown().into_iter())
+            .map(|card| card.shown.0.build.clone())
+            .collect(),
+    }
+}
+
+impl Merge {
+    /// The Candidates the result shows, in order, each with its regret under the Lens and
+    /// its Sidegrades.
+    fn shown(&self) -> Vec<Card<'_>> {
+        let ranked = self.pool.rank(self.point, &self.lens);
+        diversify(&ranked, self.pool.grid(), self.point, self.top)
+    }
+}
+
+/// The result `acc` holds: the K Builds to show from the pool of every Job merged so far,
+/// the Lens's ranking at the Query's grid point re-ranked for diversity, with the exact
+/// figures of the finalists merged; and the Optimality of the top K by E there, before
+/// diversity, which is final once every Screen Job is merged. Those are proven if no kit
+/// was left unexplored, or every unexplored bound there is below the K-th best E, as
+/// pruning has it.
 pub fn snapshot(acc: &Merge) -> SolveResult {
     let (grid, point) = (acc.pool.grid(), acc.point);
-    let ranked = acc
-        .pool
-        .rank(point, &acc.lens)
-        .into_iter()
-        .take(acc.top)
-        .map(|(candidate, regret)| candidate.shown(grid, point, regret))
+    let ranked = (acc.shown().into_iter())
+        .map(
+            |Card {
+                 shown,
+                 relevance,
+                 sidegrades,
+             }| {
+                let (candidate, regret) = shown;
+                let exact = acc.exact.get(&candidate.build).cloned();
+                let sidegrades = (sidegrades.into_iter())
+                    .map(|(sidegrade, regret)| Sidegrade {
+                        build: sidegrade.build.clone(),
+                        dpr: sidegrade.e.at(grid, point),
+                        regret,
+                    })
+                    .collect();
+                Ranked {
+                    relevance,
+                    exact,
+                    sidegrades,
+                    ..candidate.shown(grid, point, regret)
+                }
+            },
+        )
         .collect();
     let incumbent = acc
         .pool

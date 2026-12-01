@@ -8,7 +8,9 @@
 
 use std::num::NonZeroUsize;
 
-use mm_core::{Query, RulingSet};
+use mm_core::query::Mode;
+use mm_core::{ContentId, Query, RulingSet};
+use mm_engine::Engine;
 use mm_load::Pack;
 use mm_solver::{
     ADVANTAGES, GridValues, Job, Lens, Merge, Optimality, Options, RESISTANCES, SolveCtx,
@@ -18,21 +20,30 @@ use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures, tolerance};
 
 mod common;
-use common::compilable;
+use common::{compilable, id};
 
-/// Asserts `query`'s top 3 are brute force's top 3 kits, to the bit, and proven.
+/// Asserts `query`'s top 3 by E, before diversity, are brute force's top 3 kits, to the
+/// bit, and proven; and that the shown #1 is brute force's.
 fn assert_top_3_is_brute_forces(pack: &Pack<TestRules>, query: &Query, what: &str) {
     let solved = mm_solver::solve(pack, query, &Options::default()).expect("solves");
     let expected = brute_force::ranked_kits(brute_force::ranked(
         brute_force::evaluate_all(pack, query, &RulingSet::default()),
         query,
     ));
-    assert_eq!(solved.ranked.len(), 3, "{what}");
+    let (pool, point) = (&solved.pool, solved.pool.grid().point_of(query));
+    let top: Vec<_> = pool
+        .rank(point, &Lens::Expected)
+        .into_iter()
+        .take(3)
+        .collect();
+    assert_eq!(top.len(), 3, "{what}");
     assert_eq!(solved.optimality, Optimality::Proven, "{what}");
-    for (got, want) in solved.ranked.iter().zip(&expected) {
+    for ((got, _), want) in top.iter().zip(&expected) {
         assert_eq!(got.build, want.build, "{what}");
-        assert_eq!(got.dpr.to_bits(), want.dpr(query).to_bits(), "{what}");
+        let e = got.e.at(pool.grid(), point);
+        assert_eq!(e.to_bits(), want.dpr(query).to_bits(), "{what}");
     }
+    assert_eq!(solved.ranked[0].build, expected[0].build, "{what}");
 }
 
 #[test]
@@ -72,7 +83,7 @@ fn the_result_does_not_depend_on_how_the_plan_is_chunked() {
     };
     for top in [1, 3, 10] {
         let one_job = mm_solver::solve(&pack, &query, &with(100_000, top)).expect("solves");
-        assert_eq!(one_job.ranked.len(), top);
+        assert!(one_job.ranked.len() <= top);
         for job_size in [1, 7, 64] {
             let chunked = mm_solver::solve(&pack, &query, &with(job_size, top)).expect("solves");
             assert_eq!(chunked, one_job, "job size {job_size}, top {top}");
@@ -138,6 +149,7 @@ fn run(
         .iter()
         .map(|job| match job {
             Job::Screen { entries } => entries.len(),
+            Job::Exact { .. } => 0,
         })
         .sum();
     let mut ctx = SolveCtx::new(pack, query, options);
@@ -146,6 +158,9 @@ fn run(
         let out = mm_solver::run_job(&mut ctx, job, &hint(&acc)).expect("runs");
         mm_solver::merge(&mut acc, out, chunk_ix);
     }
+    let exact = mm_solver::finalists(&acc);
+    let out = mm_solver::run_job(&mut ctx, &exact, &hint(&acc)).expect("runs");
+    mm_solver::merge(&mut acc, out, plan.jobs.len());
     (mm_solver::snapshot(&acc), acc.work().clone(), planned)
 }
 
@@ -222,4 +237,171 @@ fn a_forced_budget_reports_its_gap_and_never_proven_optimal() {
     // A budget the plan fits in changes nothing.
     let ample = mm_solver::solve(&pack, &query, &budget(100_000)).expect("solves");
     assert_eq!(ample, unbudgeted);
+}
+
+#[test]
+fn only_the_shown_builds_are_evaluated_exactly_each_as_a_fresh_evaluate() {
+    let pack = fixtures::pack::<TestRules>();
+    for name in fixtures::queries() {
+        let query = compilable(fixtures::query_under::<TestRules>(&name));
+        let (result, work, _) = run(&pack, &query, &Options::default(), Merge::incumbents);
+        assert_eq!(work.exact, result.ranked.len(), "{name}: {work:?}");
+        assert!(work.screened > work.exact, "{name}: {work:?}");
+        let mode = match query.mode {
+            Mode::Nova => mm_engine::Mode::Nova,
+            Mode::Sustained => mm_engine::Mode::Sustained,
+        };
+        for shown in &result.ranked {
+            let kit = mm_engine::compile(&pack, &shown.build, &RulingSet::default())
+                .expect("compiles")
+                .at(query.advantage, query.resistance);
+            let fresh = mm_engine::evaluate(&kit, &query.assumptions, mode, Engine::default());
+            let ac = query.assumptions.encounter_profile.target_ac;
+            let lane = (fresh.nova.iter().chain(&fresh.sustained))
+                .flat_map(|result| &result.lanes)
+                .find(|lane| lane.ac == ac)
+                .expect("a Lane at the target AC");
+            let exact = shown.exact.as_ref().expect("the finalists are merged");
+            assert_eq!(exact.sd.to_bits(), lane.sd.to_bits(), "{name}");
+            assert_eq!(exact.band, lane.band, "{name}");
+            assert_eq!(exact.rulings, fresh.rulings, "{name}");
+            assert_eq!(shown.dpr.to_bits(), lane.dpr.to_bits(), "{name}");
+        }
+    }
+}
+
+#[test]
+fn each_shown_build_is_the_best_of_its_build_signature_and_no_two_share_one() {
+    let pack = fixtures::pack::<TestRules>();
+    for name in fixtures::queries() {
+        let query = compilable(fixtures::query_under::<TestRules>(&name));
+        for lens in [Lens::Expected, Lens::Robust { acs: 14..=20 }] {
+            let options = Options {
+                lens: lens.clone(),
+                ..Options::default()
+            };
+            let result = mm_solver::solve(&pack, &query, &options).expect("solves");
+            let pool = &result.pool;
+            let ranked = pool.rank(pool.grid().point_of(&query), &lens);
+            assert_eq!(result.ranked.len(), 3, "{name}, {lens:?}");
+            assert_eq!(
+                result.ranked[0].build, ranked[0].0.build,
+                "{name}, {lens:?}"
+            );
+            let mut seen = Vec::new();
+            for shown in &result.ranked {
+                assert!(!seen.contains(&&shown.signature), "{name}, {lens:?}");
+                seen.push(&shown.signature);
+                let best = ranked
+                    .iter()
+                    .find(|(c, _)| c.signature == shown.signature)
+                    .expect("its signature is in the pool");
+                assert_eq!(best.0.build, shown.build, "{name}, {lens:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn mmr_shows_another_class_ahead_of_another_subclass_with_more_e() {
+    // The headline Query at level 4. In Lens order the Signature winners are the hexsworn
+    // (E 14.10), the ancients (13.07), the hexsworn without Heavy Hitter (12.95) and the
+    // warrior (12.82), all above the floor of 90% of #1. The warrior shares neither class
+    // nor subclass with #1, so MMR (λ 0.7) scores it 0.426 to the ancients' 0.389 and shows
+    // it second; the ancients follow it, ahead of the hexsworn without Heavy Hitter, which
+    // shares #1's subclass (worked by hand from the four E rows).
+    let pack = fixtures::pack::<TestRules>();
+    let headline = compilable(fixtures::query_under::<TestRules>("l8-sustained-ac17"));
+    let query = Query {
+        level: 4,
+        ..headline
+    };
+    let result = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
+    let subclasses: Vec<&ContentId> = result
+        .ranked
+        .iter()
+        .map(|shown| &shown.build.subclasses[0])
+        .collect();
+    let expected = [
+        "test:subclass/test-crusader/test-hexsworn|tst",
+        "test:subclass/test-warrior/test-vanguard|tst",
+        "test:subclass/test-crusader/test-ancients|tst",
+    ]
+    .map(id);
+    assert_eq!(
+        subclasses,
+        expected.iter().collect::<Vec<_>>(),
+        "{:#?}",
+        result.ranked
+    );
+    let dpr: Vec<f64> = result.ranked.iter().map(|shown| shown.dpr).collect();
+    assert!(dpr[1] < dpr[2], "the warrior is shown with less E: {dpr:?}");
+}
+
+#[test]
+fn a_build_shown_below_the_quality_floor_carries_its_relevance() {
+    // Worked from the CLI's figures. The near-duplicate Query's #2 and #3 (the spellblade,
+    // E 24.04, and the vanguard with Athlete, 22.71) are 87.3% and 82.4% of #1's 27.55:
+    // below the floor, so MMR chose neither, and they fill the list in Lens order. The
+    // headline Query's #2 and #3 (30.73 and 30.66 of 34.04) are 90.25% and 90.05%: MMR's.
+    let pack = fixtures::pack::<TestRules>();
+    for (name, below) in [
+        ("l5-nova-ac15-warrior", [false, true, true]),
+        ("l8-sustained-ac17", [false, false, false]),
+    ] {
+        let query = compilable(fixtures::query_under::<TestRules>(name));
+        let result = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
+        let got: Vec<bool> = (result.ranked.iter())
+            .map(|shown| shown.relevance < mm_solver::QUALITY_FLOOR)
+            .collect();
+        assert_eq!(
+            got,
+            below,
+            "{name}: {:?}",
+            result
+                .ranked
+                .iter()
+                .map(|s| s.relevance)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            result.ranked[0].relevance.to_bits(),
+            1.0_f64.to_bits(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_collapsed_build_within_a_tenth_of_its_card_is_its_sidegrade() {
+    // The near-duplicate Query's unpruned #2 and #3 share #1's Build Signature: the
+    // greatblade with the duelist, a fighting style it cannot use (E 26.08, 94.7% of #1's
+    // 27.55), and the plainblade, a weapon of the same style (24.61, 89.3%). The first is a
+    // Sidegrade of #1; the second is further than a tenth behind it.
+    let pack = fixtures::pack::<TestRules>();
+    let query = compilable(fixtures::query_under::<TestRules>("l5-nova-ac15-warrior"));
+    let result = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
+    let pool = &result.pool;
+    let unpruned: Vec<_> = pool
+        .rank(pool.grid().point_of(&query), &Lens::Expected)
+        .into_iter()
+        .take(3)
+        .map(|(candidate, _)| candidate.build.clone())
+        .collect();
+    let first = &result.ranked[0];
+    assert_eq!(first.build, unpruned[0]);
+    let duelist = id("test:feat/test-duelist|tst");
+    assert!(unpruned[1].feats.contains(&duelist));
+    assert_eq!(
+        unpruned[2].loadout.main_hand,
+        id("test:item/test-plainblade|tst")
+    );
+    assert_eq!(first.sidegrades.len(), 1, "{:#?}", first.sidegrades);
+    assert_eq!(first.sidegrades[0].build, unpruned[1]);
+    assert!(
+        result
+            .ranked
+            .iter()
+            .all(|shown| !unpruned[1..].contains(&shown.build))
+    );
 }
