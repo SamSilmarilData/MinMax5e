@@ -7,8 +7,8 @@
 //! [`day::after`](crate::day::after), and sums each day's damage in integers. The
 //! generator is the in-tree [`SplitMix64`], so a seed fixes the result.
 
-use mm_core::AdventuringDayModel;
-use mm_dice::Pmf;
+use mm_core::{AdvantageState, AdventuringDayModel};
+use mm_dice::{Pmf, RollMode};
 use mm_engine::turn::{self, Outcome, Step, TurnState};
 use mm_engine::{CombatKit, Exploration, OutcomeDamage, RowParams};
 
@@ -149,7 +149,8 @@ impl Walk<'_> {
             while !state.ended() {
                 let step = if let Some(row) = state.pending_roll() {
                     let row = usize::from(row);
-                    let outcome = roll(&self.kit.params.rows[row], self.ac, state, rng);
+                    let mode = combined(self.kit.params.advantage, state.has_advantage());
+                    let outcome = roll(&self.kit.params.rows[row], self.ac, mode, rng);
                     total += i64::from(self.rows[row].draw(outcome, rng));
                     Step::Roll(outcome)
                 } else {
@@ -177,17 +178,30 @@ impl Walk<'_> {
     }
 }
 
-/// Rolls the d20 for an attack with `row` against `ac`, keeping the higher of two with
-/// advantage: a natural 1 misses, a natural 20 or one at or above the crit threshold crits,
-/// and otherwise the roll hits if it and the bonus reach the AC.
-fn roll(row: &RowParams, ac: i32, state: TurnState, rng: &mut SplitMix64) -> Outcome {
+/// How many d20s an attack rolls, and which it keeps: the grid point's advantage state with
+/// the advantage a hit has granted, if any. One of each cancels, however many sources of
+/// either there are.
+fn combined(baseline: AdvantageState, granted: bool) -> RollMode {
+    let advantage = granted || baseline == AdvantageState::Advantage;
+    let disadvantage = baseline == AdvantageState::Disadvantage;
+    match (advantage, disadvantage) {
+        (true, false) => RollMode::Advantage,
+        (false, true) => RollMode::Disadvantage,
+        (true, true) | (false, false) => RollMode::Normal,
+    }
+}
+
+/// Rolls the d20 for an attack with `row` against `ac` in `mode`, keeping the higher of two
+/// with advantage and the lower with disadvantage: a natural 1 misses, a natural 20 or one
+/// at or above the crit threshold crits, and otherwise the roll hits if it and the bonus
+/// reach the AC.
+fn roll(row: &RowParams, ac: i32, mode: RollMode, rng: &mut SplitMix64) -> Outcome {
     let mut d20 = || i32::try_from(rng.below(20)).expect("a face fits an i32") + 1;
     let first = d20();
-    let natural = if state.has_advantage() {
-        let second = d20();
-        if second > first { second } else { first }
-    } else {
-        first
+    let natural = match mode {
+        RollMode::Normal => first,
+        RollMode::Advantage => first.max(d20()),
+        RollMode::Disadvantage => first.min(d20()),
     };
     if natural == 1 {
         Outcome::Miss

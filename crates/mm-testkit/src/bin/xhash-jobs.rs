@@ -21,9 +21,10 @@ use std::process::ExitCode;
 
 use mm_core::query::Mode;
 use mm_core::{AdvantageState, AssumptionSet, Build, Query, Resistance, Ruleset, RulingSet};
+use mm_dice::LANE_ACS;
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::Entry;
-use mm_solver::{Bounded, Job, JobOut, Merge, Options, SolveCtx};
+use mm_solver::{Bounded, Grid, Job, JobOut, Merge, Options, SolveCtx};
 use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
 
@@ -129,16 +130,19 @@ fn screen<R: Ruleset>(
             advantage: AdvantageState::Normal,
             resistance: Resistance::Off,
         };
+        if !LANE_ACS.contains(&ac) {
+            return Err(format!("the target AC {ac} is outside the Lanes"));
+        }
+        let grid = Grid::of(&query);
         let job = Job::Screen {
             entries: vec![Bounded {
-                bound: *mm_solver::bound(&kit, &query)
-                    .get(ac)
-                    .ok_or(format!("the target AC {ac} is outside the Lanes"))?,
+                bound: mm_solver::bound(&kit, &grid),
                 entry: Entry::of(build),
             }],
         };
         let mut ctx = SolveCtx::new(&pack, &query, &options);
-        print(&mm_solver::run_job(&mut ctx, &job, f64::NEG_INFINITY).map_err(|e| e.to_string())?)?;
+        let hint = grid.filled(f64::NEG_INFINITY);
+        print(&mm_solver::run_job(&mut ctx, &job, &hint).map_err(|e| e.to_string())?)?;
     }
     Ok(())
 }
@@ -154,9 +158,10 @@ fn plan<R: Ruleset>(text: &str, rulings: &RulingSet) -> Result<(), String> {
     };
     let plan = mm_solver::plan(&pack, &query, &options).map_err(|e| e.to_string())?;
     let mut ctx = SolveCtx::new(&pack, &query, &options);
-    let mut acc = Merge::new(&plan, &options);
+    let mut acc = Merge::new(&query, &plan, &options);
     for (chunk_ix, job) in plan.jobs.iter().enumerate() {
-        let out = mm_solver::run_job(&mut ctx, job, acc.incumbent()).map_err(|e| e.to_string())?;
+        let out =
+            mm_solver::run_job(&mut ctx, job, &acc.incumbents()).map_err(|e| e.to_string())?;
         print(&out)?;
         mm_solver::merge(&mut acc, out, chunk_ix);
     }

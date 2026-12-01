@@ -22,7 +22,8 @@ pub struct Moments {
     /// Per rider and slot level (as in `RiderParams::by_level`), the moments of its
     /// damage by outcome.
     riders: Vec<Vec<[mm_dice::Moments; 3]>>,
-    /// Per row, the odds of each outcome at each Lane, without and with advantage.
+    /// Per row, the odds of each outcome at each Lane, without and with advantage a hit
+    /// has granted.
     odds: Vec<[AcLanes<mm_dice::OutcomeOdds>; 2]>,
 }
 

@@ -75,6 +75,8 @@ fn smite_kit(slots: u8, refresh: Refresh) -> CombatKit {
                 }],
             }],
             rulings: RulingSet::default(),
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         },
         labels: KitLabels::default(),
     }
@@ -95,6 +97,8 @@ fn vex_kit() -> CombatKit {
             rows: vec![row_params(10)],
             riders: Vec::new(),
             rulings: RulingSet::default(),
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         },
         labels: KitLabels::default(),
     }

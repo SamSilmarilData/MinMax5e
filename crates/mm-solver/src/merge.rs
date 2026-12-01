@@ -1,17 +1,18 @@
 //! Merging Job results into a Solve's result (ADR-0050).
 
-use std::cmp::Ordering;
-
-use mm_core::{Build, RulingSet};
+use mm_core::{Build, Query, RulingSet};
 use mm_engine::ReliabilityBand;
 use serde::Serialize;
 
+use crate::grid::{GridPoint, GridValues};
 use crate::job::{JobOut, JobPlan, Options, Unexplored};
 use crate::lattice::FactorClasses;
+use crate::pool::{Lens, Lens::Expected, Pool};
 
-/// A lattice entry scored at the Query's grid point: its canonical Build, its E (the DPR
-/// the Query ranks by), SD and Reliability Band there, and the Rulings it read with their
-/// options (ADR-0006).
+/// A Candidate as the result shows it, ranked by the Lens at the Query's grid point: its
+/// canonical Build, its E (the DPR the Query ranks by), SD and Reliability Band there, its
+/// E across AC 10–25 at the Query's horizon, advantage state and resistance, its regret
+/// under the Robust Lens, and the Rulings it read with their options (ADR-0006).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ranked {
     pub build: Build,
@@ -21,29 +22,42 @@ pub struct Ranked {
     pub dpr: f64,
     pub sd: f64,
     pub band: ReliabilityBand,
+    /// E at each Lane, in increasing AC.
+    pub by_ac: Vec<f64>,
+    /// The largest shortfall from the pool's best E over the Robust Lens's ACs; none
+    /// under the Expected Lens.
+    pub regret: Option<f64>,
     pub rulings: RulingSet,
 }
 
-/// A Solve's result: the top K lattice entries, best first, and whether they are proven
-/// to be the top K.
+/// A Solve's result: the top K of the Candidate pool by the Lens at the Query's grid
+/// point, best first; whether the Expected Lens's top K there are proven; and the pool.
 ///
-/// `mm-cli solve --format ron` prints it whole, so a field added here changes the solve
-/// snapshots in `crates/mm-cli/tests/snapshots/`.
+/// `mm-cli solve --format ron` prints it whole but for the pool, so a field added here
+/// changes the solve snapshots in `crates/mm-cli/tests/snapshots/`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SolveResult {
     pub ranked: Vec<Ranked>,
     pub optimality: Optimality,
+    /// Too large to print: E at every grid point of each of its Candidates.
+    #[serde(skip)]
+    pub pool: Pool,
 }
 
-/// Whether a Solve's top K are proven (research 05 §6, architecture §7.1).
+/// Whether a Solve's top K by E at the Query's grid point are proven (research 05 §6,
+/// architecture §7.1).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub enum Optimality {
-    /// Every kit of the lattice was screened or pruned by its bound.
+    /// The top K by E at the Query's grid point are proven: no kit was left unexplored, or
+    /// each unexplored kit's bound there is below the K-th best E there. The pool is the
+    /// top N at every grid point only if no kit was left unexplored; a budget that left
+    /// some out proves nothing elsewhere.
     Proven,
-    /// A budget left kits unexplored, and the highest of their bounds is above the K-th
-    /// shown E. The Optimality gap is that bound's excess over the K-th E, relative to it:
-    /// no unexplored kit's E is above the K-th E times `1 + gap`. It is infinite when
-    /// fewer than K kits were screened, or the K-th E is not above 0.
+    /// A budget left kits unexplored, and the highest of their bounds at the Query's grid
+    /// point is above the K-th best E there. The Optimality gap is that bound's excess
+    /// over the K-th E, relative to it: no unexplored kit's E is above the K-th E times
+    /// `1 + gap`. It is infinite when fewer than K kits were screened, or the K-th E is
+    /// not above 0.
     BestFound { gap: f64 },
 }
 
@@ -114,30 +128,33 @@ impl Work {
     }
 }
 
-/// The `top`-th of `best`, Es sorted highest first, or −∞ if it holds fewer: the
-/// incumbent branch-and-bound prunes by.
-pub(crate) fn kth(mut best: impl Iterator<Item = f64>, top: usize) -> f64 {
-    best.nth(top - 1).unwrap_or(f64::NEG_INFINITY)
-}
-
-/// The results merged so far: the best K of them, how many Jobs' results they hold, the
-/// work done, and what the plan's budget left out.
+/// The results merged so far: the Candidate pool they make, how many Jobs' results they
+/// hold, the work done, and what the plan's budget left out; and what the result shows,
+/// the top K at the Query's grid point by the Lens.
 #[derive(Debug, Clone)]
 pub struct Merge {
     top: usize,
+    lens: Lens,
+    point: GridPoint,
     merged: usize,
-    best: Vec<Ranked>,
+    pool: Pool,
     work: Work,
     unexplored: Unexplored,
 }
 
 impl Merge {
-    /// Nothing merged yet from `plan`'s Jobs, keeping the top `options.top`.
-    pub fn new(plan: &JobPlan, options: &Options) -> Merge {
+    /// Nothing merged yet from the Jobs of `plan`, `query`'s plan under `options`.
+    ///
+    /// # Panics
+    /// If the Query's horizon is not on its own grid: never, as `Grid::of` covers it.
+    pub fn new(query: &Query, plan: &JobPlan, options: &Options) -> Merge {
+        let grid = crate::Grid::of(query);
         Merge {
             top: options.top.get(),
+            lens: options.lens.clone(),
+            point: grid.point_of(query),
             merged: 0,
-            best: Vec::new(),
+            pool: Pool::new(grid, options.pool_size()),
             work: Work {
                 unexplored: plan.unexplored.kits,
                 ..Work::default()
@@ -146,23 +163,16 @@ impl Merge {
         }
     }
 
-    /// The incumbent: the K-th best E merged so far, or −∞ before there are K. It is the
-    /// hint [`run_job`](crate::run_job) prunes by.
-    pub fn incumbent(&self) -> f64 {
-        kth(self.best.iter().map(|ranked| ranked.dpr), self.top)
+    /// The incumbents: at every grid point, the N-th best E merged so far, or −∞ before
+    /// there are N. They are the hint [`run_job`](crate::run_job) prunes by.
+    pub fn incumbents(&self) -> GridValues {
+        self.pool.incumbents()
     }
 
     /// The work the Jobs merged so far did.
     pub fn work(&self) -> &Work {
         &self.work
     }
-}
-
-/// The ranking order: higher E first, and equal E in canonical `Build` order. It is a total
-/// order on distinct entries, so the top K of any chunking of the plan are the same
-/// entries in the same order.
-fn rank(a: &Ranked, b: &Ranked) -> Ordering {
-    b.dpr.total_cmp(&a.dpr).then_with(|| a.build.cmp(&b.build))
 }
 
 /// Folds `out`, the result of the plan's Job `chunk_ix`, into `acc`.
@@ -174,16 +184,27 @@ pub fn merge(acc: &mut Merge, out: JobOut, chunk_ix: usize) {
     assert_eq!(chunk_ix, acc.merged, "Jobs merge in chunk order");
     acc.merged += 1;
     acc.work.add(&out.work);
-    acc.best.extend(out.ranked);
-    acc.best.sort_by(rank);
-    acc.best.truncate(acc.top);
+    acc.pool.add(out.candidates);
 }
 
-/// The result `acc` holds: the top K of every Job merged so far, and their Optimality,
-/// which is final once every Job is merged. The top K are proven if no kit was left
-/// unexplored, or every unexplored bound is below the incumbent, as pruning has it.
+/// The result `acc` holds: the top K by the Lens at the Query's grid point of the pool of
+/// every Job merged so far, and the Optimality of the top K by E there, which is final
+/// once every Job is merged. Those are proven if no kit was left unexplored, or every
+/// unexplored bound there is below the K-th best E, as pruning has it.
 pub fn snapshot(acc: &Merge) -> SolveResult {
-    let incumbent = acc.incumbent();
+    let (grid, point) = (acc.pool.grid(), acc.point);
+    let ranked = acc
+        .pool
+        .rank(point, &acc.lens)
+        .into_iter()
+        .take(acc.top)
+        .map(|(candidate, regret)| candidate.shown(grid, point, regret))
+        .collect();
+    let incumbent = acc
+        .pool
+        .rank(point, &Expected)
+        .get(acc.top - 1)
+        .map_or(f64::NEG_INFINITY, |(kth, _)| kth.e.at(grid, point));
     let unexplored = acc.unexplored;
     let optimality = if unexplored.kits == 0 || unexplored.bound < incumbent {
         Optimality::Proven
@@ -195,7 +216,8 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
         Optimality::BestFound { gap: f64::INFINITY }
     };
     SolveResult {
-        ranked: acc.best.clone(),
+        ranked,
         optimality,
+        pool: acc.pool.clone(),
     }
 }

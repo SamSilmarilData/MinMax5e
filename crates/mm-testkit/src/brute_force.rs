@@ -263,7 +263,9 @@ impl Scored {
 }
 
 /// Every Build of [`builds`], compiled under `rulings` and evaluated in the Query's mode
-/// on the default engine, in [`builds`]' order.
+/// at its grid point's advantage state and resistance
+/// ([`CombatKit::at`](mm_engine::CombatKit::at)) on the default engine, in [`builds`]'
+/// order.
 ///
 /// Many Builds compile to the same kit (a twin species, an increase to an ability no
 /// attack uses), and evaluation is deterministic, so each distinct kit is evaluated once.
@@ -282,7 +284,8 @@ pub fn evaluate_all<R: Ruleset>(pack: &Pack<R>, query: &Query, rulings: &RulingS
         .into_iter()
         .map(|build| {
             let kit = mm_engine::compile(pack, &build, rulings)
-                .unwrap_or_else(|error| panic!("{build:?} compiles: {error}"));
+                .unwrap_or_else(|error| panic!("{build:?} compiles: {error}"))
+                .at(query.advantage, query.resistance);
             let (seen, evaluation) = evaluated
                 .entry((kit.shape.key(), kit.params.fp()))
                 .or_insert_with(|| {

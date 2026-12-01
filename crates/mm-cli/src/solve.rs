@@ -13,24 +13,26 @@
 //!   Dex first;
 //! - the Adventuring Day Model and the Nova horizon: the defaults `evaluate` uses;
 //! - `--top`: 3; `--budget`: none, so the Solve is exhaustive; `--rulings`: every Ruling
-//!   at the pack's default.
+//!   at the pack's default;
+//! - `--lens`: `expected`; `--lens robust` needs `--ac-range A-B`, the ACs it takes the
+//!   regret over, which no other Lens reads.
 //!
-//! Each shown Build is its kit's canonical Build (lowest Content IDs), followed by its
-//! DPR-neutral alternatives: per factor, the other values that give the same kit. The
-//! last lines say whether the top K are proven optimal, or, if `--budget` cut the Solve
-//! short, the Optimality gap.
+//! Each shown Build is its kit's canonical Build (lowest Content IDs), with its E row
+//! across AC 10–25 at the Query's horizon, advantage state and resistance, followed by
+//! its DPR-neutral alternatives: per factor, the other values that give the same kit. The
+//! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
+//! Solve short, the Optimality gap.
 //!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
-//! `evaluate` does, and runs [`mm_solver::solve`] on the `Inline` executor. Until the
-//! Candidate pool covers the Encounter grid (spec #89, S4), a Solve with advantage,
-//! disadvantage or resistance is refused.
+//! `evaluate` does, and runs [`mm_solver::solve`] on the `Inline` executor.
 
 use std::fmt::Write as _;
 use std::num::{NonZeroU32, NonZeroUsize};
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use mm_core::query::Mode;
 use mm_core::{
@@ -39,7 +41,7 @@ use mm_core::{
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{ClassPick, OriginAndFeats};
-use mm_solver::{Optimality, Options, Ranked, SolveResult};
+use mm_solver::{Lens, Optimality, Options, Ranked, SolveResult};
 
 use crate::{Format, load_pack, read_rulings};
 
@@ -78,6 +80,13 @@ pub struct SolveArgs {
     /// How many Builds to show.
     #[arg(long, default_value_t = Options::default().top)]
     top: NonZeroUsize,
+    /// How to rank the Candidate pool: by E, or by the smallest worst shortfall from the
+    /// best E over `--ac-range`.
+    #[arg(long, value_enum, default_value_t = LensArg::Expected)]
+    lens: LensArg,
+    /// The ACs the Robust Lens ranks over, as A-B (for example 14-20).
+    #[arg(long, value_parser = parse_ac_range)]
+    ac_range: Option<RangeInclusive<i32>>,
     /// The most kits to screen, those with the highest bounds. Without it the Solve is
     /// exhaustive and proven optimal; with it, it reports its Optimality gap.
     #[arg(long)]
@@ -105,6 +114,25 @@ enum AdvArg {
     Dis,
     None,
     Adv,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum LensArg {
+    Expected,
+    Robust,
+}
+
+/// `A-B` as the ACs from A to B.
+fn parse_ac_range(text: &str) -> Result<RangeInclusive<i32>> {
+    let (from, to) = text
+        .split_once('-')
+        .context("an AC range is written A-B, for example 14-20")?;
+    let ac = |part: &str| {
+        part.trim()
+            .parse::<i32>()
+            .with_context(|| format!("{part:?} is not an AC"))
+    };
+    Ok(ac(from)?..=ac(to)?)
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -139,8 +167,15 @@ const DEFAULT_BASE_ARRAYS: [AbilityScores; 2] = [
 
 pub fn solve(args: &SolveArgs) -> Result<String> {
     let query = resolve(args)?;
+    let lens = match (args.lens, &args.ac_range) {
+        (LensArg::Expected, None) => Lens::Expected,
+        (LensArg::Robust, Some(acs)) => Lens::Robust { acs: acs.clone() },
+        (LensArg::Robust, None) => bail!("--lens robust needs --ac-range A-B"),
+        (LensArg::Expected, Some(_)) => bail!("--ac-range is read only by --lens robust"),
+    };
     let options = Options {
         top: args.top,
+        lens,
         budget: args.budget,
         rulings: match &args.rulings {
             Some(path) => read_rulings(path)?,
@@ -151,7 +186,7 @@ pub fn solve(args: &SolveArgs) -> Result<String> {
     let pack = load_pack::<Rules2024>(&args.pack_dirs)?;
     let result = mm_solver::solve(&pack, &query, &options).context("solving the Query")?;
     match args.format {
-        Format::Text => Ok(render_text(&query, &result)),
+        Format::Text => Ok(render_text(&query, &options.lens, &result)),
         Format::Ron => {
             let mut ron = ron::ser::to_string_pretty(&result, ron::ser::PrettyConfig::default())
                 .context("serialising the Solve's result")?;
@@ -241,7 +276,7 @@ fn defaults(level: u8, ac: Option<i32>, hp: Option<NonZeroU32>) -> Result<Query>
     })
 }
 
-fn render_text(query: &Query, result: &SolveResult) -> String {
+fn render_text(query: &Query, lens: &Lens, result: &SolveResult) -> String {
     let mut out = String::new();
     let class = query
         .class
@@ -273,11 +308,24 @@ fn render_text(query: &Query, result: &SolveResult) -> String {
             Resistance::On => "resistance",
         }
     );
+    let pool = &result.pool;
     let _ = writeln!(
         out,
-        "Branch-and-bound over the kit lattice (projected join, tape-free bounds); top {}:",
-        result.ranked.len()
+        "Branch-and-bound over the kit lattice (projected join, tape-free bounds) fills the \
+         Candidate pool: {} Candidates, the top {} at each of {} grid points",
+        pool.candidates().len(),
+        pool.size(),
+        pool.grid().len()
     );
+    let lens = match lens {
+        Lens::Expected => "the Expected Lens (E)".to_owned(),
+        Lens::Robust { acs } => format!(
+            "the Robust Lens (minimax regret over AC {}–{})",
+            acs.start(),
+            acs.end()
+        ),
+    };
+    let _ = writeln!(out, "Top {} by {lens}:", result.ranked.len());
     for (i, ranked) in result.ranked.iter().enumerate() {
         render_ranked(&mut out, i + 1, ranked);
     }
@@ -303,6 +351,11 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
         "#{rank}  E {:.3}  SD {:.3}  p10 {:.1}  p50 {:.1}  p90 {:.1}  Floor {:.1}",
         ranked.dpr, ranked.sd, band.p10, band.p50, band.p90, band.floor
     );
+    if let Some(regret) = ranked.regret {
+        let _ = writeln!(out, "    regret     {regret:.3}");
+    }
+    let row: Vec<String> = ranked.by_ac.iter().map(|e| format!("{e:.2}")).collect();
+    let _ = writeln!(out, "    E by AC    10–25: {}", row.join(" "));
     let build = &ranked.build;
     let class = build
         .levels

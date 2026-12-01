@@ -448,6 +448,8 @@ fn kit_with_a_worse_higher_slot(ordered: bool, low: i32, worse_by: i32) -> Comba
                 by_level: vec![smite(low + worse_by), smite(low)],
             }],
             rulings: RulingSet::default(),
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         },
         labels: KitLabels::default(),
     }

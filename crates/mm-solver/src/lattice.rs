@@ -40,17 +40,25 @@
 //! # The skyline
 //!
 //! With pruning on, each origin-and-feats step keeps only the rows fewer than K others
-//! dominate (the K-skyband, so the top K survive). Dominance is by Str alone, between rows
-//! equal in every other column: then each Build of the lower row has a counterpart in the
-//! higher one, with the same choices elsewhere and the same feats and increases, which is
-//! legal (prerequisites are minimum scores) and has a higher Str modifier, so a higher
-//! to-hit and hit damage on every attack and strictly the higher E. Distinct Str modifiers
-//! are distinct kits, so K rows that each stay above the next give K distinct kits ranked
-//! above every Build of the lower row, and none of its Builds can enter the top K or
-//! change a shown entry's canonical Build. Before the feats, Str is compared as a score,
-//! across parities, and a link counts only if the modifiers stay apart under every Str
-//! increase the slots could still give: a 16 is not dominated by a 17, which a half-feat
-//! would take to the same modifier.
+//! dominate (the K-skyband, so the top K survive), K being the Candidate pool's size
+//! ([`Options::pool_size`]), so the top K survive at every grid point. Dominance is by Str
+//! alone, between rows equal in every other column: then each Build of the lower row has a
+//! counterpart in the higher one, with the same choices elsewhere and the same feats and
+//! increases, which is legal (prerequisites are minimum scores) and has a higher Str
+//! modifier, so a higher to-hit and hit damage on every attack and strictly the higher E,
+//! at every grid point. With disadvantage the higher to-hit is never worse, and a natural
+//! 20 still crits; with resistance a damage total one higher halves to one more whenever it
+//! is odd, and every weapon's damage rolls a die, so its totals on a crit take both
+//! parities and the halved mean is still strictly higher. Pinned on the fixture pack by
+//! `pruning_drops_entries_but_not_the_top_k` in `crates/mm-solver/tests/lattice.rs`, whose
+//! pruned and unpruned pools must agree at every grid point; unpinned on real content.
+//! Distinct Str modifiers are
+//! distinct kits, so K rows that each stay above the next give K distinct kits ranked above
+//! every Build of the lower row at every grid point, and none of its Builds can enter the
+//! top K anywhere or change a shown entry's canonical Build. Before the feats, Str is
+//! compared as a score, across parities, and a link counts only if the modifiers stay apart
+//! under every Str increase the slots could still give: a 16 is not dominated by a 17,
+//! which a half-feat would take to the same modifier.
 //!
 //! Dominance on other columns (a weapon with a mastery property over the same weapon
 //! without) is not pruned: two such dominators can share a kit, or tie the row they
@@ -195,7 +203,7 @@ pub fn lattice<R: Ruleset>(
     query: &mm_core::Query,
     options: &Options,
 ) -> Result<Lattice, SolveError> {
-    let k = options.prune.then_some(options.top.get());
+    let k = options.prune.then_some(options.pool_size());
     let level = usize::from(query.level);
     let mut projector = Projector::new(query);
     let species = projector.species(pack);

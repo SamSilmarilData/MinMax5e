@@ -45,10 +45,14 @@ fn queries() -> Vec<Query> {
     all.into_iter().map(compilable).collect()
 }
 
+/// The options of a Solve that shows the top `top` from a pool of `top` a grid point, so
+/// the skyline keeps the top `top` too.
 fn options(prune: bool, top: usize) -> Options {
+    let top = NonZeroUsize::new(top).expect("not zero");
     Options {
         prune,
-        top: NonZeroUsize::new(top).expect("not zero"),
+        top,
+        pool: top,
         ..Options::default()
     }
 }

@@ -175,6 +175,8 @@ pub fn compile<R: Ruleset>(
             rows: param_rows,
             riders: rider_params,
             rulings: recorder.params,
+            advantage: mm_core::AdvantageState::Normal,
+            resistance: mm_core::Resistance::Off,
         },
         labels: KitLabels {
             rows: row_labels,

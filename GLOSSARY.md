@@ -268,7 +268,7 @@ A Build produced during a Solve that has not yet been ranked.
 _Avoid_: option, combo
 
 **Candidate pool**:
-The set of Candidates kept from a Solve (in memory, or in the disk cache for one Partition) that is guaranteed to contain the top Builds at every encounter grid point.
+The set of Candidates kept from a Solve (in memory, or in the disk cache for one Partition) that is guaranteed to contain the top Builds at every encounter grid point, unless a budget cut its Solve short.
 _Avoid_: cache, shortlist
 
 **Encounter grid**:
@@ -276,7 +276,7 @@ The finite set of encounter points a Candidate pool is exact over: target AC 10â
 _Avoid_: scenario space, sweep
 
 **Lens**:
-A way of ranking the Candidate pool (Expected, Reliability, or Robust) that re-orders Builds without changing any Rotation.
+A way of ranking the Candidate pool (Expected, Reliability, or Robust) that re-orders Builds without changing any Rotation. Robust ranks by minimax regret: the smallest worst shortfall from the pool's best E across a range of ACs.
 _Avoid_: objective (that is what the Rotation maximises), mode, filter
 
 **Partition**:
@@ -318,7 +318,7 @@ The structure of a Combat Kit that determines its rotation state graph (attack s
 _Avoid_: template, archetype
 
 **Kit Params**:
-The numeric part of a Combat Kit (to-hit, each damage term's Damage Distribution, DCs), evaluated over a fixed Kit Shape.
+The numeric part of a Combat Kit (to-hit, each damage term's Damage Distribution, DCs, and the Encounter grid point's advantage state and target resistance, under which each damage term is halved), evaluated over a fixed Kit Shape.
 _Avoid_: stats
 
 **Tape**:

@@ -111,7 +111,8 @@ struct Dp<'a> {
     /// Per rider and slot level (as in `RiderParams::by_level`), the moments of its
     /// damage by outcome, in `Outcome::ALL` order.
     rider_moments: Vec<Vec<[Moments; 3]>>,
-    /// Per row, the odds of each outcome at each lane, without and with advantage.
+    /// Per row, the odds of each outcome at each lane, without and with advantage a hit
+    /// has granted.
     odds: Vec<[AcLanes<OutcomeOdds>; 2]>,
     /// The horizon: every round of the day, and the boundaries between them.
     day: &'a AdventuringDayModel,

@@ -7,14 +7,16 @@
 //!   (with its `ShapeKey`, [`KitShape::key`]) and [`KitParams`] (with its `ParamsFp`,
 //!   [`KitParams::fp`]), each covering only the Rulings it read, with [`KitLabels`] to name
 //!   its rows and riders by; or a [`CompileError`]. The shape supports the default
-//!   [`Horizons`], which the `ShapeKey` covers.
+//!   [`Horizons`], which the `ShapeKey` covers, and the params are at no advantage and no
+//!   resistance; [`CombatKit::at`] moves them to another Encounter grid point.
 //! - [`evaluate`]: a kit (or a raw shape and params, put together as a `CombatKit` with
 //!   default [`KitLabels`] or labels of their own), an
 //!   [`AssumptionSet`](mm_core::AssumptionSet), a [`Mode`] (Nova, Sustained or both) and
 //!   an [`Engine`] (the Tape, or the interpreter) give an [`Evaluation`]. Each mode's
 //!   result holds its Round 1 [`TurnPlan`] under the optimal Policy at the target AC. A
 //!   [`TapeCache`] keeps the Tapes it traces per `ShapeKey`, so kits of one shape share
-//!   them.
+//!   them, and [`TapeCache::expected`] gives a kit's E at every horizon of its shape from
+//!   the backward pass alone.
 //! - [`validate`]: a kit and a hand-written [`TurnPlan`] give `Ok` or the first
 //!   [`turn::Illegal`] the plan meets, with its reason.
 //! - [`explore`]: a kit and an [`AdventuringDayModel`](mm_core::AdventuringDayModel) give
