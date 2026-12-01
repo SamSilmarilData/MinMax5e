@@ -22,13 +22,14 @@
 //! module). Each is its kit's canonical Build (lowest Content IDs), with its exact SD and
 //! Reliability Band, its E row across AC 10–25 at the Query's horizon, advantage state and
 //! resistance, its DPR-neutral alternatives (per factor, the other values that give the
-//! same kit), and its Sidegrades: the Builds of its signature within a tenth of it. A Build
-//! shown below the Quality floor, only to fill the list, says so with its relevance. The
-//! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
-//! Solve short, the Optimality gap; then the S2′ counters ([`mm_solver::Counters`]), with
-//! the bound slack at the Query's grid point, and the wall-clock time, which is advisory:
-//! no test reads it, and `--format ron` leaves it out (ADR-0050). `--format ron` prints the
-//! result, then the counters as its last field, `counters`.
+//! same kit, each origin by what it changes), and its Sidegrades: the Builds of its
+//! signature within a tenth of it. A Build shown below the Quality floor, only to fill the
+//! list, says so with its relevance. The last lines say whether the top K by E are proven
+//! optimal, or, if `--budget` cut the Solve short, the Optimality gap; then the S2′ counters
+//! ([`mm_solver::Counters`]), with the bound slack at the Query's grid point, and the
+//! wall-clock time, which is advisory: no test reads it, and `--format ron` leaves it out
+//! (ADR-0050). `--format ron` prints the result, then the counters as its last field,
+//! `counters`.
 //!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
@@ -48,11 +49,11 @@ use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use mm_core::query::Mode;
 use mm_core::{
-    AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Level, Query,
-    Resistance, RulingSet,
+    Ability, AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Level,
+    Query, Resistance, RulingSet,
 };
 use mm_rules_2024::Rules2024;
-use mm_solver::lattice::{ClassPick, OriginAndFeats};
+use mm_solver::lattice::{Alternatives, OriginAndFeats, OriginChange};
 use mm_solver::{
     Counters, Exact, Lens, NoBuildReason, Optimality, Options, QUALITY_FLOOR, Ranked, SolveError,
     SolveResult,
@@ -520,67 +521,74 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     let _ = writeln!(out, "    Rulings read: {read}");
 }
 
-/// The other values of each factor that give `ranked`'s kit, each once, in the order its
-/// rows list them; the RON format holds the rows themselves.
+/// The other values of each factor that give `ranked`'s kit, each origin as its difference
+/// from the shown Build, as [`Entry::alternatives`] gives them; the RON format holds the
+/// rows themselves.
+///
+/// [`Entry::alternatives`]: mm_solver::lattice::Entry::alternatives
 fn render_alternatives(out: &mut String, ranked: &Ranked) {
-    let build = &ranked.entry.canonical;
-    let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
-    let mut classes = Vec::new();
-    let mut species = Vec::new();
-    let mut origins = Vec::new();
-    let mut weapons = Vec::new();
-    for row in &ranked.entry.rows {
-        for other in row
-            .class_picks
-            .iter()
-            .filter(|&c| Some(c) != class.as_ref())
-        {
-            let mut text = other.class.to_string();
-            for subclass in &other.subclasses {
-                let _ = write!(text, ", {subclass}");
-            }
-            classes.push(text);
+    let Alternatives {
+        class_picks,
+        species,
+        origins,
+        weapons,
+    } = ranked.entry.alternatives();
+    let class_picks = class_picks.into_iter().map(|pick| {
+        let mut text = pick.class.to_string();
+        for subclass in &pick.subclasses {
+            let _ = write!(text, ", {subclass}");
         }
-        species.extend(
-            row.species
-                .iter()
-                .filter(|&s| *s != build.species)
-                .map(ToString::to_string),
-        );
-        origins.extend(
-            row.origins
-                .iter()
-                .filter(|&o| *o != origin)
-                .map(origin_text),
-        );
-        weapons.extend(
-            row.weapons
-                .iter()
-                .filter(|&w| *w != build.loadout.main_hand)
-                .map(ToString::to_string),
-        );
-    }
-    let mut any = false;
-    for (factor, values) in [
-        ("class", classes),
-        ("species", species),
-        ("origin", origins),
-        ("weapon", weapons),
-    ] {
-        let mut seen = std::collections::BTreeSet::new();
-        for value in values
-            .into_iter()
-            .filter(|value| seen.insert(value.clone()))
-        {
-            if !any {
-                let _ = writeln!(out, "    DPR-neutral alternatives:");
-                any = true;
-            }
-            let _ = writeln!(out, "      {factor:<8} {value}");
-        }
-    }
-    if !any {
+        ("class", text)
+    });
+    let lines: Vec<(&str, String)> = class_picks
+        .chain(species.iter().map(|s| ("species", s.to_string())))
+        .chain(origins.iter().map(|o| ("origin", origin_change_text(o))))
+        .chain(weapons.iter().map(|w| ("weapon", w.to_string())))
+        .collect();
+    if lines.is_empty() {
         let _ = writeln!(out, "    DPR-neutral alternatives: none");
+        return;
+    }
+    let _ = writeln!(out, "    DPR-neutral alternatives:");
+    for (factor, value) in lines {
+        let _ = writeln!(out, "      {factor:<8} {value}");
+    }
+}
+
+/// An origin's difference from the shown Build on one line: its background, its scores,
+/// then each feat taken for one replaced, by their paths.
+fn origin_change_text(change: &OriginChange) -> String {
+    let mut parts = Vec::new();
+    if let Some(background) = &change.background {
+        parts.push(format!("background {}", background.path()));
+    }
+    if !change.scores.is_empty() {
+        let scores: Vec<String> = (change.scores.iter())
+            .map(|(ability, score)| format!("{} {score}", ability_name(*ability)))
+            .collect();
+        parts.push(scores.join(" "));
+    }
+    let (taken, replaced) = (&change.taken, &change.replaced);
+    let mut feats: Vec<String> = (taken.iter().zip(replaced))
+        .map(|(feat, old)| format!("{} for {}", feat.path(), old.path()))
+        .collect();
+    feats.extend((taken.iter().skip(replaced.len())).map(|feat| format!("{} added", feat.path())));
+    feats.extend((replaced.iter().skip(taken.len())).map(|old| format!("no {}", old.path())));
+    if !feats.is_empty() {
+        parts.push(feats.join(", "));
+    }
+    parts.join("; ")
+}
+
+/// An ability as the abilities line names it.
+fn ability_name(ability: Ability) -> &'static str {
+    match ability {
+        Ability::Str => "Str",
+        Ability::Dex => "Dex",
+        Ability::Con => "Con",
+        Ability::Int => "Int",
+        Ability::Wis => "Wis",
+        Ability::Cha => "Cha",
     }
 }
 

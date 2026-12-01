@@ -9,9 +9,9 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use mm_core::{Build, ContentId, Query, RulingSet};
+use mm_core::{Ability, AbilityScores, Build, ContentId, Query, RulingSet};
 use mm_load::Pack;
-use mm_solver::lattice::{Lattice, lattice};
+use mm_solver::lattice::{Alternatives, Entry, Lattice, OriginAndFeats, OriginChange, lattice};
 use mm_solver::{Lens, Options, SolveError};
 use mm_testkit::keys::Keys;
 use mm_testkit::test_rules::TestRules;
@@ -207,4 +207,62 @@ proptest! {
             prop_assert_eq!(got.e(point).to_bits(), want.dpr(&query).to_bits());
         }
     }
+}
+
+#[test]
+fn an_entrys_alternatives_are_each_factors_other_values_and_origins_read_as_changes() {
+    // Hand-built: the canonical Build's row holds a twin species and two other origins;
+    // a second row repeats one of them under another weapon. The IDs need not be in the
+    // pack: `alternatives` reads the rows alone.
+    let canonical = fixtures::build::<TestRules>("crusader-5");
+    let mut entry = Entry::of(&canonical);
+    let own = OriginAndFeats::of(&canonical);
+    let swapped = OriginAndFeats {
+        abilities: AbilityScores {
+            dex: 12,
+            con: 13,
+            ..own.abilities
+        },
+        feats: vec![id("test:feat/test-athlete|tst")],
+        ..own.clone()
+    };
+    let other_background = OriginAndFeats {
+        background: id("test:background/test-sailor|tst"),
+        origin_feat: id("test:feat/test-alert|tst"),
+        ..own.clone()
+    };
+    let row = &mut entry.rows[0];
+    row.species.push(id("test:species/test-kin|tst"));
+    row.origins.extend([swapped.clone(), other_background]);
+    let mut second = entry.rows[0].clone();
+    second.origins = vec![swapped];
+    second.weapons = vec![id("test:item/test-sideblade|tst")];
+    entry.rows.push(second);
+
+    let alternatives = entry.alternatives();
+    assert_eq!(alternatives.class_picks, []);
+    assert_eq!(alternatives.species, [id("test:species/test-kin|tst")]);
+    assert_eq!(alternatives.weapons, [id("test:item/test-sideblade|tst")]);
+    assert_eq!(
+        alternatives.origins,
+        [
+            OriginChange {
+                background: None,
+                scores: vec![(Ability::Dex, 12), (Ability::Con, 13)],
+                taken: vec![id("test:feat/test-athlete|tst")],
+                replaced: vec![id("test:feat/test-heavy-hitter|tst")],
+            },
+            OriginChange {
+                background: Some(id("test:background/test-sailor|tst")),
+                scores: vec![],
+                taken: vec![id("test:feat/test-alert|tst")],
+                replaced: vec![id("test:feat/test-steady|tst")],
+            },
+        ]
+    );
+    // A one-Build entry has none.
+    assert_eq!(
+        Entry::of(&canonical).alternatives(),
+        Alternatives::default()
+    );
 }

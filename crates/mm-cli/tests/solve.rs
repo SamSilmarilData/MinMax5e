@@ -434,3 +434,30 @@ fn a_class_whose_encoding_stops_below_the_level_is_left_out() {
     forbidden.extend(["--forbid", "2024:class/test-warrior|tst"]);
     insta::assert_snapshot!("no-legal-build", refusal(&forbidden));
 }
+
+#[test]
+fn each_alternative_origin_reads_as_its_difference_from_the_shown_build() {
+    let text = stdout_of(&solve(&[&query_path("l8-sustained-ac17")]));
+    // #1 is Str 18 Dex 13 Con 16 with test-athlete, test-great-style and
+    // test-heavy-hitter (spec #143, C1's example).
+    let first = text
+        .split("\n#2 ")
+        .next()
+        .expect("a #1")
+        .split("    DPR-neutral alternatives:\n")
+        .nth(1)
+        .expect("#1 has alternatives")
+        .split("    Sidegrades")
+        .next()
+        .expect("then its Sidegrades");
+    assert_eq!(
+        first,
+        "      origin   test-durable for test-athlete\n\
+         \x20     origin   Dex 14 Con 15\n\
+         \x20     origin   Dex 14 Con 15; test-durable for test-athlete\n\
+         \x20     origin   Dex 15 Con 14\n\
+         \x20     origin   Str 19 Con 15\n\
+         \x20     origin   Str 19 Dex 14 Con 14\n",
+        "{text}"
+    );
+}

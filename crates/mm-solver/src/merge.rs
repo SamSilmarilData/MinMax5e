@@ -18,7 +18,8 @@ use crate::pool::{Lens, Lens::Expected, Pool};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ranked {
     /// Its canonical Build, and its rows: the factor classes whose Builds share the kit,
-    /// the canonical Build's first. Their other members are its DPR-neutral alternatives.
+    /// the canonical Build's first. Their other members are its DPR-neutral alternatives
+    /// ([`Entry::alternatives`]).
     pub entry: Entry,
     pub signature: BuildSignature,
     /// How close it comes to the shown #1 under the Lens, as a fraction of #1's E: 1 for

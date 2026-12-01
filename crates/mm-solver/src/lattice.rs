@@ -66,7 +66,7 @@
 
 use std::collections::{BTreeMap, btree_map};
 
-use mm_core::{Build, ContentId, Fp, Loadout, Ruleset};
+use mm_core::{Ability, Build, ContentId, Fp, Loadout, Ruleset};
 use mm_load::Pack;
 use serde::{Deserialize, Serialize};
 
@@ -156,7 +156,118 @@ impl FactorClasses {
     }
 }
 
+/// The DPR-neutral alternatives of an entry's canonical Build, per factor: each value of the
+/// factor, other than the canonical Build's, that a row of the entry holds, once, in row
+/// order. A value is an alternative only with the rest of its row: the rows are not a
+/// product, so an origin and a species from two rows need not make a Build of the entry.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Alternatives {
+    pub class_picks: Vec<ClassPick>,
+    pub species: Vec<ContentId>,
+    pub origins: Vec<OriginChange>,
+    pub weapons: Vec<ContentId>,
+}
+
+/// An origin-and-feats value as its difference from the canonical Build's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OriginChange {
+    /// The background, if it differs.
+    pub background: Option<ContentId>,
+    /// Each score that differs, in Str to Cha order.
+    pub scores: Vec<(Ability, i32)>,
+    /// The feats it takes that the canonical Build does not, and those it does not take that
+    /// the canonical Build does: the difference of the two feat lists, each counted with
+    /// its repeats, the Origin feat first and then in feat order. The two need not pair up:
+    /// a row of another class pick may have other feat slots.
+    pub taken: Vec<ContentId>,
+    pub replaced: Vec<ContentId>,
+}
+
+/// The six abilities, in a Build's order.
+const ABILITIES: [Ability; 6] = [
+    Ability::Str,
+    Ability::Dex,
+    Ability::Con,
+    Ability::Int,
+    Ability::Wis,
+    Ability::Cha,
+];
+
+impl OriginChange {
+    /// `origin` as its difference from `canonical`.
+    fn between(canonical: &OriginAndFeats, origin: &OriginAndFeats) -> OriginChange {
+        let feats = |o: &OriginAndFeats| -> Vec<ContentId> {
+            std::iter::once(&o.origin_feat)
+                .chain(&o.feats)
+                .cloned()
+                .collect()
+        };
+        let (ours, theirs) = (feats(canonical), feats(origin));
+        OriginChange {
+            background: (origin.background != canonical.background)
+                .then(|| origin.background.clone()),
+            scores: (ABILITIES.into_iter())
+                .filter(|&a| origin.abilities.get(a) != canonical.abilities.get(a))
+                .map(|a| (a, origin.abilities.get(a)))
+                .collect(),
+            taken: without(&theirs, &ours),
+            replaced: without(&ours, &theirs),
+        }
+    }
+}
+
+/// `from` less `less`, each of `less` removing one equal member, in `from`'s order.
+fn without(from: &[ContentId], less: &[ContentId]) -> Vec<ContentId> {
+    let mut left: Vec<&ContentId> = less.iter().collect();
+    from.iter()
+        .filter(|id| match left.iter().position(|l| l == id) {
+            Some(i) => {
+                left.swap_remove(i);
+                false
+            }
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+
+/// Pushes `value` onto `list` unless it is there already.
+fn push_new<T: PartialEq>(list: &mut Vec<T>, value: T) {
+    if !list.contains(&value) {
+        list.push(value);
+    }
+}
+
 impl Entry {
+    /// The DPR-neutral alternatives of its canonical Build ([`Alternatives`]).
+    pub fn alternatives(&self) -> Alternatives {
+        let build = &self.canonical;
+        let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
+        let mut alternatives = Alternatives::default();
+        for row in &self.rows {
+            for pick in row
+                .class_picks
+                .iter()
+                .filter(|&c| Some(c) != class.as_ref())
+            {
+                push_new(&mut alternatives.class_picks, pick.clone());
+            }
+            for species in row.species.iter().filter(|&s| *s != build.species) {
+                push_new(&mut alternatives.species, species.clone());
+            }
+            for other in row.origins.iter().filter(|&o| *o != origin) {
+                push_new(
+                    &mut alternatives.origins,
+                    OriginChange::between(&origin, other),
+                );
+            }
+            for weapon in (row.weapons.iter()).filter(|&w| *w != build.loadout.main_hand) {
+                push_new(&mut alternatives.weapons, weapon.clone());
+            }
+        }
+        alternatives
+    }
+
     /// Every Build of the entry, each once.
     pub fn builds(&self) -> impl Iterator<Item = Build> + '_ {
         let level = self.canonical.level();
