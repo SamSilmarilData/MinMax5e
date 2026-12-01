@@ -29,7 +29,7 @@ use rustc_hash::FxHashMap;
 
 use super::{NodeIx, NodeKind, Policy, Tape, Term};
 use crate::kit::KitParams;
-use crate::tables::{self, by_outcome, dealt, level_index, outcome_index, weights};
+use crate::tables::{self, by_outcome, dealt, level_index, weights};
 use crate::turn::Boundary;
 
 /// The Pmf algebra over one kit's Kit Params.
@@ -167,14 +167,14 @@ impl<'a> Pmf<'a> {
     fn term(&self, term: Term) -> &mm_dice::Pmf {
         match term {
             Term::Row { row, outcome } => {
-                dealt(&self.params.rows[usize::from(row)])[outcome_index(outcome)]
+                dealt(&self.params.rows[usize::from(row)])[outcome.index()]
             }
             Term::Rider {
                 rider,
                 slot,
                 outcome,
             } => by_outcome(&self.params.riders[usize::from(rider)].by_level[level_index(slot)])
-                [outcome_index(outcome)],
+                [outcome.index()],
         }
     }
 }

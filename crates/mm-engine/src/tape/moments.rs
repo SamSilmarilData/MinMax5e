@@ -11,7 +11,7 @@ use mm_dice::AcLanes;
 
 use super::{Algebra, NodeIx, Term};
 use crate::kit::KitParams;
-use crate::tables::{self, level_index, outcome_index, weights};
+use crate::tables::{self, level_index, weights};
 use crate::turn::Boundary;
 
 /// The Moments algebra over one kit's Kit Params.
@@ -39,12 +39,12 @@ impl Moments {
 
     fn term(&self, term: Term) -> mm_dice::Moments {
         match term {
-            Term::Row { row, outcome } => self.rows[usize::from(row)][outcome_index(outcome)],
+            Term::Row { row, outcome } => self.rows[usize::from(row)][outcome.index()],
             Term::Rider {
                 rider,
                 slot,
                 outcome,
-            } => self.riders[usize::from(rider)][level_index(slot)][outcome_index(outcome)],
+            } => self.riders[usize::from(rider)][level_index(slot)][outcome.index()],
         }
     }
 }

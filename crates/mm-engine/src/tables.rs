@@ -5,7 +5,6 @@
 use mm_dice::{AcLanes, AttackRoll, Moments, OutcomeOdds, Pmf};
 
 use crate::kit::{KitParams, OutcomeDamage, RowParams};
-use crate::turn::Outcome;
 
 /// A row's damage by outcome, in `Outcome::ALL` order.
 pub(crate) fn dealt(row: &RowParams) -> [&Pmf; 3] {
@@ -15,15 +14,6 @@ pub(crate) fn dealt(row: &RowParams) -> [&Pmf; 3] {
 /// A rider's damage by outcome, in `Outcome::ALL` order.
 pub(crate) fn by_outcome(damage: &OutcomeDamage) -> [&Pmf; 3] {
     [&damage.miss, &damage.hit, &damage.crit]
-}
-
-/// The index of `outcome` in `Outcome::ALL`.
-pub(crate) fn outcome_index(outcome: Outcome) -> usize {
-    match outcome {
-        Outcome::Miss => 0,
-        Outcome::Hit => 1,
-        Outcome::Crit => 2,
-    }
 }
 
 /// The index into `RiderParams::by_level` of a rider step spending a slot of level `slot`,

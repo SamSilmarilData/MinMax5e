@@ -89,6 +89,17 @@ pub enum Outcome {
 
 impl Outcome {
     pub const ALL: [Outcome; 3] = [Outcome::Miss, Outcome::Hit, Outcome::Crit];
+
+    /// Where `self` stands in [`Outcome::ALL`]: the index into every `[_; 3]` held by
+    /// outcome, in the engine and the solver.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Outcome::Miss => 0,
+            Outcome::Hit => 1,
+            Outcome::Crit => 2,
+        }
+    }
 }
 
 /// Why a step is illegal in a state.

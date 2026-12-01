@@ -28,7 +28,7 @@ use rustc_hash::FxHashMap;
 use crate::explore::Explored;
 use crate::kit::{KitParams, KitShape};
 use crate::plan::{Branch, TurnPlan};
-use crate::tables::{self, by_outcome, dealt, level_index, outcome_index, weights};
+use crate::tables::{self, by_outcome, dealt, level_index, weights};
 use crate::totals::LaneTotals;
 use crate::turn::{self, Boundary, Outcome, Step, TurnState};
 
@@ -96,7 +96,7 @@ fn rider_damage(state: TurnState, step: Step) -> Option<RiderDamage> {
             Some(RiderDamage {
                 rider: usize::from(rider),
                 level: level_index(slot),
-                outcome: outcome_index(outcome),
+                outcome: outcome.index(),
             })
         }
         Step::Attack { .. } | Step::Roll(_) | Step::EndTurn => None,
