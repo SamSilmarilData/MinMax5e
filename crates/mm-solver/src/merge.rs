@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::grid::{GridPoint, GridValues};
 use crate::job::{JobOut, JobPlan, Options, Unexplored};
 use crate::lattice::FactorClasses;
-use crate::pool::{Candidate, Lens, Lens::Expected, Pool};
+use crate::pool::{Lens, Lens::Expected, Pool};
 
 /// A Candidate as the result shows it, ranked by the Lens at the Query's grid point: its
 /// canonical Build, its E (the DPR the Query ranks by), SD and Reliability Band there, its
@@ -195,7 +195,7 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
         .rank(point, &acc.lens)
         .into_iter()
         .take(acc.top)
-        .map(|(candidate, regret)| shown(candidate, regret, acc))
+        .map(|(candidate, regret)| candidate.shown(grid, point, regret))
         .collect();
     let incumbent = acc
         .pool
@@ -216,20 +216,5 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
         ranked,
         optimality,
         pool: acc.pool.clone(),
-    }
-}
-
-/// `candidate` as the result shows it, with its `regret` under the Lens.
-fn shown(candidate: &Candidate, regret: Option<f64>, acc: &Merge) -> Ranked {
-    let (grid, point) = (acc.pool.grid(), acc.point);
-    Ranked {
-        build: candidate.build.clone(),
-        rows: candidate.rows.clone(),
-        dpr: candidate.e.at(grid, point),
-        sd: candidate.sd,
-        band: candidate.band,
-        by_ac: candidate.e.lanes(grid, point).to_vec(),
-        regret,
-        rulings: candidate.rulings.clone(),
     }
 }

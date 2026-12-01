@@ -40,6 +40,7 @@ use serde::Serialize;
 
 use crate::grid::{Grid, GridPoint, GridValues};
 use crate::lattice::FactorClasses;
+use crate::merge::Ranked;
 
 /// A lattice entry scored over the Encounter grid: its canonical Build and rows, its E at
 /// every grid point, and its SD, Reliability Band and Rulings read at the Query's grid
@@ -77,8 +78,8 @@ pub struct Pool {
     candidates: Vec<Candidate>,
 }
 
-/// The larger of two figures.
-fn larger(a: f64, b: f64) -> f64 {
+/// The larger of two figures, compared explicitly (`clippy.toml` bans `f64::max`).
+pub(crate) fn larger(a: f64, b: f64) -> f64 {
     if b > a { b } else { a }
 }
 
@@ -88,6 +89,23 @@ fn by_e(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering
     b.e.at(grid, point)
         .total_cmp(&a.e.at(grid, point))
         .then_with(|| a.build.cmp(&b.build))
+}
+
+impl Candidate {
+    /// This Candidate as the result shows it at `point` of `grid`, with its `regret` under
+    /// the Lens.
+    pub(crate) fn shown(&self, grid: &Grid, point: GridPoint, regret: Option<f64>) -> Ranked {
+        Ranked {
+            build: self.build.clone(),
+            rows: self.rows.clone(),
+            dpr: self.e.at(grid, point),
+            sd: self.sd,
+            band: self.band,
+            by_ac: self.e.lanes(grid, point).to_vec(),
+            regret,
+            rulings: self.rulings.clone(),
+        }
+    }
 }
 
 impl Pool {

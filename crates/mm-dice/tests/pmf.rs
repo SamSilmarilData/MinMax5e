@@ -66,6 +66,21 @@ fn halving_rounds_each_total_down() {
 }
 
 #[test]
+fn halving_two_terms_apart_loses_at_most_a_point_to_halving_their_sum() {
+    // The premise of `mm_engine::KitParams`' per-term halving. Each total loses a point
+    // only when both terms are odd: 3 and 5 halve to 1 + 2 = 3 apart, but 8 halves to 4.
+    let (three, five) = (Pmf::point(3), Pmf::point(5));
+    let apart = three.halved().mean() + five.halved().mean();
+    assert_close(apart, 3.0);
+    assert_close(three.convolve(&five).halved().mean(), 4.0);
+    // A d6 and a d4: halved apart, a mean of 5/2; summed and then halved, 11/4. A quarter
+    // of the pairs are both odd and lose the point: 1/4 less on average.
+    let (d6, d4) = (Pmf::die(6), Pmf::die(4));
+    assert_close(d6.halved().mean() + d4.halved().mean(), 5.0 / 2.0);
+    assert_close(d6.convolve(&d4).halved().mean(), 11.0 / 4.0);
+}
+
+#[test]
 fn at_most_piles_the_excess_on_the_cap() {
     let d = two_d6().at_most(10);
     assert_eq!(d.support(), (2, 10));

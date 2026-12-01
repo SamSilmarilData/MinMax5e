@@ -51,7 +51,7 @@ use crate::bound::bound;
 use crate::grid::{Grid, GridPoint, GridValues};
 use crate::lattice::{self, Entry};
 use crate::merge::Work;
-use crate::pool::{Candidate, Lens, Pool};
+use crate::pool::{Candidate, Lens, Pool, larger};
 
 /// How a Solve runs, beside the Query it answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -221,10 +221,11 @@ pub fn plan<R: Ruleset>(
     let left_out = bounded.split_off(planned.min(bounded.len()));
     let unexplored = Unexplored {
         kits: left_out.len(),
+        // The plan is sorted by this bound, highest first, so the first left out has the
+        // highest.
         bound: left_out
-            .iter()
-            .map(|left| left.bound.at(&grid, point))
-            .fold(f64::NEG_INFINITY, |most, b| if b > most { b } else { most }),
+            .first()
+            .map_or(f64::NEG_INFINITY, |first| first.bound.at(&grid, point)),
     };
     let jobs = bounded
         .chunks(options.job_size.get())
@@ -364,7 +365,7 @@ pub fn run_job<R: Ruleset>(
             let incumbents = own.incumbents();
             let below_everywhere = (bounded.bound.iter().zip(hint.iter()))
                 .zip(incumbents.iter())
-                .all(|((bound, h), o)| bound < if o > h { o } else { h });
+                .all(|((bound, h), o)| bound < larger(h, o));
             if below_everywhere {
                 work.pruned += 1;
                 continue;

@@ -17,10 +17,12 @@
 //!   deals of a type, after every modifier; here each damage term of the params (a row's
 //!   damage on an outcome, a rider's damage on an outcome at a slot level) is halved on
 //!   its own ([`Pmf::halved`]). Where the rules would add two terms before halving (a
-//!   rider of the weapon's damage type), that rounds down once per term instead of once,
-//!   so it deals at most half a point less per extra term, never more. Each term stays a
-//!   Damage Distribution the Tape's algebras read as before, which is what lets the
-//!   Tape stay one per shape.
+//!   rider of the weapon's damage type), that rounds down once per term instead of once:
+//!   it deals a point less when both totals are odd, and never more. So each extra term
+//!   costs at most one point, and on average half the chance that both are odd
+//!   (`halving_two_terms_apart_loses_at_most_a_point_to_halving_their_sum` in
+//!   `crates/mm-dice/tests/pmf.rs`). Each term stays a Damage Distribution the Tape's
+//!   algebras read as before, which is what lets the Tape stay one per shape.
 
 use mm_core::{AdvantageState, Fp, FpHasher, Resistance, RulingSet};
 use mm_dice::{Pmf, RollMode};
