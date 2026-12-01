@@ -97,6 +97,8 @@ Each stage is a pure function from a fingerprinted input to a fingerprinted outp
             └────────► Pool ─► top-K per grid point ─► Signature collapse ─► MMR ─► view models ─► UI
 ```
 
+> *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* the factor tables and the Kit lattice live in one public module, `mm_solver::lattice` (with private `factor`, `origin` and `skyline`), not `mm-solver::factor` and `mm-solver::join`; only the origin-and-feats table is skyline-pruned (§5.2's amendment).
+
 **Fingerprints record what was read, not everything that was available** [design, after salsa]. While compiling a kit and tracing its shape, the engine records which Rulings it actually consulted. `ShapeKey` and `ParamsFp` hash only those Rulings, each the ones read while building its own half (ADR-0052 amendment), which is salsa's dependency recording ([research 14](research/14-prior-art-and-refinements.md)). Two consequences:
 
 - Flipping a Ruling invalidates only the kits that read it. ADR-0006's "show how much DPR flipping this Ruling would change" re-evaluates only the pool entries that depend on it.
@@ -309,6 +311,8 @@ At one level, a Build is a tuple of factors. Each factor gets a **projection** o
 
 > *Amended 2026-12-01 ([#89, from #98](https://github.com/SamSilmarilData/MinMax5e/issues/89#issuecomment-7290648252)):* the base ability arrays come from the Query (`base_arrays`, spec.md's custom inputs), not from point buy, until point buy and the standard array become generators of them (step 6): brute force, the join's oracle, could not cover point buy's 12,282 arrays. The legality the join filters is stated in `mm_testkit::brute_force`'s module doc.
 
+> *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* S2's projections keep what compile reads, as [`crates/mm-solver/src/lattice.rs`](../crates/mm-solver/src/lattice.rs)'s module doc lists: the final scores project to the Str modifier, the one score compile reads, and the scores before any feat are kept whole; the Loadout keeps the weapon's dice, properties and mastery property, with no weapon-dominance collapse (§5.2's amendment says why).
+
 ### 5.2 The join plan [design]
 
 ```
@@ -323,6 +327,8 @@ skeleton ⋈ feats            → project to (chassis rows, feat rows, score del
 - **Fallback if a lattice is too big to materialise** (three-class curves). Any-k ranked enumeration (Tziavelis et al.) shows how to produce join answers lazily in rank order. DPR doesn't decompose over factors, so the rank here is the *upper bound*: successors are generated on demand in bound order, and nothing below the incumbent is ever materialised.
 - **Legality is a filter inside the join.** Prerequisites and multiclass 13s are checked where their columns first meet.
 - **Back-pointers.** Each lattice entry keeps compact references to its factor classes. For shown Builds the solver rebuilds one canonical Build (lowest Content IDs) and lists the other class members as **DPR-neutral alternatives**, e.g. "any of these 5 species give identical numbers".
+
+> *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* S2 joins in one stage where the plan above has four (ADR-0049's amendment of this date): background, base array, increases and feats are joined together, since a prerequisite reads the scores before it, and that stage alone is skyline-pruned, by Str, as a K-skyband that keeps the top K; class plus subclass, species and Loadout are then a cross product filtered by the Query's required Content IDs, and each row's least Build is compiled to merge equal kits. Dominance on other columns is not pruned. The argument is in [`crates/mm-solver/src/lattice.rs`](../crates/mm-solver/src/lattice.rs)'s module doc.
 
 ### 5.3 Bounds stay tape-free [design]
 
@@ -373,6 +379,8 @@ pub enum Job {
 - **Job size is 10–30 ms** (ADR-0040's web amendment). Use per-thread scratch for tape values (`map_init`): the spike's per-call allocation is what limited small-kit scaling to 4.3× [measured].
 
 > *Amended 2026-12-01 ([#99](https://github.com/SamSilmarilData/MinMax5e/issues/99#issuecomment-7294982808)):* S1 builds the sketch above with these differences, recorded in ADR-0050's amendment of this date: `plan` also takes `Options` (Job size, top K, Ruling Set); `run_job` takes `&mut SolveCtx` and no hint until S3's bounds; `chunk_ix` is a `usize`; `snapshot` returns a `SolveResult`; and the one `Job` variant is `Screen { builds }`, a block of Builds, until S2's join gives kits for `Screen { shape, kits }` to range over.
+
+> *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* S2 gives the `Job` variant as `Screen { entries }`, kit lattice entries in canonical Build order, rather than `Screen { shape, kits }`: `plan` runs the join and merges equal kits itself, so there are no `Join` Jobs and no shape affinity yet (ADR-0050's amendment of this date).
 
 ### 6.2 Executors [measured where stated]
 

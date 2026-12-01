@@ -18,6 +18,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 mm-testkit = { path = "../mm-testkit" }
+proptest.workspace = true
 ron.workspace = true
 
 [lints]

@@ -7,19 +7,24 @@ use mm_engine::ReliabilityBand;
 use serde::Serialize;
 
 use crate::job::{JobOut, Options};
+use crate::lattice::FactorClasses;
 
-/// A Build scored at the Query's grid point: its E (the DPR the Query ranks by), SD and
-/// Reliability Band there, and the Rulings it read with their options (ADR-0006).
+/// A lattice entry scored at the Query's grid point: its canonical Build, its E (the DPR
+/// the Query ranks by), SD and Reliability Band there, and the Rulings it read with their
+/// options (ADR-0006).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ranked {
     pub build: Build,
+    /// The entry's rows: the factor classes whose Builds share the kit, the canonical
+    /// Build's first. Their other members are its DPR-neutral alternatives.
+    pub rows: Vec<FactorClasses>,
     pub dpr: f64,
     pub sd: f64,
     pub band: ReliabilityBand,
     pub rulings: RulingSet,
 }
 
-/// A Solve's result: the top K Builds, best first.
+/// A Solve's result: the top K lattice entries, best first.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SolveResult {
     pub ranked: Vec<Ranked>,
@@ -44,9 +49,9 @@ impl Merge {
     }
 }
 
-/// The ranking order: higher E first, and equal E in `Build` order. It is a total order on
-/// distinct Builds, so the top K of any chunking of the plan are the same Builds in the
-/// same order.
+/// The ranking order: higher E first, and equal E in canonical `Build` order. It is a total
+/// order on distinct entries, so the top K of any chunking of the plan are the same
+/// entries in the same order.
 fn rank(a: &Ranked, b: &Ranked) -> Ordering {
     b.dpr.total_cmp(&a.dpr).then_with(|| a.build.cmp(&b.build))
 }

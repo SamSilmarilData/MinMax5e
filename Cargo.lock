@@ -518,6 +518,7 @@ dependencies = [
  "mm-engine",
  "mm-load",
  "mm-testkit",
+ "proptest",
  "ron",
  "serde",
  "thiserror",

@@ -1,5 +1,6 @@
 //! `mm_solver::solve` against brute force (`mm_testkit::brute_force`), the solver's
-//! reference (spec #89, "Testing Decisions"), on the fixture pack (#99).
+//! reference (spec #89, "Testing Decisions"), on the fixture pack (#99). The kit lattice
+//! itself is checked in `lattice.rs`.
 //!
 //! The pack and Queries are mirrored under `TestRules`, as `mm-engine`'s tests do, since
 //! no library crate may depend on a rules crate, even for its tests (ADR-0034). The 2024
@@ -7,85 +8,24 @@
 
 use std::num::NonZeroUsize;
 
-use mm_core::{AdvantageState, ContentId, Query, Resistance, RulingSet};
-use mm_solver::{Job, Options, SolveError};
+use mm_core::{AdvantageState, Query, Resistance, RulingSet};
+use mm_solver::{Options, SolveError};
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
 
-fn id(text: &str) -> ContentId {
-    ContentId::parse(text).expect("a Content ID")
-}
-
-/// Every Build of `query`'s plan, in plan order.
-fn planned(query: &Query, options: &Options) -> Vec<mm_core::Build> {
-    let plan = mm_solver::plan(&fixtures::pack::<TestRules>(), query, options).expect("plans");
-    plan.jobs
-        .into_iter()
-        .flat_map(|job| match job {
-            Job::Screen { builds } => builds,
-        })
-        .collect()
-}
-
-/// The fixture Queries, and variants that reach other levels and the require and forbid
-/// filters.
-fn queries() -> Vec<Query> {
-    let headline = fixtures::query_under::<TestRules>("l8-sustained-ac17");
-    let mut all: Vec<Query> = fixtures::queries()
-        .iter()
-        .map(|n| fixtures::query_under::<TestRules>(n))
-        .collect();
-    all.extend([1, 3, 4].map(|level| Query {
-        level,
-        ..headline.clone()
-    }));
-    all.push(Query {
-        level: 4,
-        require: vec![id("test:feat/test-athlete|tst")],
-        forbid: vec![id("test:item/test-greatblade|tst")],
-        ..headline
-    });
-    all
-}
+mod common;
+use common::compilable;
 
 #[test]
-fn the_plan_screens_every_brute_force_build_once() {
-    let pack = fixtures::pack::<TestRules>();
-    for query in queries() {
-        let expected = brute_force::builds(&pack, &query);
-        let named = |id: &ContentId| expected.iter().any(|b| b.content_ids().any(|c| c == id));
-        assert!(query.require.iter().all(named), "{query:?}");
-        if !query.forbid.is_empty() {
-            let unforbidden = Query {
-                forbid: Vec::new(),
-                ..query.clone()
-            };
-            let all = brute_force::builds(&pack, &unforbidden);
-            assert!(all.len() > expected.len(), "the forbid narrows {query:?}");
-        }
-        assert!(!expected.is_empty(), "{query:?}");
-        assert_eq!(planned(&query, &Options::default()), expected, "{query:?}");
-    }
-}
-
-#[test]
-fn the_top_3_are_brute_forces_top_3_to_the_bit() {
+fn the_top_3_are_brute_forces_top_3_kits_to_the_bit() {
     let pack = fixtures::pack::<TestRules>();
     for name in fixtures::queries() {
-        // `TestRules`'s own classes, the archcaster and the striker, compile at class level
-        // 1 only (the fixtures README says why).
-        let mut query = fixtures::query_under::<TestRules>(&name);
-        for own in [
-            "test:class/test-archcaster|tst",
-            "test:class/test-striker|tst",
-        ] {
-            query.forbid.push(id(own));
-        }
+        let query = compilable(fixtures::query_under::<TestRules>(&name));
         let solved = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
-        let expected = brute_force::ranked(
+        let expected = brute_force::ranked_kits(brute_force::ranked(
             brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
             &query,
-        );
+        ));
         assert_eq!(solved.ranked.len(), 3, "{name}");
         for (got, want) in solved.ranked.iter().zip(&expected) {
             assert_eq!(got.build, want.build, "{name}");

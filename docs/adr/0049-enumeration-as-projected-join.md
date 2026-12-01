@@ -1,8 +1,12 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Build enumeration is a projected join: each factor is reduced to its kit contribution before it is combined
+
+> *Accepted 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)), with the amendment below.* `mm_solver::lattice` builds the kit lattice as a projected join, and the differential the last paragraph names is `crates/mm-solver/tests/lattice.rs`: unpruned, the lattice holds every brute-force Build once under its own kit; pruned, its top K equal brute force's on random parts of the fixture pack.
+
+> *Amended 2026-12-01 ([#100](https://github.com/SamSilmarilData/MinMax5e/issues/100#issuecomment-7297546508)):* **The skyline compares Str alone, as a K-skyband.** A row goes only when K rows equal to it elsewhere stand above it in Str, each with a distinct, higher modifier, so the top K kits survive. Dominance on other columns, such as a weapon with a mastery property over the same weapon without, is not pruned: such dominators can share a kit or tie, so the "Pareto dominance within each class of the other columns" above holds for Str only. Parity is the column the third bullet asks for: before the feats Str is compared as a score, and a dominator counts only while the two modifiers stay apart under every increase still to come. Origin, base array and feats are joined in one stage, since a prerequisite reads the scores the choices before it leave. Equal kits are merged by compiling each joined row's least Build. The argument is in [`crates/mm-solver/src/lattice.rs`](../../crates/mm-solver/src/lattice.rs)'s module doc. The fallback for lattices too large to materialise stays with step 9 (ADR-0057).
 
 At one level, a Build is a tuple of factors: species, background with bonus split and Origin feat, base ability array, class skeleton, feat/ASI multiset, and Loadout. Each factor is **projected** onto what the Combat Kit can observe. Values with equal projections form a **factor class**, and only one representative of each class takes part in the join.
 

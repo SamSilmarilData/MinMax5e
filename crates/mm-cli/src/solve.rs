@@ -14,6 +14,9 @@
 //! - the Adventuring Day Model and the Nova horizon: the defaults `evaluate` uses;
 //! - `--top`: 3; `--rulings`: every Ruling at the pack's default.
 //!
+//! Each shown Build is its kit's canonical Build (lowest Content IDs), followed by its
+//! DPR-neutral alternatives: per factor, the other values that give the same kit.
+//!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
 //! `evaluate` does, and runs [`mm_solver::solve`] on the `Inline` executor. Until the
@@ -32,6 +35,7 @@ use mm_core::{
     RulingSet,
 };
 use mm_rules_2024::Rules2024;
+use mm_solver::lattice::{ClassPick, OriginAndFeats};
 use mm_solver::{Options, Ranked, SolveResult};
 
 use crate::{Format, load_pack, read_rulings};
@@ -263,7 +267,7 @@ fn render_text(query: &Query, result: &SolveResult) -> String {
     );
     let _ = writeln!(
         out,
-        "Every Build of the space screened (no join, no bounds); top {}:",
+        "Each distinct kit screened once (projected join, no bounds); top {}:",
         result.ranked.len()
     );
     for (i, ranked) in result.ranked.iter().enumerate() {
@@ -311,6 +315,7 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     };
     let _ = writeln!(out, "    feats      {feats}");
     let _ = writeln!(out, "    weapon     {}", build.loadout.main_hand);
+    render_alternatives(out, ranked);
     let read: Vec<String> = ranked
         .rulings
         .chosen
@@ -323,4 +328,79 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
         read.join(", ")
     };
     let _ = writeln!(out, "    Rulings read: {read}");
+}
+
+/// The other values of each factor that give `ranked`'s kit, each once, in the order its
+/// rows list them; the RON format holds the rows themselves.
+fn render_alternatives(out: &mut String, ranked: &Ranked) {
+    let build = &ranked.build;
+    let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
+    let mut classes = Vec::new();
+    let mut species = Vec::new();
+    let mut origins = Vec::new();
+    let mut weapons = Vec::new();
+    for row in &ranked.rows {
+        for other in row.classes.iter().filter(|&c| Some(c) != class.as_ref()) {
+            let mut text = other.class.to_string();
+            for subclass in &other.subclasses {
+                let _ = write!(text, ", {subclass}");
+            }
+            classes.push(text);
+        }
+        species.extend(
+            row.species
+                .iter()
+                .filter(|&s| *s != build.species)
+                .map(ToString::to_string),
+        );
+        origins.extend(
+            row.origins
+                .iter()
+                .filter(|&o| *o != origin)
+                .map(origin_text),
+        );
+        weapons.extend(
+            row.weapons
+                .iter()
+                .filter(|&w| *w != build.loadout.main_hand)
+                .map(ToString::to_string),
+        );
+    }
+    let mut any = false;
+    for (factor, values) in [
+        ("class", classes),
+        ("species", species),
+        ("origin", origins),
+        ("weapon", weapons),
+    ] {
+        let mut seen = std::collections::BTreeSet::new();
+        for value in values
+            .into_iter()
+            .filter(|value| seen.insert(value.clone()))
+        {
+            if !any {
+                let _ = writeln!(out, "    DPR-neutral alternatives:");
+                any = true;
+            }
+            let _ = writeln!(out, "      {factor:<8} {value}");
+        }
+    }
+    if !any {
+        let _ = writeln!(out, "    DPR-neutral alternatives: none");
+    }
+}
+
+/// An origin-and-feats value on one line.
+fn origin_text(origin: &OriginAndFeats) -> String {
+    let a = &origin.abilities;
+    let feats: Vec<String> = origin.feats.iter().map(ToString::to_string).collect();
+    let feats = if feats.is_empty() {
+        "no feats".to_owned()
+    } else {
+        feats.join(", ")
+    };
+    format!(
+        "{} with {}; Str {} Dex {} Con {} Int {} Wis {} Cha {}; {feats}",
+        origin.background, origin.origin_feat, a.str, a.dex, a.con, a.int, a.wis, a.cha
+    )
 }
