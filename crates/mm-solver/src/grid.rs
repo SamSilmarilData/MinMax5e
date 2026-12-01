@@ -209,7 +209,7 @@ fn point(
 
 /// The index of `value` in `all`, one of the grid's lists: [`ADVANTAGES`] or
 /// [`RESISTANCES`], so each list's order lives in it alone.
-fn index_in<T: PartialEq>(all: &[T], value: T) -> usize {
+fn index_in<T: PartialEq + Copy>(all: &[T], value: T) -> usize {
     all.iter()
         .position(|each| *each == value)
         .expect("the grid's list holds every value of its type")
