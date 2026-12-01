@@ -224,6 +224,11 @@ pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
 }
 
 impl<R: Ruleset> Pack<R> {
+    /// Whether the pack has content with this Content ID, of any kind.
+    pub fn contains(&self, id: &ContentId) -> bool {
+        self.by_id.contains_key(id)
+    }
+
     /// The class with this Content ID, if the pack has one.
     pub fn class(&self, id: &ContentId) -> Option<Id<R, kind::Class>> {
         match self.by_id.get(id) {

@@ -99,6 +99,23 @@ fn a_build_takes_one_subclass_of_its_class_from_level_3() {
 }
 
 #[test]
+fn a_class_whose_slot_table_stops_below_the_level_has_no_build_there() {
+    // The crusader's slot table has 8 rows; the warrior casts no spells.
+    let crusader = id("2024:class/test-crusader|tst");
+    let at = |level: u8| {
+        let query = Query {
+            level: mm_core::Level::try_from(level).expect("a level from 1 to 20"),
+            ..fixtures::query("l8-sustained-ac17")
+        };
+        brute_force::builds(&fixtures::pack::<Rules2024>(), &query)
+    };
+    assert!(at(8).iter().any(|build| build.levels[0] == crusader));
+    let level_9 = at(9);
+    assert_ne!(level_9, []);
+    assert!(level_9.iter().all(|build| build.levels[0] != crusader));
+}
+
+#[test]
 fn the_required_and_forbidden_content_ids_bound_the_space() {
     let pack = fixtures::pack::<Rules2024>();
     let starborn = id("2024:species/test-starborn|tst");

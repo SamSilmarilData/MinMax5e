@@ -1,0 +1,5 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: error
+---
+error: solving the Query: the Query's class, 2024:subclass/test-crusader/test-hexsworn|tst, is not a class in the pack

@@ -12,7 +12,7 @@ use std::num::NonZeroUsize;
 use mm_core::{Build, ContentId, Query, RulingSet};
 use mm_load::Pack;
 use mm_solver::lattice::{Lattice, lattice};
-use mm_solver::{Lens, Options};
+use mm_solver::{Lens, Options, SolveError};
 use mm_testkit::keys::Keys;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
@@ -161,11 +161,29 @@ proptest! {
     #[test]
     fn on_random_subsets_the_joins_top_k_is_brute_forces((query, top) in queries_on_subsets()) {
         let pack = fixtures::pack::<TestRules>();
-        let solved = mm_solver::solve(&pack, &query, &options(true, top)).expect("solves");
         let expected = brute_force::ranked_kits(brute_force::ranked(
             brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
             &query,
         ));
+        // The strategy forbids any part of the pack and requires up to one ID, so it makes
+        // Queries with no legal Build, and ones that require what they forbid: the solver
+        // refuses each, and only those.
+        let contradictory = query.require.iter().find(|id| query.forbid.contains(id));
+        let solved = match mm_solver::solve(&pack, &query, &options(true, top)) {
+            Err(SolveError::RequiredAndForbidden { id }) => {
+                prop_assert_eq!(Some(&id), contradictory);
+                return Ok(());
+            }
+            Err(SolveError::NoBuild { .. }) => {
+                prop_assert_eq!(contradictory, None);
+                prop_assert!(expected.is_empty());
+                return Ok(());
+            }
+            Err(error) => panic!("{error}"),
+            Ok(solved) => solved,
+        };
+        prop_assert_eq!(contradictory, None);
+        prop_assert!(!expected.is_empty());
         // The top K by E before diversity, which brute force ranks.
         let (pool, point) = (&solved.pool, solved.pool.grid().point_of(&query));
         let ranked = pool.rank(point, &Lens::Expected);

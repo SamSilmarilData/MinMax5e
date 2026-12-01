@@ -7,7 +7,8 @@
 //! # What a legal Build is
 //!
 //! A Build of the Query's level, every level in one class (the Query's, or each class in
-//! the pack in turn), and:
+//! the pack in turn) whose encoding reaches the level: a class that casts with spell slots
+//! has a row of its slot table for each of its levels, as compile needs. And:
 //!
 //! - a subclass of that class if the level reaches the class's `subclass_level`, and none
 //!   otherwise;
@@ -49,10 +50,11 @@ pub fn builds<R: Ruleset>(pack: &Pack<R>, query: &Query) -> Vec<Build> {
     let level = query.level.get();
     let mut found = BTreeSet::new();
     let classes = pack.classes().iter().filter(|class| {
-        query
-            .class
-            .as_ref()
-            .is_none_or(|wanted| wanted == &class.record.id)
+        let wanted = (query.class.as_ref()).is_none_or(|wanted| wanted == &class.record.id);
+        let slot_rows = (class.encoding.as_ref())
+            .and_then(|encoding| encoding.spellcasting.as_ref())
+            .map(|casting| casting.slots.len());
+        wanted && slot_rows.is_none_or(|rows| rows >= level)
     });
     for class in classes {
         let class = &class.record;

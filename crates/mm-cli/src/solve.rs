@@ -49,7 +49,10 @@ use mm_core::{
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{ClassPick, OriginAndFeats};
-use mm_solver::{Counters, Exact, Lens, Optimality, Options, QUALITY_FLOOR, Ranked, SolveResult};
+use mm_solver::{
+    Counters, Exact, Lens, NoBuildReason, Optimality, Options, QUALITY_FLOOR, Ranked, SolveError,
+    SolveResult,
+};
 use serde::Serialize;
 
 use crate::{Format, load_pack, read_rulings};
@@ -194,8 +197,17 @@ pub fn solve(args: &SolveArgs) -> Result<String> {
     };
     let pack = load_pack::<Rules2024>(&args.pack_dirs)?;
     let started = Instant::now();
-    let (result, counters) =
-        mm_solver::solve_with_counters(&pack, &query, &options).context("solving the Query")?;
+    let (result, counters) = match mm_solver::solve_with_counters(&pack, &query, &options) {
+        Err(
+            error @ SolveError::NoBuild {
+                reason: NoBuildReason::NoClass,
+            },
+        ) => bail!(
+            "solving the Query: {error}; --pack-dir adds a directory of records and encodings \
+             with one"
+        ),
+        solved => solved.context("solving the Query")?,
+    };
     let elapsed = started.elapsed();
     match args.format {
         Format::Text => Ok(render_text(

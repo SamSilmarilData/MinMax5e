@@ -1,0 +1,5 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: refusal(&crusader)
+---
+error: solving the Query: no Build meets the Query: no class it allows is encoded through level 9

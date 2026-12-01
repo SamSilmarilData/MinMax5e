@@ -366,3 +366,55 @@ fn a_level_outside_1_to_20_is_refused_before_any_build_is_compiled() {
     std::fs::remove_dir_all(&dir).expect("removes the temp dir");
     insta::assert_snapshot!("query-file-level-0", error.replace(path, "<level-0.ron>"));
 }
+
+#[test]
+fn content_the_pack_lacks_or_has_as_another_kind_is_refused_by_id() {
+    for (name, flag, id) in [
+        ("unknown-class", "--class", "2024:class/nope|tst"),
+        (
+            "subclass-as-class",
+            "--class",
+            "2024:subclass/test-crusader/test-hexsworn|tst",
+        ),
+        ("unknown-require", "--require", "2024:feat/nope|tst"),
+        ("unknown-forbid", "--forbid", "2024:feat/nope|tst"),
+    ] {
+        let mut args = headline_at("8");
+        args.extend([flag, id]);
+        let error = refusal(&args);
+        assert!(error.contains(id), "{error}");
+        insta::assert_snapshot!(name, error);
+    }
+}
+
+#[test]
+fn an_id_both_required_and_forbidden_is_refused_by_id() {
+    let mut args = headline_at("8");
+    let folk = "2024:species/test-folk|tst";
+    args.extend(["--require", folk, "--forbid", folk]);
+    insta::assert_snapshot!("required-and-forbidden", refusal(&args));
+}
+
+#[test]
+fn a_pack_with_no_class_is_refused_and_pointed_at_pack_dir() {
+    // The embedded 2024 pack alone: it has no class records until build-order step 6.
+    let error = refusal(&["--level", "8", "--mode", "sustained", "--ac", "17"]);
+    assert!(error.contains("--pack-dir"), "{error}");
+    insta::assert_snapshot!("no-class", error);
+}
+
+#[test]
+fn a_class_whose_encoding_stops_below_the_level_is_left_out() {
+    // The fixture classes are encoded through level 8: the crusader's slot table has 8
+    // rows, and the warrior casts no spells, so at level 9 only the warrior is left.
+    let text = stdout_of(&solve(&["--level", "9", "--ac", "17", "--hp", "100"]));
+    assert!(text.contains("2024:class/test-warrior|tst 9"), "{text}");
+    assert!(!text.contains("test-crusader"), "{text}");
+    let mut crusader = headline_at("9");
+    crusader.extend(["--class", "2024:class/test-crusader|tst"]);
+    insta::assert_snapshot!("no-class-at-level", refusal(&crusader));
+    let mut forbidden = headline_at("8");
+    forbidden.extend(["--forbid", "2024:class/test-crusader|tst"]);
+    forbidden.extend(["--forbid", "2024:class/test-warrior|tst"]);
+    insta::assert_snapshot!("no-legal-build", refusal(&forbidden));
+}

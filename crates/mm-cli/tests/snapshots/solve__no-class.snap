@@ -1,0 +1,5 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: error
+---
+error: solving the Query: no Build meets the Query: the pack has no class; --pack-dir adds a directory of records and encodings with one

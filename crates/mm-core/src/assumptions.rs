@@ -103,6 +103,9 @@ pub enum AssumptionError {
 /// The Nova horizon by default: rounds 1–2 (GLOSSARY.md, **Nova DPR**).
 pub const DEFAULT_NOVA_ROUNDS: NonZeroU32 = NonZeroU32::new(2).expect("2 is not zero");
 
+/// The baseline's HP for each CR, beside 10 at any CR.
+const HP_PER_CR: NonZeroU32 = NonZeroU32::new(17).expect("17 is not zero");
+
 /// Dunn's baseline AC at CR 1 to 20, entry `CR − 1`.
 const BASELINE_AC: [i32; 20] = [
     14, 14, 15, 15, 15, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 19, 19, 19, 19, 20,
@@ -133,9 +136,7 @@ impl EncounterProfile {
         let cr = NonZeroU32::from(level);
         EncounterProfile {
             target_ac: BASELINE_AC[level.index()],
-            target_hp: cr
-                .saturating_mul(NonZeroU32::new(17).expect("17 is not zero"))
-                .saturating_add(10),
+            target_hp: cr.saturating_mul(HP_PER_CR).saturating_add(10),
         }
     }
 }
