@@ -8,7 +8,8 @@
 //! - [`records`]: resolved records, the shape `mm-import` will produce.
 //! - [`effect`]: the closed Effect DSL (ADR-0010, ADR-0011) that encodings are written in.
 //! - [`Build`] and [`AssumptionSet`]: what is evaluated, and against what, with the
-//!   Encounter Baseline default target ([`EncounterProfile::baseline`], ADR-0024).
+//!   Encounter Baseline default target ([`EncounterProfile::baseline`], ADR-0024) and the
+//!   rule that fills in the target figures not given ([`AssumptionSet::target`]).
 //! - [`Query`]: what a Solve is asked.
 //! - [`Level`]: a character level, 1 to 20.
 //! - [`Citation`] and [`SourceTier`]: where an encoded feature comes from, and how far it is

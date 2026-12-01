@@ -311,13 +311,7 @@ fn read_query(path: &Path) -> Result<Query> {
 /// The Query with no file: the defaults at `level`, against the Encounter Baseline unless
 /// both `ac` and `hp` are given.
 fn defaults(level: Level, ac: Option<i32>, hp: Option<NonZeroU32>) -> Query {
-    let assumptions = match (ac, hp) {
-        (Some(target_ac), Some(target_hp)) => AssumptionSet::against(EncounterProfile {
-            target_ac,
-            target_hp,
-        }),
-        _ => AssumptionSet::baseline(level),
-    };
+    let Ok(assumptions) = AssumptionSet::target(level, ac, hp);
     Query {
         level,
         class: None,

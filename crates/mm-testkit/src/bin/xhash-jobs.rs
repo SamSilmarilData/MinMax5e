@@ -85,25 +85,27 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-/// The `--assumptions` file, or else the Encounter Baseline for `build`'s level, with `--ac`
-/// and `--hp` on top.
+/// The `--assumptions` file with `--ac` and `--hp` on top, or else the target rule
+/// ([`AssumptionSet::target`]) at `build`'s level and those flags.
 fn assumptions<'a>(
     build: &Build,
     flag: impl Fn(&str) -> Option<&'a str>,
 ) -> Result<AssumptionSet, String> {
+    let ac = flag("--ac")
+        .map(str::parse::<i32>)
+        .transpose()
+        .map_err(|e| format!("--ac: {e}"))?;
+    let hp = flag("--hp")
+        .map(str::parse::<NonZeroU32>)
+        .transpose()
+        .map_err(|e| format!("--hp: {e}"))?;
     let mut assumptions = match flag("--assumptions") {
         Some(path) => parse(&read(path)?)?,
-        None => Level::try_from(build.level())
-            .map(AssumptionSet::baseline)
-            .map_err(|e| e.to_string())?,
+        None => AssumptionSet::target(build.level(), ac, hp).map_err(|e| e.to_string())?,
     };
-    if let Some(ac) = flag("--ac") {
-        assumptions.encounter_profile.target_ac = ac.parse().map_err(|e| format!("--ac: {e}"))?;
-    }
-    if let Some(hp) = flag("--hp") {
-        assumptions.encounter_profile.target_hp =
-            hp.parse::<NonZeroU32>().map_err(|e| format!("--hp: {e}"))?;
-    }
+    let profile = &mut assumptions.encounter_profile;
+    profile.target_ac = ac.unwrap_or(profile.target_ac);
+    profile.target_hp = hp.unwrap_or(profile.target_hp);
     Ok(assumptions)
 }
 

@@ -122,10 +122,35 @@ impl AssumptionSet {
         }
     }
 
-    /// The default assumptions for a character of `level`: against the Encounter
-    /// Baseline at CR = `level`.
-    pub fn baseline(level: Level) -> AssumptionSet {
-        AssumptionSet::against(EncounterProfile::baseline(level))
+    /// The default assumptions against `ac` and `hp` where given, and the Encounter
+    /// Baseline at CR = `level` for whichever is not: the one target rule `mm-cli
+    /// evaluate`, `mm-cli solve` and `xhash-jobs` share. With both given, `level` is not
+    /// read, so a level out of range still evaluates against them.
+    ///
+    /// `level` is a [`Level`], which cannot fail, or anything that may be one, such as a
+    /// [`Build`](crate::Build)'s `usize` level.
+    ///
+    /// # Errors
+    /// If the Baseline is needed and `level` is not a [`Level`].
+    pub fn target<L: TryInto<Level>>(
+        level: L,
+        ac: Option<i32>,
+        hp: Option<NonZeroU32>,
+    ) -> Result<AssumptionSet, L::Error> {
+        let profile = match (ac, hp) {
+            (Some(target_ac), Some(target_hp)) => EncounterProfile {
+                target_ac,
+                target_hp,
+            },
+            _ => {
+                let baseline = EncounterProfile::baseline(level.try_into()?);
+                EncounterProfile {
+                    target_ac: ac.unwrap_or(baseline.target_ac),
+                    target_hp: hp.unwrap_or(baseline.target_hp),
+                }
+            }
+        };
+        Ok(AssumptionSet::against(profile))
     }
 }
 
