@@ -12,10 +12,13 @@
 //! - the base arrays, which no flag sets: the standard array placed for Str first and for
 //!   Dex first;
 //! - the Adventuring Day Model and the Nova horizon: the defaults `evaluate` uses;
-//! - `--top`: 3; `--rulings`: every Ruling at the pack's default.
+//! - `--top`: 3; `--budget`: none, so the Solve is exhaustive; `--rulings`: every Ruling
+//!   at the pack's default.
 //!
 //! Each shown Build is its kit's canonical Build (lowest Content IDs), followed by its
-//! DPR-neutral alternatives: per factor, the other values that give the same kit.
+//! DPR-neutral alternatives: per factor, the other values that give the same kit. The
+//! last lines say whether the top K are proven optimal, or, if `--budget` cut the Solve
+//! short, the Optimality gap.
 //!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
@@ -36,7 +39,7 @@ use mm_core::{
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{ClassPick, OriginAndFeats};
-use mm_solver::{Options, Ranked, SolveResult};
+use mm_solver::{Optimality, Options, Ranked, SolveResult};
 
 use crate::{Format, load_pack, read_rulings};
 
@@ -75,6 +78,10 @@ pub struct SolveArgs {
     /// How many Builds to show.
     #[arg(long, default_value_t = Options::default().top)]
     top: NonZeroUsize,
+    /// The most kits to screen, those with the highest bounds. Without it the Solve is
+    /// exhaustive and proven optimal; with it, it reports its Optimality gap.
+    #[arg(long)]
+    budget: Option<NonZeroUsize>,
     /// A Ruling Set file (RON): a map from Ruling id to the option chosen. Rulings it
     /// does not name take the pack's default.
     #[arg(long)]
@@ -134,6 +141,7 @@ pub fn solve(args: &SolveArgs) -> Result<String> {
     let query = resolve(args)?;
     let options = Options {
         top: args.top,
+        budget: args.budget,
         rulings: match &args.rulings {
             Some(path) => read_rulings(path)?,
             None => RulingSet::default(),
@@ -267,12 +275,22 @@ fn render_text(query: &Query, result: &SolveResult) -> String {
     );
     let _ = writeln!(
         out,
-        "Each distinct kit screened once (projected join, no bounds); top {}:",
+        "Branch-and-bound over the kit lattice (projected join, tape-free bounds); top {}:",
         result.ranked.len()
     );
     for (i, ranked) in result.ranked.iter().enumerate() {
         render_ranked(&mut out, i + 1, ranked);
     }
+    let _ = match result.optimality {
+        Optimality::Proven => writeln!(out, "Optimality: proven optimal"),
+        // Rounded up to the tenth of a percent shown, so the gap is never understated.
+        Optimality::BestFound { gap } if gap.is_finite() => writeln!(
+            out,
+            "Optimality: best found, gap ≤ {:.1}%",
+            (gap * 1000.0).ceil() / 10.0
+        ),
+        Optimality::BestFound { .. } => writeln!(out, "Optimality: best found, gap unbounded"),
+    };
     let _ = writeln!(out, "QueryFp {}", query.fp());
     out
 }

@@ -23,7 +23,7 @@ use mm_core::query::Mode;
 use mm_core::{AdvantageState, AssumptionSet, Build, Query, Resistance, Ruleset, RulingSet};
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::Entry;
-use mm_solver::{Job, JobOut, Options, SolveCtx};
+use mm_solver::{Bounded, Job, JobOut, Merge, Options, SolveCtx};
 use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
 
@@ -114,9 +114,8 @@ fn screen<R: Ruleset>(
         rulings: rulings.clone(),
         ..Options::default()
     };
-    let job = Job::Screen {
-        entries: vec![Entry::of(build)],
-    };
+    let kit = mm_engine::compile(&pack, build, rulings).map_err(|e| e.to_string())?;
+    let ac = assumptions.encounter_profile.target_ac;
     for mode in [Mode::Nova, Mode::Sustained] {
         let level = u8::try_from(build.level()).map_err(|e| e.to_string())?;
         let query = Query {
@@ -130,13 +129,22 @@ fn screen<R: Ruleset>(
             advantage: AdvantageState::Normal,
             resistance: Resistance::Off,
         };
+        let job = Job::Screen {
+            entries: vec![Bounded {
+                bound: *mm_solver::bound(&kit, &query)
+                    .get(ac)
+                    .ok_or(format!("the target AC {ac} is outside the Lanes"))?,
+                entry: Entry::of(build),
+            }],
+        };
         let mut ctx = SolveCtx::new(&pack, &query, &options);
-        print(&mm_solver::run_job(&mut ctx, &job).map_err(|e| e.to_string())?)?;
+        print(&mm_solver::run_job(&mut ctx, &job, f64::NEG_INFINITY).map_err(|e| e.to_string())?)?;
     }
     Ok(())
 }
 
-/// Runs every Job of the plan of the Query `text`, mirrored under `R`.
+/// Runs every Job of the plan of the Query `text`, mirrored under `R`, on the `Inline`
+/// executor: each Job is given the incumbent of the results merged before it.
 fn plan<R: Ruleset>(text: &str, rulings: &RulingSet) -> Result<(), String> {
     let query: Query = parse(&fixtures::mirror::<R>(text))?;
     let pack = fixtures::pack::<R>();
@@ -146,8 +154,11 @@ fn plan<R: Ruleset>(text: &str, rulings: &RulingSet) -> Result<(), String> {
     };
     let plan = mm_solver::plan(&pack, &query, &options).map_err(|e| e.to_string())?;
     let mut ctx = SolveCtx::new(&pack, &query, &options);
-    for job in &plan.jobs {
-        print(&mm_solver::run_job(&mut ctx, job).map_err(|e| e.to_string())?)?;
+    let mut acc = Merge::new(&plan, &options);
+    for (chunk_ix, job) in plan.jobs.iter().enumerate() {
+        let out = mm_solver::run_job(&mut ctx, job, acc.incumbent()).map_err(|e| e.to_string())?;
+        print(&out)?;
+        mm_solver::merge(&mut acc, out, chunk_ix);
     }
     Ok(())
 }

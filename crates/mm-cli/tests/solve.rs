@@ -184,3 +184,25 @@ fn advantage_and_resistance_are_refused_until_the_pool_covers_the_grid() {
     let accepted = solve(&["--level", "1", "--adv", "none", "--resist", "off"]);
     stdout_of(&accepted);
 }
+
+#[test]
+fn an_unbudgeted_solve_is_proven_optimal_and_a_budgeted_one_reports_its_gap() {
+    for name in fixtures::queries() {
+        let text = stdout_of(&solve(&[&query_path(&name)]));
+        assert!(
+            text.contains("\nOptimality: proven optimal\n"),
+            "{name}:\n{text}"
+        );
+    }
+    let budgeted = stdout_of(&solve(&[&query_path("l8-sustained-ac17"), "--budget", "3"]));
+    assert!(
+        budgeted.contains("\nOptimality: best found, gap ≤ "),
+        "{budgeted}"
+    );
+    assert!(!budgeted.contains("proven optimal"), "{budgeted}");
+    let one = stdout_of(&solve(&[&query_path("l8-sustained-ac17"), "--budget", "1"]));
+    assert!(
+        one.contains("\nOptimality: best found, gap unbounded\n"),
+        "{one}"
+    );
+}

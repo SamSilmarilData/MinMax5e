@@ -293,4 +293,5 @@ expression: ron
             },
         ),
     ],
+    optimality: Proven,
 )
