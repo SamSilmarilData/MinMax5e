@@ -357,7 +357,7 @@ _Avoid_: priority list, APL
 
 **Prune ratio**:
 Kits evaluated ÷ kits in the Partition: the share of a Partition's kit lattice a Solve screened, logged as a deterministic work counter (ADR-0057). Lower means more was pruned.
-_Avoid_: prune rate, hit rate
+_Avoid_: prune rate, pruned fraction
 
 **Optimality gap**:
 The certified bound on how far a Solve's best Build could be from the true optimum: 0 means proven optimal.
