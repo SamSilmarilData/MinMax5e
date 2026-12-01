@@ -156,6 +156,13 @@ pub fn stdout(dir: &Path, args: &[&str]) -> Result<String> {
     String::from_utf8(output.stdout).context("git's output is not UTF-8")
 }
 
+/// The tracked paths at `root` whose working-tree contents differ from their staged ones.
+pub fn unstaged_paths(root: &Path) -> Result<Vec<String>> {
+    Ok(nul_separated(
+        stdout(root, &["diff", "--name-only", "-z"])?.as_bytes(),
+    ))
+}
+
 /// The paths a commit at `root` would change: those whose staged contents differ from HEAD.
 pub fn staged_paths(root: &Path) -> Result<Vec<String>> {
     let output = Command::new("git")

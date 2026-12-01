@@ -50,3 +50,18 @@ fn a_workspace_clean_on_linux_passes() {
     let tree = workspace("pub const SHARED: u8 = 1;\n");
     lint(&tree).assert_ok();
 }
+
+#[test]
+fn a_doc_link_that_does_not_resolve_fails() {
+    // #103's ``[`Exact`]`` in a module that did not import it.
+    let tree = workspace("/// Like [`Missing`].\npub const SHARED: u8 = 1;\n");
+    lint(&tree).assert_fails_with(&["Missing", "rustdoc"]);
+}
+
+#[test]
+fn a_public_doc_linking_a_private_item_fails() {
+    // #103's `QUALITY_FLOOR`, whose doc linked the private `diversify`.
+    let tree =
+        workspace("/// See [`hidden`].\npub fn shared() {\n    hidden();\n}\n\nfn hidden() {}\n");
+    lint(&tree).assert_fails_with(&["hidden", "private", "rustdoc"]);
+}

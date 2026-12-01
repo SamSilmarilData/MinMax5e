@@ -5,6 +5,11 @@
 //! ([`wasm::touches_build_configuration`]). It stops at the first guard that fails or cannot
 //! run, and names it. Clippy, the tests and `xhash` are too slow for a commit: they stay in
 //! CI and `mac-gate`.
+//!
+//! The guards read what a commit would record, the index, as the pre-commit hook needs.
+//! Run by hand before `git add`, they check HEAD's contents and pass: #103's first run
+//! reported no new variant of a pub enum it had added. So `check` first names each tracked
+//! file with unstaged changes, as a warning that leaves a partial commit free to go on.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -42,6 +47,14 @@ const FAST_GUARDS: [(&str, Guard); 9] = [
 
 /// Runs the fast guards on the repository at `root`, stopping at the first failure.
 pub fn run(root: &Path) -> Result<Outcome> {
+    let unstaged = git::unstaged_paths(root)?;
+    if !unstaged.is_empty() {
+        println!(
+            "{NAME}: {} tracked file(s) have unstaged changes, which the guards do not read: {}",
+            unstaged.len(),
+            unstaged.join(", ")
+        );
+    }
     if !fmt(root)? {
         return Ok(failed(FMT));
     }

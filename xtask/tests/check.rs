@@ -137,3 +137,30 @@ fn a_staged_manifest_change_runs_wasm() {
         run.stdout()
     );
 }
+
+#[test]
+fn an_unstaged_change_to_a_tracked_file_is_named_as_unchecked() {
+    // #103's first `check` ran before `git add`, and passed on what HEAD held.
+    let tree = workspace();
+    let wide = format!("//! {}\n", ["word"; 30].join(" "));
+    tree.write("crates/mm-dice/src/lib.rs", wide);
+    let run = check(&tree);
+    run.assert_ok();
+    assert!(
+        run.stdout().contains(
+            "check: 1 tracked file(s) have unstaged changes, which the guards do not read: \
+             crates/mm-dice/src/lib.rs"
+        ),
+        "{}",
+        run.stdout()
+    );
+}
+
+#[test]
+fn with_every_change_staged_no_file_is_named_as_unchecked() {
+    let tree = workspace();
+    tree.track("crates/mm-dice/src/lib.rs", "//! Dice, rolled.\n");
+    let run = check(&tree);
+    run.assert_ok();
+    assert!(!run.stdout().contains("unstaged"), "{}", run.stdout());
+}
