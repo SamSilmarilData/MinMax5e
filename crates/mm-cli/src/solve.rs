@@ -406,14 +406,13 @@ fn render_counters(out: &mut String, counters: &Counters) {
          dropped",
         lattice.kits, lattice.shapes, lattice.dropped
     );
-    let ratio = counters.prune_ratio().map_or_else(
-        || "none planned".to_owned(),
-        |r| format!("{:.1}%", r * 100.0),
-    );
+    let ratio = counters
+        .prune_ratio()
+        .map_or_else(|| "no kits".to_owned(), |r| format!("{:.1}%", r * 100.0));
     let _ = writeln!(
         out,
-        "    screened   {} kits, pruned {} (prune ratio {ratio}), unexplored {}",
-        work.screened, work.pruned, work.unexplored
+        "    screened   {} of {} kits (prune ratio {ratio}), pruned {}, unexplored {}",
+        work.screened, lattice.kits, work.pruned, work.unexplored
     );
     let _ = if work.screened == 0 {
         writeln!(out, "    slack      none: no kit screened")

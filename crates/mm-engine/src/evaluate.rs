@@ -267,20 +267,18 @@ impl TapeCache {
             unreachable!("the default engine is the Tape")
         };
         self.hold(&kit.shape, canonical, reduced);
-        let nodes = self.held(&kit.shape, canonical, reduced).len();
-        // usize is at most 64 bits on every target this builds for.
-        self.node_lanes += u64::try_from(nodes).expect("a Tape's length fits in u64") * LANES_U64;
         let tape = self.held(&kit.shape, canonical, reduced);
         let values = tape.backward(&mut tape::Moments::new(&kit.params));
-        kit.shape
-            .horizons
-            .days()
-            .iter()
+        let expected = (kit.shape.horizons.days().iter())
             .map(|day| {
                 let root = tape.root(day).expect("a root per horizon");
                 AcLanes::from_fn(|ac| per_round(values[root][ac], day))
             })
-            .collect()
+            .collect();
+        // usize is at most 64 bits on every target this builds for.
+        let nodes = u64::try_from(tape.len()).expect("a Tape's length fits in u64");
+        self.node_lanes += nodes * LANES_U64;
+        expected
     }
 
     /// Traces `shape`'s Tape, canonical or plain, and reduces it if `reduced`, unless the

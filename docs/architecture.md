@@ -695,8 +695,8 @@ Spike parity (within 1e-9) is a one-off check recorded in research 13, not a gat
 |---|---|---|
 | Rotation MDP too costly per kit (S2) | **Largely retired** [measured]: canonical tapes cost 2–340 µs per kit up to a 12-round day | long horizons beyond the slot total (≈5 ms per kit at 20 rounds) become background/cached partitions |
 | A resource violates the canonicalisation assumptions | caught by the canonical == plain test | fix its `ResourceDecl`, or mark it non-canonicalisable |
-| Too many distinct kits per partition | unknown until S2′, counted per Partition by its work counters (#104); reading them on the real corpus is a step-6 gate | tighter bounds; beam-stack search with a certified gap (ADR-0057) |
-| Bounds too loose to prune | unknown until S2′, whose work counters give the bound slack and prune ratio (#104); reading them on the real corpus is a step-6 gate | a fixed-λ priced tape is a valid, cheap bound [measured valid] |
+| Too many distinct kits per partition | unknown until S2′, counted per Partition by its work counters ([#104](https://github.com/SamSilmarilData/MinMax5e/issues/104)); reading them on the real corpus is a step-6 gate | tighter bounds; beam-stack search with a certified gap (ADR-0057) |
+| Bounds too loose to prune | unknown until S2′, whose work counters give the bound slack and prune ratio ([#104](https://github.com/SamSilmarilData/MinMax5e/issues/104)); reading them on the real corpus is a step-6 gate | a fixed-λ priced tape is a valid, cheap bound [measured valid] |
 | Browser per-core cost worse than Cranelift's | W2 | the ADR-0045 wasm-threads upgrade path is unchanged |
 | A projection misses an interaction | the differential test: projected join vs brute force on small synthetic packs | widen the projection key; correctness never depends on how much the join collapses |
 

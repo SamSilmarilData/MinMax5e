@@ -219,6 +219,8 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
         " distinct kits, ",
         " Kit Shapes, ",
         " origin-and-feats rows the skyline dropped\n    screened   ",
+        // ADR-0057's prune ratio: 51 kits evaluated of the Partition's 84.
+        "    screened   51 of 84 kits (prune ratio 60.7%), pruned 33, unexplored 0\n",
         "\n    slack      at the Query's grid point, least ",
         "\n    Tape       ",
         " nodes × Lanes read\n    pool       ",

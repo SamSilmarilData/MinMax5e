@@ -192,11 +192,12 @@ pub struct Counters {
 }
 
 impl Counters {
-    /// The share of the planned kits branch-and-bound pruned: pruned over screened plus
-    /// pruned, or `None` if no kit was planned. For display: no scored value reads it.
+    /// The prune ratio as ADR-0057 defines it: kits evaluated (screened) over kits in the
+    /// Partition (the lattice's), or `None` for an empty lattice. Lower is more pruning.
+    /// For display: no scored value reads it.
     pub fn prune_ratio(&self) -> Option<f64> {
-        let planned = self.work.screened + self.work.pruned;
-        (planned > 0).then(|| to_f64(self.work.pruned) / to_f64(planned))
+        let kits = self.lattice.kits;
+        (kits > 0).then(|| to_f64(self.work.screened) / to_f64(kits))
     }
 }
 
