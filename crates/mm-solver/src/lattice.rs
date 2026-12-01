@@ -4,7 +4,7 @@
 //! # Factors and projections
 //!
 //! A single-class Build of one level is a tuple of factors, each with a factor table
-//! ([`factor`](crate::factor)): its values (those the Query does not forbid), grouped into
+//! (the `factor` module): its values (those the Query does not forbid), grouped into
 //! factor classes by a projection. A projection keeps what compile reads from the value
 //! (`mm_engine::compile`), drops what it does not (names, citations, Content IDs), and
 //! keeps the required Content IDs the value names, so that each class is all-or-nothing
@@ -15,7 +15,7 @@
 //! - **species**: its features' riders and grants;
 //! - **Loadout**: the weapon's dice and properties, and its mastery property's riders and
 //!   grants, the one mastery pick a Loadout of one weapon has;
-//! - **origin and feats** ([`origin`](crate::origin)): the background's and Origin feat's
+//! - **origin and feats** (the `origin` module): the background's and Origin feat's
 //!   riders and grants, the Origin feat itself if a feat slot could take it again, the
 //!   feats' riders and grants in the Build's feat order (compile's), and the Str modifier.
 //!   Compile reads only Str from the scores, as every attack's ability.
