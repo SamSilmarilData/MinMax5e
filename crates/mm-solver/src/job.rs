@@ -48,9 +48,10 @@ use mm_load::Pack;
 use serde::{Deserialize, Serialize};
 
 use crate::bound::bound;
+use crate::diversity::BuildSignature;
 use crate::grid::{Grid, GridPoint, GridValues};
 use crate::lattice::{self, Entry};
-use crate::merge::Work;
+use crate::merge::{Exact, Finalist, Work};
 use crate::pool::{Candidate, Lens, Pool, larger};
 
 /// How a Solve runs, beside the Query it answers.
@@ -133,6 +134,11 @@ pub enum Job {
     /// The entries are in plan order: bound at the Query's grid point descending, then
     /// canonical Build.
     Screen { entries: Vec<Bounded> },
+    /// Evaluate each finalist's kit exactly at the Query's grid point (ADR-0020's exact
+    /// tier): the Builds the result shows, in the order it shows them ([`finalists`]).
+    ///
+    /// [`finalists`]: crate::finalists
+    Exact { finalists: Vec<Build> },
 }
 
 /// A lattice entry, and its kit's bound on E at every point of the Query's Encounter grid
@@ -159,15 +165,17 @@ pub struct Unexplored {
     pub bound: f64,
 }
 
-/// What a Job found: each entry it screened that is in the top N, of those it screened,
-/// at some grid point, scored over the Encounter grid, in canonical Build order (no other
-/// can be in the pool); and the work it did.
+/// What a Job found. A Screen Job gives each entry it screened that is in the top N, of
+/// those it screened, at some grid point, scored over the Encounter grid, in canonical
+/// Build order (no other can be in the pool). An Exact Job gives each finalist's exact
+/// figures, in its order. Each gives the work it did.
 ///
 /// `xhash-jobs` prints it whole, so a field added here joins the cross-target hash, and
 /// ADR-0050 records the change in a dated amendment.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JobOut {
     pub candidates: Vec<Candidate>,
+    pub finalists: Vec<Finalist>,
     pub work: Work,
 }
 
@@ -260,14 +268,6 @@ pub struct SolveCtx<'p, R: Ruleset> {
     tapes: TapeCache,
 }
 
-/// One kit's figures at the Query's grid point besides E, and the Rulings it read.
-#[derive(Debug)]
-struct Score {
-    sd: f64,
-    band: mm_engine::ReliabilityBand,
-    rulings: RulingSet,
-}
-
 impl<'p, R: Ruleset> SolveCtx<'p, R> {
     /// A fresh context for solving `query` on `pack` under `options`.
     ///
@@ -291,8 +291,8 @@ impl<'p, R: Ruleset> SolveCtx<'p, R> {
         &self.grid
     }
 
-    /// `entry`'s kit compiled from its canonical Build and scored on the default engine:
-    /// E over the Encounter grid, and the rest of its figures at the Query's grid point.
+    /// `entry`'s kit compiled from its canonical Build and screened: its E over the
+    /// Encounter grid, from the Moments pass on each horizon's Tape root.
     fn score(&mut self, entry: &Entry) -> Result<Candidate, SolveError> {
         let build = &entry.canonical;
         let kit = compile(self.pack, build, &self.options.rulings)?;
@@ -301,19 +301,25 @@ impl<'p, R: Ruleset> SolveCtx<'p, R> {
         let e = self
             .grid
             .values(|advantage, resistance| tapes.expected(&traced.at(advantage, resistance)));
+        Ok(Candidate {
+            build: build.clone(),
+            rows: entry.rows.clone(),
+            e,
+            signature: BuildSignature::of(self.pack, build),
+        })
+    }
+
+    /// `build`'s kit evaluated exactly on the default engine at the Query's grid point.
+    fn exact(&mut self, build: &Build) -> Result<Finalist, SolveError> {
+        let kit = compile(self.pack, build, &self.options.rulings)?;
         let (mode, assumptions) = (self.query.mode, &self.query.assumptions);
         let at_query = kit.at(self.query.advantage, self.query.resistance);
         let evaluation =
             self.tapes
                 .evaluate(&at_query, assumptions, engine_mode(mode), Engine::default());
-        let score = at_target(&evaluation, mode)?;
-        Ok(Candidate {
+        Ok(Finalist {
             build: build.clone(),
-            rows: entry.rows.clone(),
-            e,
-            sd: score.sd,
-            band: score.band,
-            rulings: score.rulings,
+            exact: at_target(&evaluation, mode)?,
         })
     }
 }
@@ -327,7 +333,7 @@ fn engine_mode(mode: Mode) -> mm_engine::Mode {
 }
 
 /// `evaluation`'s figures in `mode` at its target AC.
-fn at_target(evaluation: &Evaluation, mode: Mode) -> Result<Score, SolveError> {
+fn at_target(evaluation: &Evaluation, mode: Mode) -> Result<Exact, SolveError> {
     let result: Option<&ModeResult> = match mode {
         Mode::Nova => evaluation.nova.as_ref(),
         Mode::Sustained => evaluation.sustained.as_ref(),
@@ -336,7 +342,7 @@ fn at_target(evaluation: &Evaluation, mode: Mode) -> Result<Score, SolveError> {
     let lane = result
         .and_then(|result| result.lanes.iter().find(|lane| lane.ac == ac))
         .ok_or(SolveError::AcOutsideLanes { ac })?;
-    Ok(Score {
+    Ok(Exact {
         sd: lane.sd,
         band: lane.band,
         rulings: evaluation.rulings.clone(),
@@ -344,19 +350,35 @@ fn at_target(evaluation: &Evaluation, mode: Mode) -> Result<Score, SolveError> {
 }
 
 /// Runs `job` in `ctx` with the incumbents `hint`, the N-th best E merged so far at each
-/// grid point (−∞ before there are N): scores each entry of a Screen Job over the grid, in
+/// grid point (−∞ before there are N). A Screen Job scores each entry over the grid, in
 /// order, unless its bound is below the incumbent at every grid point, which prunes it
-/// ("Branch-and-bound over the Encounter grid", above). With pruning off, every entry is
-/// scored.
+/// ("Branch-and-bound over the Encounter grid", above); with pruning off, every entry is
+/// scored. An Exact Job evaluates each finalist, and reads no hint.
 ///
 /// # Errors
-/// If a canonical Build does not compile.
+/// If a canonical Build or a finalist does not compile.
 pub fn run_job<R: Ruleset>(
     ctx: &mut SolveCtx<'_, R>,
     job: &Job,
     hint: &GridValues,
 ) -> Result<JobOut, SolveError> {
-    let Job::Screen { entries } = job;
+    let entries = match job {
+        Job::Screen { entries } => entries,
+        Job::Exact { finalists } => {
+            let finalists = finalists
+                .iter()
+                .map(|build| ctx.exact(build))
+                .collect::<Result<Vec<_>, _>>()?;
+            return Ok(JobOut {
+                candidates: Vec::new(),
+                work: Work {
+                    exact: finalists.len(),
+                    ..Work::default()
+                },
+                finalists,
+            });
+        }
+    };
     let mut work = Work::default();
     // The Candidates this Job has screened that are in its own top N somewhere.
     let mut own = Pool::new(ctx.grid.clone(), ctx.options.pool_size());
@@ -380,6 +402,7 @@ pub fn run_job<R: Ruleset>(
     }
     Ok(JobOut {
         candidates: own.into_candidates(),
+        finalists: Vec::new(),
         work,
     })
 }

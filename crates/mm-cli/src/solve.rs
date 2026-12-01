@@ -17,9 +17,12 @@
 //! - `--lens`: `expected`; `--lens robust` needs `--ac-range A-B`, the ACs it takes the
 //!   regret over, which no other Lens reads.
 //!
-//! Each shown Build is its kit's canonical Build (lowest Content IDs), with its E row
-//! across AC 10–25 at the Query's horizon, advantage state and resistance, followed by
-//! its DPR-neutral alternatives: per factor, the other values that give the same kit. The
+//! The shown Builds are the Lens's ranking re-ranked for diversity (ADR-0018): the best of
+//! each Build Signature, chosen by Maximal Marginal Relevance (`mm_solver`'s `diversity`
+//! module). Each is its kit's canonical Build (lowest Content IDs), with its exact SD and
+//! Reliability Band, its E row across AC 10–25 at the Query's horizon, advantage state and
+//! resistance, its DPR-neutral alternatives (per factor, the other values that give the
+//! same kit), and its Sidegrades: the Builds of its signature within a tenth of it. The
 //! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
 //! Solve short, the Optimality gap.
 //!
@@ -41,7 +44,7 @@ use mm_core::{
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{ClassPick, OriginAndFeats};
-use mm_solver::{Lens, Optimality, Options, Ranked, SolveResult};
+use mm_solver::{Exact, Lens, Optimality, Options, Ranked, SolveResult};
 
 use crate::{Format, load_pack, read_rulings};
 
@@ -325,7 +328,11 @@ fn render_text(query: &Query, lens: &Lens, result: &SolveResult) -> String {
             acs.end()
         ),
     };
-    let _ = writeln!(out, "Top {} by {lens}:", result.ranked.len());
+    let _ = writeln!(
+        out,
+        "Top {} by {lens}, one per Build Signature, re-ranked for diversity:",
+        result.ranked.len()
+    );
     for (i, ranked) in result.ranked.iter().enumerate() {
         render_ranked(&mut out, i + 1, ranked);
     }
@@ -345,12 +352,14 @@ fn render_text(query: &Query, lens: &Lens, result: &SolveResult) -> String {
 
 /// One shown Build: its figures, its choices and the Rulings it read.
 fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
-    let band = &ranked.band;
-    let _ = writeln!(
-        out,
-        "#{rank}  E {:.3}  SD {:.3}  p10 {:.1}  p50 {:.1}  p90 {:.1}  Floor {:.1}",
-        ranked.dpr, ranked.sd, band.p10, band.p50, band.p90, band.floor
-    );
+    let _ = match &ranked.exact {
+        Some(Exact { sd, band, .. }) => writeln!(
+            out,
+            "#{rank}  E {:.3}  SD {sd:.3}  p10 {:.1}  p50 {:.1}  p90 {:.1}  Floor {:.1}",
+            ranked.dpr, band.p10, band.p50, band.p90, band.floor
+        ),
+        None => writeln!(out, "#{rank}  E {:.3}  (not evaluated exactly)", ranked.dpr),
+    };
     if let Some(regret) = ranked.regret {
         let _ = writeln!(out, "    regret     {regret:.3}");
     }
@@ -387,10 +396,9 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     let _ = writeln!(out, "    feats      {feats}");
     let _ = writeln!(out, "    weapon     {}", build.loadout.main_hand);
     render_alternatives(out, ranked);
-    let read: Vec<String> = ranked
-        .rulings
-        .chosen
-        .iter()
+    render_sidegrades(out, ranked);
+    let read: Vec<String> = (ranked.exact.iter())
+        .flat_map(|exact| &exact.rulings.chosen)
         .map(|(id, option)| format!("{id} = {option}"))
         .collect();
     let read = if read.is_empty() {
@@ -458,6 +466,34 @@ fn render_alternatives(out: &mut String, ranked: &Ranked) {
     }
     if !any {
         let _ = writeln!(out, "    DPR-neutral alternatives: none");
+    }
+}
+
+/// The Builds collapsed under `ranked` as its Sidegrades, each by its E and the choices
+/// it makes differently.
+fn render_sidegrades(out: &mut String, ranked: &Ranked) {
+    if ranked.sidegrades.is_empty() {
+        let _ = writeln!(out, "    Sidegrades: none");
+        return;
+    }
+    let _ = writeln!(out, "    Sidegrades:");
+    let shown = &ranked.build;
+    for sidegrade in &ranked.sidegrades {
+        let build = &sidegrade.build;
+        let mut differs = Vec::new();
+        if build.species != shown.species {
+            differs.push(format!("species {}", build.species));
+        }
+        if OriginAndFeats::of(build) != OriginAndFeats::of(shown) {
+            differs.push(format!(
+                "origin {}",
+                origin_text(&OriginAndFeats::of(build))
+            ));
+        }
+        if build.loadout != shown.loadout {
+            differs.push(format!("weapon {}", build.loadout.main_hand));
+        }
+        let _ = writeln!(out, "      E {:.3}  {}", sidegrade.dpr, differs.join("; "));
     }
 }
 

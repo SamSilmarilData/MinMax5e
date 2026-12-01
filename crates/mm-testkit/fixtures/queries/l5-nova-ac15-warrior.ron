@@ -1,8 +1,9 @@
 // fixture: synthetic
 // The near-duplicate Query (#98): level-5 warriors, Nova DPR against the Encounter
-// Baseline at CR 5, without the starborn, the one species that adds damage. Its unpruned
-// top 3 then differ only in damage-neutral picks (the twin species, an increase to an
-// ability no attack uses), which diversity must replace (S5).
+// Baseline at CR 5, without the starborn, the one species that adds damage. Its top 3 kits
+// by E then share one Build Signature: great-style, the duelist (a fighting style the
+// greatblade can't use) and the plainblade (a weapon of the same style). Diversity (S5,
+// #103) shows the best of two other signatures in their place.
 (
     level: 5,
     class: Some("2024:class/test-warrior|tst"),

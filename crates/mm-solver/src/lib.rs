@@ -10,7 +10,11 @@
 //! - [`merge`]: folds each [`JobOut`] into a [`Merge`], in chunk order;
 //! - [`snapshot`]: the [`SolveResult`] a [`Merge`] holds.
 //!
-//! [`solve`] runs them on the `Inline` executor, one Job after another in plan order: the
+//! A fifth, [`finalists`], gives the Exact Job of the Builds a [`Merge`] would show, once
+//! every Screen Job is merged.
+//!
+//! [`solve`] runs them on the `Inline` executor, one Job after another in plan order and
+//! the Exact Job last: the
 //! determinism reference the `Rayon` and `WorkerPool` executors will match (steps 7 and 8).
 //! The result does not depend on how the plan is chunked into Jobs.
 //!
@@ -23,9 +27,13 @@
 //! the Optimality gap. S4 (#102) bounds and scores each kit over the Query's Encounter grid
 //! ([`Grid`]), so the screened kits fill the Candidate pool ([`Pool`]), the top N at every
 //! grid point, which a [`Lens`] ranks at the Query's grid point for the result (the `job`
-//! and `pool` modules' docs). Diversity (S5) comes later, behind the same four functions.
+//! and `pool` modules' docs). S5 (#103) shows the best of each Build Signature, re-ranked
+//! by Maximal Marginal Relevance (the `diversity` module's doc), and evaluates only those
+//! finalists exactly: their Exact Job ([`finalists`]) runs and merges after the plan's
+//! Screen Jobs (ADR-0020's two tiers).
 
 mod bound;
+mod diversity;
 mod factor;
 mod grid;
 mod job;
@@ -39,11 +47,15 @@ use mm_core::{Query, Ruleset};
 use mm_load::Pack;
 
 pub use bound::bound;
+pub use diversity::BuildSignature;
 pub use grid::{ADVANTAGES, Grid, GridPoint, GridValues, RESISTANCES};
 pub use job::{
     Bounded, Job, JobOut, JobPlan, Options, SolveCtx, SolveError, Unexplored, plan, run_job,
 };
-pub use merge::{Merge, Optimality, Ranked, Slack, SolveResult, Work, merge, snapshot};
+pub use merge::{
+    Exact, Finalist, Merge, Optimality, Ranked, Sidegrade, Slack, SolveResult, Work, finalists,
+    merge, snapshot,
+};
 pub use pool::{Candidate, Lens, Pool};
 
 /// Solves `query` on `pack` under `options` on the `Inline` executor: plans it, runs each
@@ -63,5 +75,8 @@ pub fn solve<R: Ruleset>(
         let out = run_job(&mut ctx, job, &acc.incumbents())?;
         merge(&mut acc, out, chunk_ix);
     }
+    let exact = finalists(&acc);
+    let out = run_job(&mut ctx, &exact, &acc.incumbents())?;
+    merge(&mut acc, out, plan.jobs.len());
     Ok(snapshot(&acc))
 }
