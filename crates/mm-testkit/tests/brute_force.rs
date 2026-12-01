@@ -14,7 +14,7 @@ fn id(text: &str) -> ContentId {
 /// The headline fixture Query, at `level` and for the warrior only.
 fn warriors_at(level: u8) -> Query {
     Query {
-        level,
+        level: mm_core::Level::try_from(level).expect("a level from 1 to 20"),
         class: Some(id("2024:class/test-warrior|tst")),
         ..fixtures::query("l8-sustained-ac17")
     }

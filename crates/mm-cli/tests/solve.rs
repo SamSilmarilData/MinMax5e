@@ -320,3 +320,49 @@ fn an_unbudgeted_solve_is_proven_optimal_and_a_budgeted_one_reports_its_gap() {
         "{one}"
     );
 }
+
+/// The error `mm-cli solve <args>…` fails with, run from the fixtures directory so that
+/// the paths it names are relative and its snapshot is machine-independent.
+fn refusal(args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_mm-cli"))
+        .current_dir(fixtures::dir())
+        .arg("solve")
+        .args(args)
+        .output()
+        .expect("mm-cli runs");
+    assert_ne!(output.status.code(), Some(101), "it panicked: {output:?}");
+    stderr_of_failure(&output)
+}
+
+/// The headline Query as flags on the fixture pack, from the fixtures directory, at
+/// `level`, with a target HP so that no level needs the Encounter Baseline.
+fn headline_at(level: &str) -> Vec<&str> {
+    vec![
+        "--pack-dir",
+        "pack",
+        "--level",
+        level,
+        "--mode",
+        "sustained",
+        "--ac",
+        "17",
+        "--hp",
+        "100",
+    ]
+}
+
+#[test]
+fn a_level_outside_1_to_20_is_refused_before_any_build_is_compiled() {
+    insta::assert_snapshot!("level-0", refusal(&headline_at("0")));
+    insta::assert_snapshot!("level-21", refusal(&headline_at("21")));
+    let dir = std::env::temp_dir().join(format!("mm-cli-solve-level-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a temp dir");
+    let text = std::fs::read_to_string(query_path("l8-sustained-ac17")).expect("reads");
+    let file = dir.join("level-0.ron");
+    assert!(text.contains("level: 8,"), "{text}");
+    std::fs::write(&file, text.replace("level: 8,", "level: 0,")).expect("writes");
+    let path = file.to_str().expect("a UTF-8 path");
+    let error = refusal(&[path, "--pack-dir", "pack"]);
+    std::fs::remove_dir_all(&dir).expect("removes the temp dir");
+    insta::assert_snapshot!("query-file-level-0", error.replace(path, "<level-0.ron>"));
+}

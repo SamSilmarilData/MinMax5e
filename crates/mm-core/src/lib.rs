@@ -10,6 +10,7 @@
 //! - [`Build`] and [`AssumptionSet`]: what is evaluated, and against what, with the
 //!   Encounter Baseline default target ([`EncounterProfile::baseline`], ADR-0024).
 //! - [`Query`]: what a Solve is asked.
+//! - [`Level`]: a character level, 1 to 20.
 //! - [`Citation`] and [`SourceTier`]: where an encoded feature comes from, and how far it is
 //!   trusted (ADR-0007).
 //! - [`Ruling`] and [`RulingSet`]: a pack's declared Rulings and a user's chosen options
@@ -26,6 +27,7 @@ pub mod effect;
 mod fp;
 mod id;
 pub mod kind;
+mod level;
 pub mod query;
 pub mod records;
 mod ruleset;
@@ -39,6 +41,7 @@ pub use build::{Ability, AbilityScores, Build, BuildError, Loadout};
 pub use citation::{Citation, SourceTier};
 pub use fp::{Fp, FpHasher};
 pub use id::{ContentId, ContentIdError, Id};
+pub use level::{Level, LevelError};
 pub use query::{AdvantageState, Query, Resistance};
 pub use ruleset::{ActionEconomy, Refresh, ResourceDecl, Ruleset};
 pub use ruling::{

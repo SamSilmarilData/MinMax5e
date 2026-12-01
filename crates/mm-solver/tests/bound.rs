@@ -21,7 +21,7 @@ mod common;
 mod grid;
 #[path = "common/subsets.rs"]
 mod subsets;
-use common::compilable;
+use common::{compilable, level};
 use grid::e_over_grid;
 use subsets::queries_on_subsets;
 
@@ -31,8 +31,8 @@ fn queries() -> Vec<Query> {
     fixtures::queries()
         .iter()
         .map(|n| fixtures::query_under::<TestRules>(n))
-        .chain([1, 3, 5].map(|level| Query {
-            level,
+        .chain([1, 3, 5].map(|n| Query {
+            level: level(n),
             ..headline.clone()
         }))
         .map(compilable)

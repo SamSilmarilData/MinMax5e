@@ -231,7 +231,7 @@ pub fn lattice<R: Ruleset>(
     options: &Options,
 ) -> Result<Lattice, SolveError> {
     let k = options.prune.then_some(options.pool_size());
-    let level = usize::from(query.level);
+    let level = query.level.get();
     let mut projector = Projector::new(query);
     let species = projector.species(pack);
     let weapons = projector.weapons(pack);

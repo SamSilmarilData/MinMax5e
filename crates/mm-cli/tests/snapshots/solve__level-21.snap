@@ -1,0 +1,7 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: "refusal(&headline_at(\"21\"))"
+---
+error: invalid value '21' for '--level <LEVEL>': a character level is 1 to 20, not 21
+
+For more information, try '--help'.

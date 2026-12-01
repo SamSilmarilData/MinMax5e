@@ -20,7 +20,7 @@ use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures, tolerance};
 
 mod common;
-use common::{compilable, id};
+use common::{compilable, id, level};
 
 /// Asserts `query`'s top 3 by E, before diversity, are brute force's top 3 kits, to the
 /// bit, and proven; and that the shown #1 is brute force's.
@@ -385,7 +385,7 @@ fn mmr_shows_another_class_ahead_of_another_subclass_with_more_e() {
     let pack = fixtures::pack::<TestRules>();
     let headline = compilable(fixtures::query_under::<TestRules>("l8-sustained-ac17"));
     let query = Query {
-        level: 4,
+        level: level(4),
         ..headline
     };
     let result = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");

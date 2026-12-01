@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AbilityScores, AssumptionSet, ContentId, Fp, FpHasher};
+use crate::{AbilityScores, AssumptionSet, ContentId, Fp, FpHasher, Level};
 
 /// What a Solve is asked: the constraints on the Builds it ranges over, the base ability
 /// arrays they start from, the mode it ranks by, the Assumption Set they are evaluated
@@ -40,8 +40,9 @@ use crate::{AbilityScores, AssumptionSet, ContentId, Fp, FpHasher};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
-    /// The character level of every Build, all in one class.
-    pub level: u8,
+    /// The character level of every Build, all in one class: 1 to 20, checked as a file
+    /// reads.
+    pub level: Level,
     /// The class every Build takes, or any class in the pack.
     #[serde(default)]
     pub class: Option<ContentId>,
@@ -71,7 +72,7 @@ impl Query {
     /// repeats do not change it.
     pub fn fp(&self) -> Fp {
         let mut h = FpHasher::new("mm-core/QueryFp/1");
-        h.u64(self.level.into());
+        h.u64(u8::from(self.level).into());
         match &self.class {
             None => h.str("any-class"),
             Some(class) => h.str("class").str(class.as_str()),

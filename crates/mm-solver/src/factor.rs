@@ -230,7 +230,7 @@ impl<'q> Projector<'q> {
     /// The class factor table: each class the Query allows, with each subclass it has at
     /// the Query's level (none before its subclass level).
     pub(crate) fn classes<R: Ruleset>(&mut self, pack: &Pack<R>) -> Table<ClassKey, ClassPick> {
-        let level = self.query.level;
+        let level = u8::from(self.query.level);
         let mut table = Table::new();
         for class in pack.classes() {
             let record = &class.record;
@@ -283,7 +283,7 @@ impl<'q> Projector<'q> {
                         None => SlotRow::NoSpellcasting,
                         Some(casting) => casting
                             .slots
-                            .get(usize::from(level) - 1)
+                            .get(self.query.level.index())
                             .map_or(SlotRow::Missing, |row| SlotRow::Row(row.clone())),
                     },
                 };

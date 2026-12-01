@@ -44,8 +44,8 @@ use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use mm_core::query::Mode;
 use mm_core::{
-    AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Query, Resistance,
-    RulingSet,
+    AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Level, Query,
+    Resistance, RulingSet,
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{ClassPick, OriginAndFeats};
@@ -58,9 +58,9 @@ use crate::{Format, load_pack, read_rulings};
 pub struct SolveArgs {
     /// A Query file (RON); the flags below override it.
     query: Option<PathBuf>,
-    /// The character level of every Build. Defaults to 1.
+    /// The character level of every Build, 1 to 20. Defaults to 1.
     #[arg(long)]
-    level: Option<u8>,
+    level: Option<Level>,
     /// The one class every Build takes, by Content ID. Defaults to any class in the pack.
     #[arg(long, value_parser = ContentId::parse)]
     class: Option<ContentId>,
@@ -151,7 +151,7 @@ enum ResistArg {
 }
 
 /// The level a Query without a file or `--level` asks for.
-const DEFAULT_LEVEL: u8 = 1;
+const DEFAULT_LEVEL: Level = Level::MIN;
 
 /// The base arrays a Query without a file starts from: the standard array (15, 14, 13,
 /// 12, 10, 8) placed for Str first and for Dex first.
@@ -239,7 +239,7 @@ struct Printed<'a> {
 fn resolve(args: &SolveArgs) -> Result<Query> {
     let mut query = match &args.query {
         Some(path) => read_query(path)?,
-        None => defaults(args.level.unwrap_or(DEFAULT_LEVEL), args.ac, args.hp)?,
+        None => defaults(args.level.unwrap_or(DEFAULT_LEVEL), args.ac, args.hp),
     };
     if let Some(level) = args.level {
         query.level = level;
@@ -293,16 +293,15 @@ fn read_query(path: &Path) -> Result<Query> {
 
 /// The Query with no file: the defaults at `level`, against the Encounter Baseline unless
 /// both `ac` and `hp` are given.
-fn defaults(level: u8, ac: Option<i32>, hp: Option<NonZeroU32>) -> Result<Query> {
+fn defaults(level: Level, ac: Option<i32>, hp: Option<NonZeroU32>) -> Query {
     let assumptions = match (ac, hp) {
         (Some(target_ac), Some(target_hp)) => AssumptionSet::against(EncounterProfile {
             target_ac,
             target_hp,
         }),
-        _ => AssumptionSet::baseline(level.into())
-            .context("the level has no default target; give --ac and --hp")?,
+        _ => AssumptionSet::baseline(level),
     };
-    Ok(Query {
+    Query {
         level,
         class: None,
         require: Vec::new(),
@@ -312,7 +311,7 @@ fn defaults(level: u8, ac: Option<i32>, hp: Option<NonZeroU32>) -> Result<Query>
         assumptions,
         advantage: AdvantageState::Normal,
         resistance: Resistance::Off,
-    })
+    }
 }
 
 fn render_text(

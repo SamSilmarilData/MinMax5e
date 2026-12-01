@@ -41,7 +41,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use miette::NarratableReportHandler;
 use mm_core::{
-    AssumptionSet, Build, EncounterProfile, Ruleset, RulingSet, Source, SourceRole, Sources,
+    AssumptionSet, Build, EncounterProfile, Level, Ruleset, RulingSet, Source, SourceRole, Sources,
 };
 use mm_engine::turn::{self, Outcome, Step, TurnState};
 use mm_engine::{
@@ -267,7 +267,8 @@ impl Target {
                 target_ac,
                 target_hp,
             }),
-            (None, _, _) => AssumptionSet::baseline(build.level())
+            (None, _, _) => Level::try_from(build.level())
+                .map(AssumptionSet::baseline)
                 .context("the Build has no default target; give --ac and --hp")?,
         };
         let unflagged = match &args.assumptions {

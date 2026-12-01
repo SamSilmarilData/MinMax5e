@@ -46,7 +46,7 @@ pub const ABILITY_SCORE_MAX: i32 = 20;
 /// Every legal Build `query` ranges over in `pack`, sorted and each once (the module docs
 /// say what legal is).
 pub fn builds<R: Ruleset>(pack: &Pack<R>, query: &Query) -> Vec<Build> {
-    let level = usize::from(query.level);
+    let level = query.level.get();
     let mut found = BTreeSet::new();
     let classes = pack.classes().iter().filter(|class| {
         query
@@ -116,7 +116,7 @@ fn picks_for<R: Ruleset>(pack: &Pack<R>, query: &Query, class: &ClassRecord) -> 
     let slots: Vec<&FeatSlot> = class
         .feat_slots
         .iter()
-        .filter(|slot| slot.level <= query.level)
+        .filter(|slot| slot.level <= u8::from(query.level))
         .collect();
     let mut out = Vec::new();
     for background in pack.features_defs::<kind::Background>() {

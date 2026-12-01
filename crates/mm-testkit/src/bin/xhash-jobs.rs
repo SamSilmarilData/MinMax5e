@@ -21,7 +21,7 @@ use std::num::NonZeroU32;
 use std::process::ExitCode;
 
 use mm_core::query::Mode;
-use mm_core::{AdvantageState, AssumptionSet, Build, Query, Resistance, Ruleset, RulingSet};
+use mm_core::{AdvantageState, AssumptionSet, Build, Level, Query, Resistance, Ruleset, RulingSet};
 use mm_dice::LANE_ACS;
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::Entry;
@@ -93,7 +93,9 @@ fn assumptions<'a>(
 ) -> Result<AssumptionSet, String> {
     let mut assumptions = match flag("--assumptions") {
         Some(path) => parse(&read(path)?)?,
-        None => AssumptionSet::baseline(build.level()).map_err(|e| e.to_string())?,
+        None => Level::try_from(build.level())
+            .map(AssumptionSet::baseline)
+            .map_err(|e| e.to_string())?,
     };
     if let Some(ac) = flag("--ac") {
         assumptions.encounter_profile.target_ac = ac.parse().map_err(|e| format!("--ac: {e}"))?;
@@ -120,7 +122,7 @@ fn screen<R: Ruleset>(
     let kit = mm_engine::compile(&pack, build, rulings).map_err(|e| e.to_string())?;
     let ac = assumptions.encounter_profile.target_ac;
     for mode in [Mode::Nova, Mode::Sustained] {
-        let level = u8::try_from(build.level()).map_err(|e| e.to_string())?;
+        let level = Level::try_from(build.level()).map_err(|e| e.to_string())?;
         let query = Query {
             level,
             class: None,

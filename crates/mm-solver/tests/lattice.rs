@@ -21,7 +21,7 @@ use proptest::prelude::*;
 mod common;
 #[path = "common/subsets.rs"]
 mod subsets;
-use common::{compilable, id};
+use common::{compilable, id, level};
 use subsets::queries_on_subsets;
 
 /// The fixture Queries, and variants that reach other levels and the require and forbid
@@ -32,12 +32,12 @@ fn queries() -> Vec<Query> {
         .iter()
         .map(|n| fixtures::query_under::<TestRules>(n))
         .collect();
-    all.extend([1, 3, 4].map(|level| Query {
-        level,
+    all.extend([1, 3, 4].map(|n| Query {
+        level: level(n),
         ..headline.clone()
     }));
     all.push(Query {
-        level: 4,
+        level: level(4),
         require: vec![id("test:feat/test-athlete|tst")],
         forbid: vec![id("test:item/test-greatblade|tst")],
         ..headline

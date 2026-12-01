@@ -590,7 +590,10 @@ fn beyond_level_20_the_target_must_be_given() {
     let build = warrior_of_level("beyond-baseline", 21);
     let stderr = stderr_of_failure(&evaluate_with(&build, &fixture("pack"), &["--ac", "20"]));
     assert!(stderr.contains("give --ac and --hp"), "{stderr}");
-    assert!(stderr.contains("levels 1 to 20, not 21"), "{stderr}");
+    assert!(
+        stderr.contains("a character level is 1 to 20, not 21"),
+        "{stderr}"
+    );
 
     let given = &["--ac", "20", "--hp", "400", "--format", "ron"];
     let evaluation = evaluation(&evaluate_with(&build, &fixture("pack"), given));
