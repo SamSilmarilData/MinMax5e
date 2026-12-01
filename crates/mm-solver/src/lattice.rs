@@ -133,24 +133,33 @@ impl Entry {
         Entry {
             canonical: build.clone(),
             rows: vec![FactorClasses {
-                classes: build
-                    .levels
-                    .first()
-                    .map(|class| ClassPick {
-                        class: class.clone(),
-                        subclasses: build.subclasses.clone(),
-                    })
-                    .into_iter()
-                    .collect(),
+                classes: ClassPick::of(build).into_iter().collect(),
                 species: vec![build.species.clone()],
-                origins: vec![OriginAndFeats {
-                    background: build.background.clone(),
-                    origin_feat: build.origin_feat.clone(),
-                    abilities: build.abilities,
-                    feats: build.feats.clone(),
-                }],
+                origins: vec![OriginAndFeats::of(build)],
                 weapons: vec![build.loadout.main_hand.clone()],
             }],
+        }
+    }
+}
+
+impl ClassPick {
+    /// `build`'s class and subclasses; `None` if it names no levels.
+    pub fn of(build: &Build) -> Option<ClassPick> {
+        build.levels.first().map(|class| ClassPick {
+            class: class.clone(),
+            subclasses: build.subclasses.clone(),
+        })
+    }
+}
+
+impl OriginAndFeats {
+    /// `build`'s background, Origin feat, scores and feats.
+    pub fn of(build: &Build) -> OriginAndFeats {
+        OriginAndFeats {
+            background: build.background.clone(),
+            origin_feat: build.origin_feat.clone(),
+            abilities: build.abilities,
+            feats: build.feats.clone(),
         }
     }
 }

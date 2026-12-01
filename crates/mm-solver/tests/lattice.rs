@@ -80,6 +80,22 @@ fn unpruned_the_lattice_holds_every_brute_force_build_once_under_its_own_kit() {
     for query in queries() {
         let expected = brute_force::builds(&pack, &query);
         assert!(!expected.is_empty(), "{query:?}");
+        // The variants reach the filters: brute force names what they require, and
+        // their forbids narrow its space.
+        let named = |id: &ContentId| expected.iter().any(|b| b.content_ids().any(|c| c == id));
+        assert!(query.require.iter().all(named), "{query:?}");
+        let unforbidden = Query {
+            forbid: compilable(Query {
+                forbid: Vec::new(),
+                ..query.clone()
+            })
+            .forbid,
+            ..query.clone()
+        };
+        if unforbidden.forbid.len() < query.forbid.len() {
+            let all = brute_force::builds(&pack, &unforbidden);
+            assert!(all.len() > expected.len(), "the forbid narrows {query:?}");
+        }
         let whole = built(&pack, &query, &options(false, 3));
         let mut covered: Vec<Build> = Vec::new();
         let mut kits = BTreeSet::new();

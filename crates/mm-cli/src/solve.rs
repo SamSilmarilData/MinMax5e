@@ -35,7 +35,7 @@ use mm_core::{
     RulingSet,
 };
 use mm_rules_2024::Rules2024;
-use mm_solver::lattice::OriginAndFeats;
+use mm_solver::lattice::{ClassPick, OriginAndFeats};
 use mm_solver::{Options, Ranked, SolveResult};
 
 use crate::{Format, load_pack, read_rulings};
@@ -334,47 +334,50 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
 /// rows list them; the RON format holds the rows themselves.
 fn render_alternatives(out: &mut String, ranked: &Ranked) {
     let build = &ranked.build;
-    let mut lines: Vec<(&str, Vec<String>)> = vec![
-        ("class", Vec::new()),
-        ("species", Vec::new()),
-        ("origin", Vec::new()),
-        ("weapon", Vec::new()),
-    ];
-    let canonical_origin = OriginAndFeats {
-        background: build.background.clone(),
-        origin_feat: build.origin_feat.clone(),
-        abilities: build.abilities,
-        feats: build.feats.clone(),
-    };
+    let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
+    let mut classes = Vec::new();
+    let mut species = Vec::new();
+    let mut origins = Vec::new();
+    let mut weapons = Vec::new();
     for row in &ranked.rows {
-        for class in &row.classes {
-            if build.levels.first() != Some(&class.class) || build.subclasses != class.subclasses {
-                let mut text = class.class.to_string();
-                for subclass in &class.subclasses {
-                    let _ = write!(text, ", {subclass}");
-                }
-                lines[0].1.push(text);
+        for other in row.classes.iter().filter(|&c| Some(c) != class.as_ref()) {
+            let mut text = other.class.to_string();
+            for subclass in &other.subclasses {
+                let _ = write!(text, ", {subclass}");
             }
+            classes.push(text);
         }
-        for species in row.species.iter().filter(|&s| *s != build.species) {
-            lines[1].1.push(species.to_string());
-        }
-        for origin in row.origins.iter().filter(|&o| *o != canonical_origin) {
-            lines[2].1.push(origin_text(origin));
-        }
-        for weapon in row
-            .weapons
-            .iter()
-            .filter(|&w| *w != build.loadout.main_hand)
-        {
-            lines[3].1.push(weapon.to_string());
-        }
+        species.extend(
+            row.species
+                .iter()
+                .filter(|&s| *s != build.species)
+                .map(ToString::to_string),
+        );
+        origins.extend(
+            row.origins
+                .iter()
+                .filter(|&o| *o != origin)
+                .map(origin_text),
+        );
+        weapons.extend(
+            row.weapons
+                .iter()
+                .filter(|&w| *w != build.loadout.main_hand)
+                .map(ToString::to_string),
+        );
     }
     let mut any = false;
-    for (factor, values) in &mut lines {
+    for (factor, values) in [
+        ("class", classes),
+        ("species", species),
+        ("origin", origins),
+        ("weapon", weapons),
+    ] {
         let mut seen = std::collections::BTreeSet::new();
-        values.retain(|value| seen.insert(value.clone()));
-        for value in values.iter() {
+        for value in values
+            .into_iter()
+            .filter(|value| seen.insert(value.clone()))
+        {
             if !any {
                 let _ = writeln!(out, "    DPR-neutral alternatives:");
                 any = true;
