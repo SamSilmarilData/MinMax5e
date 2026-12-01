@@ -26,6 +26,9 @@ pub struct Ranked {
 
 /// A Solve's result: the top K lattice entries, best first, and whether they are proven
 /// to be the top K.
+///
+/// `mm-cli solve --format ron` prints it whole, so a field added here changes the solve
+/// snapshots in `crates/mm-cli/tests/snapshots/`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SolveResult {
     pub ranked: Vec<Ranked>,

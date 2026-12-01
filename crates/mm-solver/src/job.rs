@@ -140,6 +140,9 @@ pub struct Unexplored {
 
 /// What a Job found: each entry it screened, scored at the Query's grid point, in the
 /// Job's order, and the work it did.
+///
+/// `xhash-jobs` prints it whole, so a field added here joins the cross-target hash, and
+/// ADR-0050 records the change in a dated amendment.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JobOut {
     pub ranked: Vec<Ranked>,

@@ -12,6 +12,11 @@
 //! branch named for no ticket (`retro-<n>`, `main`) is an error: pass `--issue` or skip the
 //! check. The PR body and the Current criteria block are not checked: both are edited by
 //! hand beside the amendment, and the commit is written before it.
+//!
+//! With `--list`, it checks nothing: it prints each amendment's URL and its reason in
+//! brackets, if it gives one, one a line, so the branch's first commit can link them all.
+//! #101's first commit linked its own amendment and missed the heads-ups other tickets had
+//! posted on it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -54,19 +59,34 @@ struct Comment {
 }
 
 /// Checks that each amendment on ticket `issue` (or the one the branch at `root` names) is
-/// linked from a commit message between the merge base with `base` and `HEAD`. The comments
-/// come from `issue_json` if given (for tests), else from `gh`.
+/// linked from a commit message between the merge base with `base` and `HEAD`, or with
+/// `list`, prints each amendment's URL and reason instead. The comments come from
+/// `issue_json` if given (for tests), else from `gh`.
 pub fn run(
     root: &Path,
     base: &str,
     issue: Option<u32>,
     issue_json: Option<&PathBuf>,
+    list: bool,
 ) -> Result<Outcome> {
     let issue = match issue {
         Some(issue) => issue,
         None => branch_issue(root)?,
     };
     let comments = comments(root, issue, issue_json)?;
+    let amended =
+        Regex::new(r"^\*Amended \d{4}-\d{2}-\d{2}(?: (\([^)]*\)))?").expect("valid regex");
+    if list {
+        for comment in &comments {
+            if let Some(found) = amended.captures(comment.body.trim_start()) {
+                match found.get(1) {
+                    Some(reason) => println!("{} {}", comment.url, reason.as_str()),
+                    None => println!("{}", comment.url),
+                }
+            }
+        }
+        return Ok(Outcome::Clean);
+    }
     let merge_base = git::stdout(root, &["merge-base", base, "HEAD"])?;
     let messages = git::stdout(
         root,
@@ -76,7 +96,6 @@ pub fn run(
             &format!("{}..HEAD", merge_base.trim()),
         ],
     )?;
-    let amended = Regex::new(r"^\*Amended \d{4}-\d{2}-\d{2}").expect("valid regex");
     let mut report = Report::new(NAME);
     let mut found = 0;
     for comment in comments
