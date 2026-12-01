@@ -133,14 +133,14 @@ fn search(report: &mut Report<Check>, phrases: &[String], at: &str, contents: &[
         for (start, _) in text.joined.match_indices(phrase.as_str()) {
             let index = text.line_at(start);
             let word = within(&text.joined, start, start + phrase.len());
-            let within = if word == phrase {
+            let suffix = if word == phrase {
                 String::new()
             } else {
                 format!(" within \"{word}\"")
             };
             report.push(Check::Stale.problem(
                 at_line(at, index),
-                format!("\"{phrase}\"{within}: {}", text.lines[index].trim()),
+                format!("\"{phrase}\"{suffix}: {}", text.lines[index].trim()),
             ));
         }
     }
@@ -150,19 +150,19 @@ fn search(report: &mut Report<Check>, phrases: &[String], at: &str, contents: &[
 /// The match `start..end` of `joined`, widened at each end across the word it continues:
 /// at an end where the match ends in a word character and the text goes on with more.
 fn within(joined: &str, start: usize, end: usize) -> &str {
-    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let word_char = |c: char| c.is_alphanumeric() || c == '_';
     let (before, after) = (&joined[..start], &joined[end..]);
-    let start = if before.chars().next_back().is_some_and(word)
-        && joined[start..].chars().next().is_some_and(word)
+    let start = if before.chars().next_back().is_some_and(word_char)
+        && joined[start..].chars().next().is_some_and(word_char)
     {
-        before.trim_end_matches(word).len()
+        before.trim_end_matches(word_char).len()
     } else {
         start
     };
-    let end = if after.chars().next().is_some_and(word)
-        && joined[..end].chars().next_back().is_some_and(word)
+    let end = if after.chars().next().is_some_and(word_char)
+        && joined[..end].chars().next_back().is_some_and(word_char)
     {
-        joined.len() - after.trim_start_matches(word).len()
+        joined.len() - after.trim_start_matches(word_char).len()
     } else {
         end
     };
