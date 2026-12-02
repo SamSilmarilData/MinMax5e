@@ -16,7 +16,7 @@ The orchestrator gives you the input block that `docs/agents/review.md` defines,
 1. The diff: `git diff <range>` and `git log --oneline <range>`.
 2. `CODING_STANDARDS.md`, in full.
 3. The ADRs the ticket cites (`gh issue view <n> --json body`), and only the sections the diff touches. `docs/adr/README.md` indexes them. Read the ticket only for those ADR numbers and what the diff is for.
-4. Files the diff touches, as far as a finding needs.
+4. Files the diff touches, as far as a finding needs, read at the range's tip: `git show <tip>:<path>`, `git grep <pattern> <tip>`. The checkout stays as you found it: it may be another branch, holding the owner's uncommitted work (#151).
 
 Don't read `docs/architecture.md`, `GLOSSARY.md` or research notes end to end. Grep them for the terms and sections the diff uses.
 
