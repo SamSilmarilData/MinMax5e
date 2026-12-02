@@ -163,10 +163,6 @@ impl<'q> Projector<'q> {
         }
     }
 
-    pub(crate) fn query(&self) -> &'q Query {
-        self.query
-    }
-
     /// The feat slots a [`ClassKey`] names.
     pub(crate) fn slot_list(&self, index: usize) -> &[FeatSlot] {
         self.slots.get(index)

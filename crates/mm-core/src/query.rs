@@ -8,10 +8,10 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AbilityScores, AssumptionSet, ContentId, Fp, FpHasher, Level};
+use crate::{AbilityScores, AssumptionSet, BaseArrays, ContentId, Fp, FpHasher, Level};
 
-/// What a Solve is asked: the constraints on the Builds it ranges over, the base ability
-/// arrays they start from, the mode it ranks by, the Assumption Set they are evaluated
+/// What a Solve is asked: the constraints on the Builds it ranges over, how the Base arrays
+/// they start from are made, the mode it ranks by, the Assumption Set they are evaluated
 /// against, and the rest of the Encounter grid point it ranks at: the advantage state and
 /// the target's resistance. The grid point's AC is the Assumption Set's target AC.
 ///
@@ -23,7 +23,7 @@ use crate::{AbilityScores, AssumptionSet, ContentId, Fp, FpHasher, Level};
 ///     class: Some("2024:class/test-warrior|tst"),
 ///     require: [],
 ///     forbid: [],
-///     base_arrays: [(str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10)],
+///     base_arrays: Given([(str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10)]),
 ///     mode: Sustained,
 ///     assumptions: (
 ///         encounter_profile: (target_ac: 17, target_hp: 146),
@@ -52,9 +52,9 @@ pub struct Query {
     /// Content IDs no Build names.
     #[serde(default)]
     pub forbid: Vec<ContentId>,
-    /// The base ability arrays a Build may start from, before its background's and feats'
-    /// increases: spec.md's custom inputs. Point buy and the standard array come later.
-    pub base_arrays: Vec<AbilityScores>,
+    /// How the Base arrays a Build may start from are made, before its background's and
+    /// feats' increases.
+    pub base_arrays: BaseArrays,
     /// The DPR the Solve ranks by.
     pub mode: Mode,
     pub assumptions: AssumptionSet,
@@ -68,10 +68,12 @@ pub struct Query {
 
 impl Query {
     /// The `QueryFp` (architecture §1): a fingerprint of everything in the Query. The
-    /// required and forbidden Content IDs and the base arrays are sets, so their order and
-    /// repeats do not change it.
+    /// required and forbidden Content IDs and given Base arrays are sets, so their order and
+    /// repeats do not change it. Point buy and the standard array hash as their names, not
+    /// their arrays: a Query giving the same arrays has another `QueryFp` and the same
+    /// result.
     pub fn fp(&self) -> Fp {
-        let mut h = FpHasher::new("mm-core/QueryFp/1");
+        let mut h = FpHasher::new("mm-core/QueryFp/2");
         h.u64(u8::from(self.level).into());
         match &self.class {
             None => h.str("any-class"),
@@ -84,13 +86,23 @@ impl Query {
                 h.str(id.as_str());
             }
         }
-        let arrays: BTreeSet<&AbilityScores> = self.base_arrays.iter().collect();
-        h.u64(arrays.len() as u64);
-        for array in arrays {
-            for score in [
-                array.str, array.dex, array.con, array.int, array.wis, array.cha,
-            ] {
-                h.i64(score.into());
+        match &self.base_arrays {
+            BaseArrays::PointBuy => {
+                h.str("point-buy");
+            }
+            BaseArrays::StandardArray => {
+                h.str("standard-array");
+            }
+            BaseArrays::Given(arrays) => {
+                let arrays: BTreeSet<&AbilityScores> = arrays.iter().collect();
+                h.str("given").u64(arrays.len() as u64);
+                for array in arrays {
+                    for score in [
+                        array.str, array.dex, array.con, array.int, array.wis, array.cha,
+                    ] {
+                        h.i64(score.into());
+                    }
+                }
             }
         }
         // Each `match` on `Mode`, `AdvantageState` or `Resistance` maps to its own target, and

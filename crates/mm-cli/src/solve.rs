@@ -9,8 +9,7 @@
 //! - `--ac` and `--hp`: the Encounter Baseline's at CR = the level (ADR-0024);
 //! - `--adv`: `none`; `--resist`: `off` (`--resist` alone means `on`);
 //! - `--require` and `--forbid`: none; given, they replace the file's lists;
-//! - the base arrays, which no flag sets: the standard array placed for Str first and for
-//!   Dex first;
+//! - `--base-arrays`: the file's, or else point buy;
 //! - the Adventuring Day Model and the Nova horizon: the defaults `evaluate` uses;
 //! - `--top`: 3; `--budget`: none, so the Solve is exhaustive; `--rulings`: every Ruling
 //!   at the pack's default;
@@ -26,7 +25,8 @@
 //! signature within a tenth of it. A Build shown below the Quality floor, only to fill the
 //! list, says so with its relevance. The last lines say whether the top K by E are proven
 //! optimal, or, if `--budget` cut the Solve short, the Optimality gap; then the S2′ counters
-//! ([`mm_solver::Counters`]), with the bound slack at the Query's grid point, and the
+//! ([`mm_solver::Counters`]), with the Base arrays generated and left after the K-skyband and
+//! the bound slack at the Query's grid point, and the
 //! wall-clock time, which is advisory: no test reads it, and `--format ron` leaves it out
 //! (ADR-0050). `--format ron` prints the result, then the counters as its last field,
 //! `counters`.
@@ -49,8 +49,8 @@ use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use mm_core::query::Mode;
 use mm_core::{
-    Ability, AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Level,
-    Query, Resistance, RulingSet,
+    Ability, AbilityScores, AdvantageState, AssumptionSet, BaseArrays, ContentId, EncounterProfile,
+    Level, Query, Resistance, RulingSet,
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{Alternatives, OriginAndFeats, OriginChange};
@@ -94,6 +94,11 @@ pub struct SolveArgs {
     /// A Content ID no Build may name. Repeatable; replaces the file's list.
     #[arg(long, value_parser = ContentId::parse)]
     forbid: Vec<ContentId>,
+    /// How the Base arrays are made: every array 27-point buy allows, or every placement
+    /// of the standard array. Replaces the file's. Defaults to point buy; other arrays are
+    /// given in a Query file.
+    #[arg(long, value_enum)]
+    base_arrays: Option<BaseArraysArg>,
     /// How many Builds to show.
     #[arg(long, default_value_t = Options::default().top)]
     top: NonZeroUsize,
@@ -133,6 +138,12 @@ enum AdvArg {
     Adv,
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum BaseArraysArg {
+    PointBuy,
+    StandardArray,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum LensArg {
     Expected,
@@ -160,27 +171,6 @@ enum ResistArg {
 
 /// The level a Query without a file or `--level` asks for.
 const DEFAULT_LEVEL: Level = Level::MIN;
-
-/// The base arrays a Query without a file starts from: the standard array (15, 14, 13,
-/// 12, 10, 8) placed for Str first and for Dex first.
-const DEFAULT_BASE_ARRAYS: [AbilityScores; 2] = [
-    AbilityScores {
-        str: 15,
-        dex: 13,
-        con: 14,
-        int: 8,
-        wis: 12,
-        cha: 10,
-    },
-    AbilityScores {
-        str: 12,
-        dex: 15,
-        con: 14,
-        int: 10,
-        wis: 13,
-        cha: 8,
-    },
-];
 
 pub fn solve(args: &SolveArgs) -> Result<String> {
     let query = resolve(args)?;
@@ -296,6 +286,12 @@ fn resolve(args: &SolveArgs) -> Result<Query> {
     if !args.forbid.is_empty() {
         query.forbid.clone_from(&args.forbid);
     }
+    if let Some(arrays) = args.base_arrays {
+        query.base_arrays = match arrays {
+            BaseArraysArg::PointBuy => BaseArrays::PointBuy,
+            BaseArraysArg::StandardArray => BaseArrays::StandardArray,
+        };
+    }
     Ok(query)
 }
 
@@ -317,7 +313,7 @@ fn defaults(level: Level, ac: Option<i32>, hp: Option<NonZeroU32>) -> Query {
         class: None,
         require: Vec::new(),
         forbid: Vec::new(),
-        base_arrays: DEFAULT_BASE_ARRAYS.to_vec(),
+        base_arrays: BaseArrays::PointBuy,
         mode: Mode::Sustained,
         assumptions,
         advantage: AdvantageState::Normal,
@@ -422,6 +418,11 @@ fn render_counters(out: &mut String, counters: &Counters) {
         "    lattice    {} distinct kits, {} Kit Shapes, {} origin-and-feats rows the skyline \
          dropped",
         lattice.kits, lattice.shapes, lattice.dropped
+    );
+    let _ = writeln!(
+        out,
+        "    arrays     {} Base arrays generated, {} left after the K-skyband",
+        lattice.arrays_generated, lattice.arrays_left
     );
     let ratio = counters
         .prune_ratio()

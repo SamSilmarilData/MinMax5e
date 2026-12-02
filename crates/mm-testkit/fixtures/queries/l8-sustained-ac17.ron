@@ -4,10 +4,10 @@
 // array placed for Str first and for Dex first.
 (
     level: 8,
-    base_arrays: [
+    base_arrays: Given([
         (str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10),
         (str: 12, dex: 15, con: 14, int: 10, wis: 13, cha: 8),
-    ],
+    ]),
     mode: Sustained,
     assumptions: (
         encounter_profile: (target_ac: 17, target_hp: 146),

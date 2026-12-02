@@ -9,7 +9,7 @@
 use std::num::NonZeroUsize;
 
 use mm_core::query::Mode;
-use mm_core::{ContentId, Query, RulingSet};
+use mm_core::{BaseArrays, ContentId, Query, RulingSet};
 use mm_engine::Engine;
 use mm_load::Pack;
 use mm_solver::{
@@ -56,6 +56,45 @@ fn the_top_3_are_brute_forces_top_3_kits_to_the_bit() {
         let query = compilable(fixtures::query_under::<TestRules>(&name));
         assert_top_3_is_brute_forces(&pack, &query, &name);
     }
+}
+
+#[test]
+fn on_small_point_buy_budgets_the_base_array_skyband_drops_arrays_but_not_the_top_3() {
+    // Point buy's arrays at budgets brute force can cover, given as arrays. On the fixture
+    // pack only Str is read, so most arrays tie with another and the skyband drops them.
+    let pack = fixtures::pack::<TestRules>();
+    for (name, budget) in [("l5-nova-ac15-warrior", 2), ("l8-sustained-ac17", 1)] {
+        let arrays = BaseArrays::point_buy(budget);
+        let query = Query {
+            base_arrays: BaseArrays::Given(arrays.clone()),
+            ..compilable(fixtures::query_under::<TestRules>(name))
+        };
+        let what = format!("{name}, point buy at {budget}");
+        let (_, counters) =
+            mm_solver::solve_with_counters(&pack, &query, &Options::default()).expect("solves");
+        let lattice = &counters.lattice;
+        assert_eq!(lattice.arrays_generated, arrays.len(), "{what}");
+        assert!(
+            lattice.arrays_left < lattice.arrays_generated,
+            "{what}: {lattice:?}"
+        );
+        assert_top_3_is_brute_forces(&pack, &query, &what);
+    }
+}
+
+#[test]
+fn point_buy_gives_the_top_k_its_whole_expansion_given_as_arrays_gives() {
+    let pack = fixtures::pack::<TestRules>();
+    let headline = compilable(fixtures::query_under::<TestRules>("l8-sustained-ac17"));
+    let solve = |base_arrays| {
+        let query = Query {
+            base_arrays,
+            ..headline.clone()
+        };
+        mm_solver::solve(&pack, &query, &Options::default()).expect("solves")
+    };
+    let given = solve(BaseArrays::Given(BaseArrays::point_buy(27)));
+    assert_eq!(solve(BaseArrays::PointBuy), given);
 }
 
 #[test]

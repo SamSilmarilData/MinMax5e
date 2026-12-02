@@ -28,6 +28,10 @@ _Avoid_: raw entry, source record
 An Encoding whose Upstream record changed after a Corpus version bump and has not yet been re-reviewed.
 _Avoid_: outdated, broken
 
+**Partial encoding**:
+An Encoding that declares which of its item's damage-relevant features it does not yet model, each with a reason. Every result that reads one says so.
+_Avoid_: stub, incomplete encoding, draft
+
 **Encoding**:
 The project-authored, executable description of what one content item does mechanically, containing no copied rulebook text.
 _Avoid_: script, automation, parsed feature, rule
@@ -138,6 +142,10 @@ _Avoid_: character, sheet, template
 **Build state**:
 A Build's choices as of one level, regardless of the order in which they were made.
 _Avoid_: sub-build, partial build
+
+**Base array**:
+The six ability scores a Build starts with, before its background's increases and any feat: produced by point buy or the standard array, or given directly in the Query.
+_Avoid_: stat array, rolled stats, starting scores
 
 **Combat Kit**:
 The combat-relevant projection of a Build state (attack bonuses, damage, riders, resources, actions, masteries) that a Rotation is solved over.
@@ -256,7 +264,7 @@ A search of the Build space for the highest-ranked Builds under an objective and
 _Avoid_: optimise, generate
 
 **Query**:
-What a Solve is asked: its constraints (level, class, and the Content IDs it requires or forbids), the base ability arrays its Builds start from, the DPR it ranks by (Nova or Sustained), an Assumption Set, and the rest of the Encounter grid point it ranks at (advantage state and target resistance), fingerprinted as `QueryFp`. It is saved as a file, and a Share Link carries one.
+What a Solve is asked: its constraints (level, class, and the Content IDs it requires or forbids), how the Base arrays its Builds start from are made (point buy, the standard array, or given), the DPR it ranks by (Nova or Sustained), an Assumption Set, and the rest of the Encounter grid point it ranks at (advantage state and target resistance), fingerprinted as `QueryFp`. It is saved as a file, and a Share Link carries one.
 _Avoid_: request, search parameters, Solve (the search a Query asks for)
 
 **Evaluate**:

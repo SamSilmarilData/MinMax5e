@@ -10,7 +10,7 @@
 //! - [`Build`] and [`AssumptionSet`]: what is evaluated, and against what, with the
 //!   Encounter Baseline default target ([`EncounterProfile::baseline`], ADR-0024) and the
 //!   rule that fills in the target figures not given ([`AssumptionSet::target`]).
-//! - [`Query`]: what a Solve is asked.
+//! - [`Query`]: what a Solve is asked, and [`BaseArrays`], how its Base arrays are made.
 //! - [`Level`]: a character level, 1 to 20.
 //! - [`Citation`] and [`SourceTier`]: where an encoded feature comes from, and how far it is
 //!   trusted (ADR-0007).
@@ -22,6 +22,7 @@
 //! Dependencies are serde, thiserror and blake3 only, and not `mm-dice` (ADR-0034).
 
 pub mod assumptions;
+mod base_arrays;
 pub mod build;
 mod citation;
 pub mod effect;
@@ -38,6 +39,7 @@ mod sources;
 pub use assumptions::{
     AdventuringDayModel, AssumptionError, AssumptionSet, DEFAULT_NOVA_ROUNDS, EncounterProfile,
 };
+pub use base_arrays::{BaseArrays, BaseArraysError};
 pub use build::{Ability, AbilityScores, Build, BuildError, Loadout};
 pub use citation::{Citation, SourceTier};
 pub use fp::{Fp, FpHasher};

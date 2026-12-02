@@ -46,12 +46,13 @@ pub(crate) struct OriginKey {
 type Start = (BackgroundKey, AbilityScores);
 
 /// The origin-and-feats factor table for a class with `slots` (its feat slots up to the
-/// Query's level), and how many rows the skyline dropped. With `k`, each step keeps only
-/// the values fewer than `k` others dominate.
+/// Query's level), from the Base arrays `arrays`, and how many rows the skyline dropped.
+/// With `k`, each step keeps only the values fewer than `k` others dominate.
 pub(crate) fn origins<R: Ruleset>(
     pack: &Pack<R>,
     projector: &mut Projector<'_>,
     slots: &[FeatSlot],
+    arrays: &[AbilityScores],
     k: Option<usize>,
 ) -> (Table<OriginKey, OriginAndFeats>, usize) {
     let feats: Vec<&FeatRecord> = pack
@@ -61,7 +62,9 @@ pub(crate) fn origins<R: Ruleset>(
         .filter(|feat| feat.category.is_some() && !projector.forbids([&feat.id]))
         .collect();
     let mut starts: Vec<(Start, BTreeSet<(ContentId, ContentId)>)> =
-        starts(pack, projector, slots, &feats).into_iter().collect();
+        starts(pack, projector, slots, arrays, &feats)
+            .into_iter()
+            .collect();
     let mut dropped = 0;
     if let Some(k) = k {
         let before = starts.len();
@@ -156,17 +159,16 @@ fn with_feats<R: Ruleset>(
     table
 }
 
-/// Every background with an Origin feat, each base array and each choice of the
-/// background's increases: the scores before any feat, by background projection, with the
-/// backgrounds (and their Origin feats) that reach them.
+/// Every background with an Origin feat, each of the Base arrays `arrays` and each choice of
+/// the background's increases: the scores before any feat, by background projection, with
+/// the backgrounds (and their Origin feats) that reach them.
 fn starts<R: Ruleset>(
     pack: &Pack<R>,
     projector: &mut Projector<'_>,
     slots: &[FeatSlot],
+    arrays: &[AbilityScores],
     feats: &[&FeatRecord],
 ) -> Table<Start, (ContentId, ContentId)> {
-    let base_arrays: BTreeSet<AbilityScores> =
-        projector.query().base_arrays.iter().copied().collect();
     let mut table = Table::new();
     for background in pack
         .features_defs::<kind::Background>()
@@ -185,7 +187,7 @@ fn starts<R: Ruleset>(
             taken: retakeable(origin_feat, slots, feats).then(|| origin_feat.clone()),
             required: projector.required([&background.id, origin_feat]),
         };
-        for &base in &base_arrays {
+        for &base in arrays {
             for scores in with_background(background, base) {
                 table
                     .entry((key.clone(), scores))
@@ -210,7 +212,7 @@ fn retakeable(id: &ContentId, slots: &[FeatSlot], feats: &[&FeatRecord]) -> bool
 }
 
 /// The most the feats in `slots` can raise Str, prerequisites aside.
-fn str_headroom(slots: &[FeatSlot], feats: &[&FeatRecord]) -> i32 {
+pub(crate) fn str_headroom(slots: &[FeatSlot], feats: &[&FeatRecord]) -> i32 {
     slots
         .iter()
         .map(|slot| {
@@ -229,6 +231,9 @@ fn str_headroom(slots: &[FeatSlot], feats: &[&FeatRecord]) -> i32 {
         .sum()
 }
 
+/// The most a background raises one ability (+2 to one, +1 to another).
+pub(crate) const BACKGROUND_MOST: i32 = 2;
+
 /// `base` raised by each choice of `background`'s increases: +2 and +1 to two different
 /// abilities it lists, or +1 to each of three.
 fn with_background(background: &BackgroundRecord, base: AbilityScores) -> Vec<AbilityScores> {
@@ -239,7 +244,7 @@ fn with_background(background: &BackgroundRecord, base: AbilityScores) -> Vec<Ab
             listed
                 .iter()
                 .filter(move |&&one| one != two)
-                .map(move |&one| raise(raise(base, two, 2), one, 1))
+                .map(move |&one| raise(raise(base, two, BACKGROUND_MOST), one, 1))
         })
         .collect();
     if let [a, b, c] = listed[..] {

@@ -1,0 +1,26 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: counters
+---
+(
+    lattice: (
+        kits: 416,
+        shapes: 20,
+        dropped: 0,
+        arrays_generated: 191587,
+        arrays_left: 8,
+    ),
+    work: (
+        screened: 150,
+        pruned: 266,
+        unexplored: 0,
+        slack: (
+            least: 0.0010101020090908387,
+            most: 0.3704746240190449,
+        ),
+        node_lanes: 27850752,
+        exact: 3,
+    ),
+    pool: 39,
+    capacity: 5760,
+)

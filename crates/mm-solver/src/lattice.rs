@@ -39,9 +39,11 @@
 //!
 //! # The skyline
 //!
-//! With pruning on, each origin-and-feats step keeps only the rows fewer than K others
-//! dominate (the K-skyband, so the top K survive), K being the Candidate pool's size
-//! ([`Options::pool_size`]), so the top K survive at every grid point. Dominance is by Str
+//! With pruning on, the Base arrays the Query's variant makes are first cut to their
+//! K-skyband on the abilities the pack reads (the `base_arrays` module doc), and each
+//! origin-and-feats step keeps only the rows fewer than K others dominate (the K-skyband,
+//! so the top K survive), K being the Candidate pool's size ([`Options::pool_size`]), so
+//! the top K survive at every grid point. Dominance is by Str
 //! alone, between rows equal in every other column: then each Build of the lower row has a
 //! counterpart in the higher one, with the same choices elsewhere and the same feats and
 //! increases, which is legal (prerequisites are minimum scores) and has a higher Str
@@ -86,6 +88,10 @@ pub struct Lattice {
     /// skyline", above): a start dropped before the feats counts once, however many rows its
     /// feats would have made. 0 with pruning off.
     pub dropped: usize,
+    /// The Base arrays the Query's variant makes, each once.
+    pub arrays_generated: usize,
+    /// Those left after the Base array K-skyband: all of them with pruning off.
+    pub arrays_left: usize,
 }
 
 impl Lattice {
@@ -95,18 +101,23 @@ impl Lattice {
             kits: self.entries.len(),
             shapes: self.shapes,
             dropped: self.dropped,
+            arrays_generated: self.arrays_generated,
+            arrays_left: self.arrays_left,
         }
     }
 }
 
-/// How big a kit lattice is: its distinct kits and Kit Shapes, and the origin-and-feats rows
-/// its skyline dropped ([`Lattice`]'s fields). The serialisable summary `JobPlan` carries
-/// (ADR-0050); nesting it in [`Lattice`] would hold `kits` beside `entries.len()` (#143).
+/// How big a kit lattice is: its distinct kits and Kit Shapes, the origin-and-feats rows its
+/// skyline dropped, and the Base arrays generated and left ([`Lattice`]'s fields). The
+/// serialisable summary `JobPlan` carries (ADR-0050); nesting it in [`Lattice`] would hold
+/// `kits` beside `entries.len()` (#143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LatticeSize {
     pub kits: usize,
     pub shapes: usize,
     pub dropped: usize,
+    pub arrays_generated: usize,
+    pub arrays_left: usize,
 }
 
 /// One distinct kit of the lattice: its canonical Build, and every joined row whose Builds
@@ -339,6 +350,12 @@ pub fn lattice<R: Ruleset>(
     let weapons = projector.weapons(pack);
     let classes = projector.classes(pack);
     let every: Required = (0..query.require.len()).collect();
+    let mut arrays = query.base_arrays.expand();
+    let arrays_generated = arrays.len();
+    if let Some(k) = k {
+        let slot_lists = classes.keys().map(|key| projector.slot_list(key.slots));
+        arrays = crate::base_arrays::skyband(pack, arrays, slot_lists, k);
+    }
     let mut origins_by_slots = BTreeMap::new();
     let mut kits = Kits::new();
     let mut dropped = 0;
@@ -348,7 +365,7 @@ pub fn lattice<R: Ruleset>(
             btree_map::Entry::Vacant(slot) => {
                 let slots = projector.slot_list(class_key.slots).to_vec();
                 let (table, skyline_dropped) =
-                    crate::origin::origins(pack, &mut projector, &slots, k);
+                    crate::origin::origins(pack, &mut projector, &slots, &arrays, k);
                 dropped += skyline_dropped;
                 slot.insert(table)
             }
@@ -395,6 +412,8 @@ pub fn lattice<R: Ruleset>(
         entries,
         shapes,
         dropped,
+        arrays_generated,
+        arrays_left: arrays.len(),
     })
 }
 

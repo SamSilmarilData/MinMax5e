@@ -1,0 +1,123 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: shown
+---
+[
+    (
+        entry: (
+            canonical: (
+                species: "2024:species/test-starborn|tst",
+                background: "2024:background/test-drillhand|tst",
+                origin_feat: "2024:feat/test-steady|tst",
+                abilities: (
+                    str: 18,
+                    dex: 8,
+                    con: 9,
+                    int: 8,
+                    wis: 8,
+                    cha: 8,
+                ),
+                levels: [
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                ],
+                subclasses: [
+                    "2024:subclass/test-crusader/test-hexsworn|tst",
+                ],
+                feats: [
+                    "2024:feat/test-athlete|tst",
+                    "2024:feat/test-great-style|tst",
+                    "2024:feat/test-heavy-hitter|tst",
+                ],
+                loadout: (
+                    main_hand: "2024:item/test-greatblade|tst",
+                ),
+            ),
+        ),
+        dpr: 34.044976375704515,
+    ),
+    (
+        entry: (
+            canonical: (
+                species: "2024:species/test-starborn|tst",
+                background: "2024:background/test-drillhand|tst",
+                origin_feat: "2024:feat/test-steady|tst",
+                abilities: (
+                    str: 18,
+                    dex: 8,
+                    con: 9,
+                    int: 8,
+                    wis: 8,
+                    cha: 8,
+                ),
+                levels: [
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                ],
+                subclasses: [
+                    "2024:subclass/test-crusader/test-ancients|tst",
+                ],
+                feats: [
+                    "2024:feat/test-athlete|tst",
+                    "2024:feat/test-great-style|tst",
+                    "2024:feat/test-heavy-hitter|tst",
+                ],
+                loadout: (
+                    main_hand: "2024:item/test-greatblade|tst",
+                ),
+            ),
+        ),
+        dpr: 30.727012341327754,
+    ),
+    (
+        entry: (
+            canonical: (
+                species: "2024:species/test-starborn|tst",
+                background: "2024:background/test-drillhand|tst",
+                origin_feat: "2024:feat/test-steady|tst",
+                abilities: (
+                    str: 18,
+                    dex: 8,
+                    con: 10,
+                    int: 8,
+                    wis: 8,
+                    cha: 8,
+                ),
+                levels: [
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                    "2024:class/test-crusader|tst",
+                ],
+                subclasses: [
+                    "2024:subclass/test-crusader/test-hexsworn|tst",
+                ],
+                feats: [
+                    "2024:feat/test-athlete|tst",
+                    "2024:feat/test-durable|tst",
+                    "2024:feat/test-great-style|tst",
+                ],
+                loadout: (
+                    main_hand: "2024:item/test-greatblade|tst",
+                ),
+            ),
+        ),
+        dpr: 30.657363778080995,
+    ),
+]
