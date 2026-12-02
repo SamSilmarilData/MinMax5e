@@ -86,6 +86,10 @@ pub struct Lattice {
     /// skyline", above): a start dropped before the feats counts once, however many rows its
     /// feats would have made. 0 with pruning off.
     pub dropped: usize,
+    /// The Base arrays the Query's variant makes, each once.
+    pub arrays_generated: usize,
+    /// Those left after the Base array K-skyband: all of them with pruning off.
+    pub arrays_left: usize,
 }
 
 impl Lattice {
@@ -95,18 +99,23 @@ impl Lattice {
             kits: self.entries.len(),
             shapes: self.shapes,
             dropped: self.dropped,
+            arrays_generated: self.arrays_generated,
+            arrays_left: self.arrays_left,
         }
     }
 }
 
-/// How big a kit lattice is: its distinct kits and Kit Shapes, and the origin-and-feats rows
-/// its skyline dropped ([`Lattice`]'s fields). The serialisable summary `JobPlan` carries
-/// (ADR-0050); nesting it in [`Lattice`] would hold `kits` beside `entries.len()` (#143).
+/// How big a kit lattice is: its distinct kits and Kit Shapes, the origin-and-feats rows its
+/// skyline dropped, and the Base arrays generated and left ([`Lattice`]'s fields). The
+/// serialisable summary `JobPlan` carries (ADR-0050); nesting it in [`Lattice`] would hold
+/// `kits` beside `entries.len()` (#143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LatticeSize {
     pub kits: usize,
     pub shapes: usize,
     pub dropped: usize,
+    pub arrays_generated: usize,
+    pub arrays_left: usize,
 }
 
 /// One distinct kit of the lattice: its canonical Build, and every joined row whose Builds
@@ -339,6 +348,14 @@ pub fn lattice<R: Ruleset>(
     let weapons = projector.weapons(pack);
     let classes = projector.classes(pack);
     let every: Required = (0..query.require.len()).collect();
+    let mut arrays = query.base_arrays.expand();
+    let arrays_generated = arrays.len();
+    if let Some(k) = k {
+        let read = crate::base_arrays::read_abilities(pack);
+        let slot_lists = classes.keys().map(|key| projector.slot_list(key.slots));
+        let headroom = crate::base_arrays::str_headroom(pack, slot_lists);
+        arrays = crate::base_arrays::skyband(arrays, &read, k, headroom);
+    }
     let mut origins_by_slots = BTreeMap::new();
     let mut kits = Kits::new();
     let mut dropped = 0;
@@ -348,7 +365,7 @@ pub fn lattice<R: Ruleset>(
             btree_map::Entry::Vacant(slot) => {
                 let slots = projector.slot_list(class_key.slots).to_vec();
                 let (table, skyline_dropped) =
-                    crate::origin::origins(pack, &mut projector, &slots, k);
+                    crate::origin::origins(pack, &mut projector, &slots, &arrays, k);
                 dropped += skyline_dropped;
                 slot.insert(table)
             }
@@ -395,6 +412,8 @@ pub fn lattice<R: Ruleset>(
         entries,
         shapes,
         dropped,
+        arrays_generated,
+        arrays_left: arrays.len(),
     })
 }
 

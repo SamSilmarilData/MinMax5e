@@ -7,6 +7,8 @@ Counters(
     kits: 384,
     shapes: 20,
     dropped: 4,
+    arrays_generated: 2,
+    arrays_left: 2,
   ),
   work: Work(
     screened: 89,

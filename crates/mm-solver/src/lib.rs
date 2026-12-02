@@ -34,6 +34,7 @@
 //! finalists exactly: their Exact Job ([`finalists`]) runs and merges after the plan's
 //! Screen Jobs (ADR-0020's two tiers).
 
+mod base_arrays;
 mod bound;
 mod diversity;
 mod factor;
