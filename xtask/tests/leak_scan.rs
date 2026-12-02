@@ -390,6 +390,33 @@ fn it_is_quiet_about_the_hook_when_its_path_runs_through_a_symlink() {
     assert!(!run.stderr().contains("core.hooksPath"), "{}", run.stderr());
 }
 
+/// A linked worktree shares the main tree's config, whose absolute `core.hooksPath` names
+/// the main tree's `.githooks`: git runs that hook from the linked worktree too.
+#[test]
+fn it_is_quiet_about_the_hook_in_a_linked_worktree_of_an_enabled_clone() {
+    let tree = TempTree::git();
+    tree.track("README.md", "hi\n")
+        .track(".githooks/pre-commit", "#!/bin/sh\n")
+        .commit("init");
+    let hooks = tree.path().join(".githooks");
+    tree.run_git(&[
+        "config",
+        "core.hooksPath",
+        hooks.to_str().expect("a UTF-8 temp path"),
+    ]);
+    let elsewhere = TempTree::new();
+    let linked = elsewhere.path().join("linked");
+    tree.run_git(&[
+        "worktree",
+        "add",
+        "--quiet",
+        linked.to_str().expect("a UTF-8 temp path"),
+    ]);
+    let run = xtask(&["leak-scan", "--root", linked.to_str().unwrap()]);
+    run.assert_ok();
+    assert!(!run.stderr().contains("core.hooksPath"), "{}", run.stderr());
+}
+
 #[test]
 fn it_warns_when_the_hooks_path_names_another_directory() {
     let tree = TempTree::git();

@@ -25,7 +25,7 @@ use serde::Deserialize;
 
 use crate::Outcome;
 use crate::content_id;
-use crate::git::{RepoFile, hooks_path, tracked_files, untracked_files};
+use crate::git::{RepoFile, hooks_path, main_worktree, tracked_files, untracked_files};
 use crate::report::{Check as _, Problem, Report, at_line, lines};
 
 /// The guard's name, as its subcommand and its report give it.
@@ -166,8 +166,16 @@ pub fn run(root: &Path) -> Result<Outcome> {
 }
 
 /// Prints a reminder when this clone's pre-commit hook is off. CI has no hooks to enable.
+/// A linked worktree shares the main tree's config, so a setting naming the main tree's
+/// hooks directory by its absolute path enables the hook there too.
 fn warn_if_hook_disabled(root: &Path) -> Result<()> {
-    let enabled = hooks_path(root)?.is_some_and(|setting| names_hooks_dir(root, &setting));
+    let main = main_worktree(root)?;
+    let enabled = hooks_path(root)?.is_some_and(|setting| {
+        names_hooks_dir(root, &setting)
+            || main
+                .as_deref()
+                .is_some_and(|main| names_hooks_dir(main, &setting))
+    });
     if std::env::var_os("CI").is_none() && !enabled {
         eprintln!(
             "leak-scan: the pre-commit hook is not enabled in this clone, so commits are not scanned. Enable it with: git config core.hooksPath {HOOKS_DIR}"
