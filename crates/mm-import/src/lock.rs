@@ -8,6 +8,7 @@ use mm_core::ContentHash;
 use serde::{Deserialize, Serialize};
 
 use crate::canonical::{canonical, sha256};
+use crate::fetch;
 use crate::{FetchError, Fetcher};
 
 /// The repository the Corpus comes from (research 08 §1.1).
@@ -82,14 +83,8 @@ impl Lock {
         let files = paths
             .into_iter()
             .map(|path| {
-                let bytes = fetcher
-                    .fetch(&path)
-                    .map_err(|source| FetchError::Unavailable {
-                        path: path.clone(),
-                        source,
-                    })?;
                 Ok(LockedFile {
-                    sha256: sha256(&bytes),
+                    sha256: sha256(&fetch::read(fetcher, &path)?),
                     path,
                 })
             })

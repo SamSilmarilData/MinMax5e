@@ -138,10 +138,7 @@ fn fetch_from(lock: &Lock, source: &impl Fetcher) -> Result<String> {
     let cached = Folder(&corpus);
     let (mut fetched, mut verified) = (0, 0);
     for file in &lock.files {
-        if cached
-            .fetch(&file.path)
-            .is_ok_and(|bytes| file.verify(&bytes).is_ok())
-        {
+        if file.fetch(&cached).is_ok() {
             verified += 1;
             continue;
         }
@@ -170,17 +167,15 @@ pub fn import(args: &ImportArgs) -> Result<String> {
         .with_context(|| format!("reading {}", args.rulesets.display()))?;
     let rulesets = Rulesets::parse(&rulesets_text)?;
     let cache = cache_dir()?;
-    let corpus = cache.join("corpus").join(lock.hash());
+    let lock_hash = lock.hash();
+    let corpus = cache.join("corpus").join(&lock_hash);
     if !corpus.is_dir() {
-        bail!(
-            "the Corpus for lock {} is not in the cache; run `mm-cli fetch` first",
-            lock.hash()
-        );
+        bail!("the Corpus for lock {lock_hash} is not in the cache; run `mm-cli fetch` first");
     }
     let import = mm_import::import(&lock, &Folder(&corpus), &rulesets)?;
     let reviewed = reviewed_hashes(&args.pack_dirs)?;
 
-    let pack = cache.join("packs").join(lock.hash()).join(RULESET_2024);
+    let pack = cache.join("packs").join(&lock_hash).join(RULESET_2024);
     let records = pack.join("records");
     if records.exists() {
         fs::remove_dir_all(&records).with_context(|| format!("clearing {}", records.display()))?;
@@ -194,8 +189,7 @@ pub fn import(args: &ImportArgs) -> Result<String> {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "Imported lock {}: {} record(s) for Ruleset {RULESET_2024}",
-        lock.hash(),
+        "Imported lock {lock_hash}: {} record(s) for Ruleset {RULESET_2024}",
         import.records.len()
     );
     let mut kinds: Vec<(&str, usize)> = Vec::new();
@@ -216,7 +210,6 @@ pub fn import(args: &ImportArgs) -> Result<String> {
     }
 
     let packs = cache.join("packs");
-    let lock_hash = lock.hash();
     let baseline = baseline(&packs, &lock_hash)?;
     let manifest = Manifest::new(
         &lock_hash,
@@ -338,16 +331,8 @@ fn reviewed_hashes(pack_dirs: &[PathBuf]) -> Result<BTreeMap<ContentId, ContentH
         let encoding: Encoding = ron::Options::default()
             .from_str(&source.text)
             .with_context(|| format!("parsing the encoding {}", source.name))?;
-        let (id, hash) = match encoding {
-            Encoding::Class(e) => (e.class, e.reviewed),
-            Encoding::Subclass(e) => (e.subclass, e.reviewed),
-            Encoding::Species(e)
-            | Encoding::Background(e)
-            | Encoding::Feat(e)
-            | Encoding::MasteryProperty(e) => (e.id, e.reviewed),
-        };
-        if let Some(hash) = hash {
-            reviewed.insert(id, hash);
+        if let Some(hash) = encoding.reviewed() {
+            reviewed.insert(encoding.id().clone(), hash);
         }
     }
     Ok(reviewed)
@@ -446,4 +431,15 @@ fn collect_files(root: &Path, dir: &Path, paths: &mut Vec<String>) -> std::io::R
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_import_writes_the_2024_rulesets_pack_under_its_prefix() {
+        // `mm-import` cannot depend on the rules crate, so it holds the prefix too.
+        assert_eq!(RULESET_2024, Rules2024::PREFIX);
+    }
 }

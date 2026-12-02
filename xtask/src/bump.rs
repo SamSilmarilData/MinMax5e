@@ -23,6 +23,7 @@ use crate::Outcome;
 pub const NAME: &str = "bump";
 
 /// The repository the Corpus comes from: `mm_import::REPOSITORY`, `mm-cli lock`'s default.
+/// xtask cannot depend on `mm-import`, so a test ties the two through the committed lock.
 pub const REPOSITORY: &str = "5etools-mirror-3/5etools-src";
 
 /// Rewrites `lock` for release `tag`: from the checkout at `from`, hashing the files of the
@@ -129,4 +130,20 @@ fn git(dir: &Path, args: &[&str]) -> Result<String> {
         );
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_repository_is_the_committed_locks() {
+        // `mm-import`'s test `committed.rs` ties `mm_import::REPOSITORY` to the same lock.
+        let lock: toml::Table = toml::from_str(include_str!("../../upstream.lock.toml"))
+            .expect("the committed lock is TOML");
+        assert_eq!(
+            lock.get("repository").and_then(toml::Value::as_str),
+            Some(REPOSITORY)
+        );
+    }
 }

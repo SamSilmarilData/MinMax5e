@@ -58,13 +58,21 @@ impl LockedFile {
     /// # Errors
     /// If `fetcher` cannot read it, or it does not match the lock.
     pub fn fetch(&self, fetcher: &impl Fetcher) -> Result<Vec<u8>, FetchError> {
-        let bytes = fetcher
-            .fetch(&self.path)
-            .map_err(|source| FetchError::Unavailable {
-                path: self.path.clone(),
-                source,
-            })?;
+        let bytes = read(fetcher, &self.path)?;
         self.verify(&bytes)?;
         Ok(bytes)
     }
+}
+
+/// The bytes of the file at `path` from `fetcher`, unchecked.
+///
+/// # Errors
+/// [`FetchError::Unavailable`], naming `path`, if `fetcher` cannot read it.
+pub(crate) fn read(fetcher: &impl Fetcher, path: &str) -> Result<Vec<u8>, FetchError> {
+    fetcher
+        .fetch(path)
+        .map_err(|source| FetchError::Unavailable {
+            path: path.to_owned(),
+            source,
+        })
 }

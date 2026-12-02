@@ -25,6 +25,32 @@ pub enum Encoding {
     MasteryProperty(FeaturesEncoding),
 }
 
+impl Encoding {
+    /// The Content ID of the record this encodes.
+    pub fn id(&self) -> &ContentId {
+        match self {
+            Encoding::Class(e) => &e.class,
+            Encoding::Subclass(e) => &e.subclass,
+            Encoding::Species(e)
+            | Encoding::Background(e)
+            | Encoding::Feat(e)
+            | Encoding::MasteryProperty(e) => &e.id,
+        }
+    }
+
+    /// The hash of its record's Upstream record that it was reviewed against (ADR-0031).
+    pub fn reviewed(&self) -> Option<ContentHash> {
+        match self {
+            Encoding::Class(e) => e.reviewed,
+            Encoding::Subclass(e) => e.reviewed,
+            Encoding::Species(e)
+            | Encoding::Background(e)
+            | Encoding::Feat(e)
+            | Encoding::MasteryProperty(e) => e.reviewed,
+        }
+    }
+}
+
 /// What a class grants at each level.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

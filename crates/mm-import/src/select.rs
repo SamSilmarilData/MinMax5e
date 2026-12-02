@@ -38,7 +38,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::ImportError;
-use crate::derive::{Gathered, key_of, slug};
+use crate::derive::{Gathered, class_key, is_feature_of, key_of, slug, str_field};
 use crate::rulesets::{RULESET_2014, RULESET_2024, Rulesets};
 
 /// What the selection left out of the pack, as counts.
@@ -319,17 +319,6 @@ fn legacy_candidates(gathered: &Gathered, set_aside: &Gathered) -> Vec<String> {
     candidates
 }
 
-/// Whether `feature` is one of `subclass`'s features.
-fn is_feature_of(subclass: &Value, feature: &Value) -> bool {
-    let is = |field: &str, of: &str| {
-        str_field(feature, field).eq_ignore_ascii_case(str_field(subclass, of))
-    };
-    is("className", "className")
-        && is("classSource", "classSource")
-        && is("subclassShortName", "shortName")
-        && is("subclassSource", "source")
-}
-
 fn refuse_copies(gathered: &mut Gathered) -> Result<(), ImportError> {
     for (_, list) in gathered.lists_mut() {
         if let Some(copy) = list.iter().find(|json| json.get("_copy").is_some()) {
@@ -340,19 +329,6 @@ fn refuse_copies(gathered: &mut Gathered) -> Result<(), ImportError> {
         }
     }
     Ok(())
-}
-
-/// The `Name|SOURCE` key of the class a subclass or feature belongs to.
-fn class_key(json: &Value) -> String {
-    format!(
-        "{}|{}",
-        str_field(json, "className"),
-        str_field(json, "classSource")
-    )
-}
-
-fn str_field<'v>(json: &'v Value, field: &str) -> &'v str {
-    json.get(field).and_then(Value::as_str).unwrap_or_default()
 }
 
 /// Whether the importer recognises `key` on a record of 5e.tools kind `kind`: it reads it,

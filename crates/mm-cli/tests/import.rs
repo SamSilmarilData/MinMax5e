@@ -1,12 +1,10 @@
 //! `mm-cli lock`, `fetch` and `import` as processes on the synthetic corpus (spec #150's
 //! seam, #156): the imported corpus, on the content the hand-written fixture pack has, solves
-//! exactly as that pack.
-//!
-//! Each test's cache is `MINMAX5E_CACHE` in its own directory under the system temp
-//! directory, outside the repository, and its lock is generated there: a `.toml` under
-//! `fixtures/` would fail `leak-scan`.
+//! exactly as that pack. Its scratch directories are `common/scratch.rs`'s.
 
 mod common;
+#[path = "common/scratch.rs"]
+mod scratch;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,52 +13,11 @@ use std::process::{Command, Output};
 use common::{stderr_of_failure, stdout_of};
 use mm_core::records::Record;
 use mm_testkit::fixtures;
-
-/// The `rulesets.toml` the tests import `v1` with: `TST` is the 2024 source, `TSTL` a
-/// 2014 one, and `v1`'s `TSTU` is unlisted; the class scope leaves out `Test Warden`.
-const RULESETS: &str = r#"classes = ["Test Warrior|TST", "Test Crusader|TST"]
-
-[sources]
-TST = "2024"
-TSTL = "2014"
-"#;
-
-/// A scratch directory outside the repository holding a test's cache, lock and
-/// `rulesets.toml`, removed when dropped.
-struct Scratch {
-    root: PathBuf,
-}
+use scratch::{RULESETS, Scratch, pack_dir, path_str};
 
 impl Scratch {
-    fn new(test: &str) -> Scratch {
-        let root =
-            std::env::temp_dir().join(format!("mm-cli-import-{}-{test}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).expect("a scratch directory");
-        fs::write(root.join("rulesets.toml"), RULESETS).expect("rulesets.toml");
-        Scratch { root }
-    }
-
-    fn cache(&self) -> PathBuf {
-        self.root.join("cache")
-    }
-
     fn lock(&self) -> PathBuf {
         self.root.join("upstream.lock.toml")
-    }
-
-    /// Runs `mm-cli <args>…` from the scratch directory with the cache in `cache`.
-    fn run_with_cache(&self, cache: &Path, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_mm-cli"))
-            .current_dir(&self.root)
-            .env("MINMAX5E_CACHE", cache)
-            .args(args)
-            .output()
-            .expect("mm-cli runs")
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        self.run_with_cache(&self.cache(), args)
     }
 
     /// `mm-cli lock` on `folder`, written to the scratch lock.
@@ -99,26 +56,8 @@ impl Scratch {
     }
 }
 
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
-
-fn path_str(path: &Path) -> &str {
-    path.to_str().expect("a UTF-8 path")
-}
-
 fn v1() -> PathBuf {
     fixtures::dir().join("corpus").join("v1")
-}
-
-/// The pack directory `import` reported writing.
-fn pack_dir(import_stdout: &str) -> PathBuf {
-    let line = (import_stdout.lines())
-        .find_map(|line| line.strip_prefix("Pack: "))
-        .expect("import names its pack");
-    PathBuf::from(line)
 }
 
 /// `mm-cli solve <the headline Query> --format ron` over `pack_dirs`.
@@ -548,7 +487,7 @@ fn a_background_naming_a_version_in_lower_case_grants_that_version() {
         _ => None,
     });
     assert_eq!(
-        feat.as_ref().map(|id| id.as_str()),
+        feat.as_ref().map(mm_core::ContentId::as_str),
         Some("2024:feat/test-magic-adept-crusader|tst")
     );
 }

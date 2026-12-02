@@ -18,7 +18,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The Ruleset whose pack the import writes. A source mapped to `2014` is read but not
-/// written (spec #150: no 2014 pack yet).
+/// written (spec #150: no 2014 pack yet). It is `mm_rules_2024::Rules2024::PREFIX`, which
+/// this crate cannot depend on; a test in `mm-cli` ties the two.
 pub const RULESET_2024: &str = "2024";
 
 /// The Ruleset of the sources published before the 2024 core books.

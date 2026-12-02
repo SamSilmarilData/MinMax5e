@@ -3,15 +3,13 @@
 //! added and removed since the previous lock's import; `validate-packs` fails on the Stale
 //! encodings a bump leaves.
 //!
-//! `corpus/v2/` is `corpus/v1/` with three changes: the text of the warrior's Extra Attack
-//! class feature, the text of the Test Durable feat, and the plainblade renamed to the
-//! longblade. So the warrior's and the feat's encodings in `corpus/v1-encodings/` go stale,
-//! and one key is added and one removed.
-//!
-//! Each test's cache and locks sit in its own directory under the system temp directory,
-//! outside the repository, as in `import.rs`.
+//! `corpus/v2/` is `corpus/v1/` after a bump, as the fixtures README's `corpus/` entry
+//! describes: importing `v1` then `v2` makes two encodings in `corpus/v1-encodings/` stale,
+//! and adds one key and removes one. Its scratch directories are `common/scratch.rs`'s.
 
 mod common;
+#[path = "common/scratch.rs"]
+mod scratch;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,41 +18,9 @@ use std::process::{Command, Output};
 use common::{stderr_of_failure, stdout_of};
 use mm_core::records::Record;
 use mm_testkit::fixtures;
-
-/// The `rulesets.toml` `import.rs`'s tests use (its `RULESETS`): `TST` as 2024, `TSTL` as
-/// 2014, and the class scope (ADR-0030).
-const RULESETS: &str = r#"classes = ["Test Warrior|TST", "Test Crusader|TST"]
-
-[sources]
-TST = "2024"
-TSTL = "2014"
-"#;
-
-/// A scratch directory outside the repository holding a test's cache, locks and
-/// `rulesets.toml`, removed when dropped.
-struct Scratch {
-    root: PathBuf,
-}
+use scratch::{Scratch, pack_dir, path_str};
 
 impl Scratch {
-    fn new(test: &str) -> Scratch {
-        let root =
-            std::env::temp_dir().join(format!("mm-cli-staleness-{}-{test}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).expect("a scratch directory");
-        fs::write(root.join("rulesets.toml"), RULESETS).expect("rulesets.toml");
-        Scratch { root }
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_mm-cli"))
-            .current_dir(&self.root)
-            .env("MINMAX5E_CACHE", self.root.join("cache"))
-            .args(args)
-            .output()
-            .expect("mm-cli runs")
-    }
-
     /// Locks and fetches the corpus `version`, then imports it with `pack_dirs`' encodings:
     /// the import's output.
     fn import(&self, version: &str, pack_dirs: &[&Path]) -> Output {
@@ -81,30 +47,12 @@ impl Scratch {
     }
 }
 
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
-
-fn path_str(path: &Path) -> &str {
-    path.to_str().expect("a UTF-8 path")
-}
-
 fn corpus(version: &str) -> PathBuf {
     fixtures::dir().join("corpus").join(version)
 }
 
 fn v1_encodings() -> PathBuf {
     corpus("v1-encodings")
-}
-
-/// The pack directory `import` reported writing.
-fn pack_dir(import_stdout: &str) -> PathBuf {
-    let line = (import_stdout.lines())
-        .find_map(|line| line.strip_prefix("Pack: "))
-        .expect("import names its pack");
-    PathBuf::from(line)
 }
 
 /// The staleness report: `import`'s output from its `Stale encodings` line on.

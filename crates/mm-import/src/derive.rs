@@ -27,6 +27,7 @@
 
 use std::collections::BTreeSet;
 
+use mm_core::kind::{Background, Class, Feat, Item, Kind, MasteryProperty, Species, Subclass};
 use mm_core::records::{
     AbilityIncrease, AbilityMinimum, BackgroundRecord, ClassRecord, DiceTerm, FeatCategory,
     FeatRecord, FeatSlot, NamedRecord, Prerequisite, Record, SubclassRecord, WeaponProperty,
@@ -122,12 +123,12 @@ impl Gathered {
             cx.subclass(r, &self.subclass_feature)
         })?);
         kind(each(&self.race, |r| {
-            Ok(Record::Species(r.named("species")?))
+            Ok(Record::Species(r.named::<Species>()?))
         })?);
         kind(each(&self.background, |r| cx.background(r))?);
         kind(each(&self.feat, Upstream::feat)?);
         kind(each(&self.item_mastery, |r| {
-            Ok(Record::MasteryProperty(r.named("mastery-property")?))
+            Ok(Record::MasteryProperty(r.named::<MasteryProperty>()?))
         })?);
         let weapons = (self.baseitem.iter())
             .filter(|r| r.get("weapon").and_then(Value::as_bool) == Some(true));
@@ -162,10 +163,11 @@ impl Upstream<'_> {
     }
 
     /// The Content ID `2024:<kind>/<path>|<source>`, `path` being slugs joined by `/`.
-    fn id(&self, kind: &str, slugs: &[&str], source: &str) -> Result<ContentId, ImportError> {
+    fn id<K: Kind>(&self, slugs: &[&str], source: &str) -> Result<ContentId, ImportError> {
         let path: Vec<String> = slugs.iter().map(|name| slug(name)).collect();
         let text = format!(
-            "{RULESET_2024}:{kind}/{}|{}",
+            "{RULESET_2024}:{}/{}|{}",
+            K::NAME,
             path.join("/"),
             source.to_ascii_lowercase()
         );
@@ -183,10 +185,32 @@ impl Upstream<'_> {
         }))
     }
 
-    fn named(&self, kind: &str) -> Result<NamedRecord, ImportError> {
+    /// The Content ID of the record among `records` whose key a `Name|SOURCE` reference
+    /// names, compared case-insensitively as 5e.tools' references are.
+    fn reference<K: Kind>(
+        &self,
+        records: &[Value],
+        reference: &str,
+    ) -> Result<ContentId, ImportError> {
+        let target = (records.iter())
+            .find(|json| key_of(json).eq_ignore_ascii_case(reference))
+            .ok_or_else(|| {
+                self.error(format!(
+                    "refers to `{reference}`, which is no {} the import keeps",
+                    K::NAME
+                ))
+            })?;
+        let target = Upstream {
+            json: target,
+            key: reference.to_owned(),
+        };
+        self.id::<K>(&[target.str("name")?], target.str("source")?)
+    }
+
+    fn named<K: Kind>(&self) -> Result<NamedRecord, ImportError> {
         let name = self.str("name")?;
         Ok(NamedRecord {
-            id: self.id(kind, &[name], self.str("source")?)?,
+            id: self.id::<K>(&[name], self.str("source")?)?,
             name: name.to_owned(),
             upstream: self.upstream_record(&[])?,
         })
@@ -232,7 +256,7 @@ impl Upstream<'_> {
         }
         feat_slots.sort_by_key(|slot| slot.level);
         Ok(Record::Class(ClassRecord {
-            id: self.id("class", &[name], source)?,
+            id: self.id::<Class>(&[name], source)?,
             name: name.to_owned(),
             upstream: self.upstream_record(&covered)?,
             subclass_level,
@@ -247,7 +271,7 @@ impl Upstream<'_> {
         };
         let name = self.str("name")?;
         Ok(Record::Feat(FeatRecord {
-            id: self.id("feat", &[name], self.str("source")?)?,
+            id: self.id::<Feat>(&[name], self.str("source")?)?,
             name: name.to_owned(),
             upstream: self.upstream_record(&[])?,
             category,
@@ -279,39 +303,13 @@ fn each<'v>(
 }
 
 impl Deriver<'_> {
-    /// The Content ID of the gathered record of `kind` (`feat` or `mastery-property`)
-    /// whose key a `Name|SOURCE` reference names, compared case-insensitively as 5e.tools'
-    /// references are.
-    fn reference(
-        &self,
-        upstream: &Upstream<'_>,
-        kind: &str,
-        reference: &str,
-    ) -> Result<ContentId, ImportError> {
-        let records = match kind {
-            "feat" => &self.gathered.feat,
-            _ => &self.gathered.item_mastery,
-        };
-        let target = (records.iter())
-            .find(|json| key_of(json).eq_ignore_ascii_case(reference))
-            .ok_or_else(|| {
-                upstream.error(format!(
-                    "refers to `{reference}`, which is no {kind} the import keeps"
-                ))
-            })?;
-        let target = Upstream {
-            json: target,
-            key: reference.to_owned(),
-        };
-        upstream.id(kind, &[target.str("name")?], target.str("source")?)
-    }
-
     fn subclass(&self, upstream: &Upstream<'_>, features: &[Value]) -> Result<Record, ImportError> {
         let short = upstream.str("shortName")?;
         let source = upstream.str("source")?;
         let class_name = upstream.str("className")?;
-        let class_source = upstream.str("classSource")?;
-        let class_key = format!("{class_name}|{class_source}");
+        // Required too: with `className`, it gives the class key.
+        upstream.str("classSource")?;
+        let class_key = class_key(upstream.json);
         let class = (self.gathered.class.iter())
             .find(|class| key_of(class).eq_ignore_ascii_case(&class_key))
             .or_else(|| self.gathered.version_2024(class_name))
@@ -321,18 +319,13 @@ impl Deriver<'_> {
             key: key_of(class),
         };
         let covered: Vec<&Value> = (features.iter())
-            .filter(|f| {
-                field_is(f, "className", class_name)
-                    && field_is(f, "classSource", class_source)
-                    && field_is(f, "subclassShortName", short)
-                    && field_is(f, "subclassSource", source)
-            })
+            .filter(|f| is_feature_of(upstream.json, f))
             .collect();
         Ok(Record::Subclass(SubclassRecord {
-            id: upstream.id("subclass", &[class.str("name")?, short], source)?,
+            id: upstream.id::<Subclass>(&[class.str("name")?, short], source)?,
             name: upstream.str("name")?.to_owned(),
             upstream: upstream.upstream_record(&covered)?,
-            class: upstream.id("class", &[class.str("name")?], class.str("source")?)?,
+            class: upstream.id::<Class>(&[class.str("name")?], class.str("source")?)?,
         }))
     }
 
@@ -362,12 +355,12 @@ impl Deriver<'_> {
             .collect();
         let feat = match feats.as_slice() {
             [] => None,
-            [reference] => Some(self.reference(upstream, "feat", reference)?),
+            [reference] => Some(upstream.reference::<Feat>(&self.gathered.feat, reference)?),
             _ => return Err(upstream.error("grants more than one feat")),
         };
         let name = upstream.str("name")?;
         Ok(Record::Background(BackgroundRecord {
-            id: upstream.id("background", &[name], upstream.str("source")?)?,
+            id: upstream.id::<Background>(&[name], upstream.str("source")?)?,
             name: name.to_owned(),
             upstream: upstream.upstream_record(&[])?,
             abilities,
@@ -401,12 +394,14 @@ impl Deriver<'_> {
             .collect();
         let mastery_property = match masteries.as_slice() {
             [] => None,
-            [reference] => Some(self.reference(upstream, "mastery-property", reference)?),
+            [reference] => Some(
+                upstream.reference::<MasteryProperty>(&self.gathered.item_mastery, reference)?,
+            ),
             _ => return Err(upstream.error("has more than one mastery property")),
         };
         let name = upstream.str("name")?;
         Ok(Record::Weapon(WeaponRecord {
-            id: upstream.id("item", &[name], upstream.str("source")?)?,
+            id: upstream.id::<Item>(&[name], upstream.str("source")?)?,
             name: name.to_owned(),
             upstream: upstream.upstream_record(&[])?,
             damage,
@@ -432,6 +427,35 @@ pub(crate) fn key_of(json: &Value) -> String {
     } else {
         format!("{}|{}", field("name"), field("source"))
     }
+}
+
+/// The `Name|SOURCE` key of the class a subclass or feature belongs to, from its
+/// `className` and `classSource`.
+pub(crate) fn class_key(json: &Value) -> String {
+    format!(
+        "{}|{}",
+        str_field(json, "className"),
+        str_field(json, "classSource")
+    )
+}
+
+/// `json`'s string `field`, or "" if it has none.
+pub(crate) fn str_field<'v>(json: &'v Value, field: &str) -> &'v str {
+    json.get(field).and_then(Value::as_str).unwrap_or_default()
+}
+
+/// Whether `feature` is one of `subclass`'s features: its `className`, `classSource`,
+/// `subclassShortName` and `subclassSource` are the subclass's `className`, `classSource`,
+/// `shortName` and `source`, ignoring case.
+pub(crate) fn is_feature_of(subclass: &Value, feature: &Value) -> bool {
+    [
+        ("className", "className"),
+        ("classSource", "classSource"),
+        ("subclassShortName", "shortName"),
+        ("subclassSource", "source"),
+    ]
+    .into_iter()
+    .all(|(field, of)| str_field(feature, field).eq_ignore_ascii_case(str_field(subclass, of)))
 }
 
 /// A name as a Content ID slug: lower case, each run of other characters one `-`
