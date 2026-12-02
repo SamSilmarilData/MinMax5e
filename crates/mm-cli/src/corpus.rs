@@ -200,9 +200,10 @@ pub fn import(args: &ImportArgs) -> Result<String> {
     }
 
     let packs = cache.join("packs");
-    let baseline = baseline(&packs, &lock.hash())?;
+    let lock_hash = lock.hash();
+    let baseline = baseline(&packs, &lock_hash)?;
     let manifest = Manifest::new(
-        &lock.hash(),
+        &lock_hash,
         baseline.as_ref().map(|b| b.lock.clone()),
         &import.records,
     );
