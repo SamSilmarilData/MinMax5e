@@ -1,0 +1,5 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: "error.replace(path, \"<level-0.ron>\")"
+---
+error: parsing the Query in <level-0.ron>: 6:12-6:13: a character level is 1 to 20, not 0

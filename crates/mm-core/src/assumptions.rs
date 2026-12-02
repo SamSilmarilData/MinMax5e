@@ -25,6 +25,8 @@ use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
 
+use crate::Level;
+
 /// The assumptions behind an evaluation (GLOSSARY.md, **Assumption Set**). The active
 /// Rulings, which the glossary also counts in, are given beside it as a
 /// [`RulingSet`](crate::RulingSet).
@@ -96,12 +98,13 @@ pub enum AssumptionError {
         encounters: u32,
         rounds_per_encounter: u32,
     },
-    #[error("the Encounter Baseline covers character levels 1 to 20, not {level}")]
-    BeyondBaseline { level: usize },
 }
 
 /// The Nova horizon by default: rounds 1–2 (GLOSSARY.md, **Nova DPR**).
 pub const DEFAULT_NOVA_ROUNDS: NonZeroU32 = NonZeroU32::new(2).expect("2 is not zero");
+
+/// The baseline's HP for each CR, beside 10 at any CR.
+const HP_PER_CR: NonZeroU32 = NonZeroU32::new(17).expect("17 is not zero");
 
 /// Dunn's baseline AC at CR 1 to 20, entry `CR − 1`.
 const BASELINE_AC: [i32; 20] = [
@@ -119,33 +122,46 @@ impl AssumptionSet {
         }
     }
 
-    /// The default assumptions for a character of `level`: against the Encounter
-    /// Baseline at CR = `level`.
+    /// The default assumptions against `ac` and `hp` where given, and the Encounter
+    /// Baseline at CR = `level` for whichever is not: the one target rule `mm-cli
+    /// evaluate`, `mm-cli solve` and `xhash-jobs` share. With both given, `level` is not
+    /// read, so a level out of range still evaluates against them.
+    ///
+    /// `level` is a [`Level`], which cannot fail, or anything that may be one, such as a
+    /// [`Build`](crate::Build)'s `usize` level.
     ///
     /// # Errors
-    /// If `level` is outside 1–20, where the baseline has no target.
-    pub fn baseline(level: usize) -> Result<AssumptionSet, AssumptionError> {
-        Ok(AssumptionSet::against(EncounterProfile::baseline(level)?))
+    /// If the Baseline is needed and `level` is not a [`Level`].
+    pub fn target<L: TryInto<Level>>(
+        level: L,
+        ac: Option<i32>,
+        hp: Option<NonZeroU32>,
+    ) -> Result<AssumptionSet, L::Error> {
+        let profile = if let (Some(target_ac), Some(target_hp)) = (ac, hp) {
+            EncounterProfile {
+                target_ac,
+                target_hp,
+            }
+        } else {
+            let baseline = EncounterProfile::baseline(level.try_into()?);
+            EncounterProfile {
+                target_ac: ac.unwrap_or(baseline.target_ac),
+                target_hp: hp.unwrap_or(baseline.target_hp),
+            }
+        };
+        Ok(AssumptionSet::against(profile))
     }
 }
 
 impl EncounterProfile {
     /// The Encounter Baseline's target at CR = `level` (the module docs give its source).
-    ///
-    /// # Errors
-    /// If `level` is outside 1–20.
-    pub fn baseline(level: usize) -> Result<EncounterProfile, AssumptionError> {
-        let beyond = || AssumptionError::BeyondBaseline { level };
-        let target_ac = *level
-            .checked_sub(1)
-            .and_then(|index| BASELINE_AC.get(index))
-            .ok_or_else(beyond)?;
-        let cr = u32::try_from(level).map_err(|_| beyond())?;
-        let target_hp = NonZeroU32::new(10 + 17 * cr).ok_or_else(beyond)?;
-        Ok(EncounterProfile {
-            target_ac,
-            target_hp,
-        })
+    /// It covers every [`Level`], 1 to 20.
+    pub fn baseline(level: Level) -> EncounterProfile {
+        let cr = NonZeroU32::from(level);
+        EncounterProfile {
+            target_ac: BASELINE_AC[level.index()],
+            target_hp: cr.saturating_mul(HP_PER_CR).saturating_add(10),
+        }
     }
 }
 

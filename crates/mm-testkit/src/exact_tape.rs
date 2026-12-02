@@ -19,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use mm_dice::{AcLanes, AttackRoll};
 use mm_engine::KitParams;
 use mm_engine::tape::{Algebra, Edge, NodeIx, NodeKind, Policy, Tape, Term};
-use mm_engine::turn::{Boundary, Outcome};
+use mm_engine::turn::Boundary;
 use num_bigint::BigInt;
 use num_traits::Zero as _;
 
@@ -60,7 +60,9 @@ impl ExactMoments {
     }
 }
 
-/// A value per outcome, in `Outcome::ALL` order.
+/// A value per outcome, by [`Outcome::index`](mm_engine::turn::Outcome::index). An alias,
+/// not a type indexed by `Outcome`: `Algebra::chance` takes its outcomes as a `[_; 3]`, so
+/// a wrapper would be unwrapped there.
 type ByOutcome<T> = [T; 3];
 
 /// A value per damage term of a kit's Kit Params, looked up by [`Term`].
@@ -74,7 +76,7 @@ struct ByTerm<T> {
 impl<T> ByTerm<T> {
     fn get(&self, term: Term) -> &T {
         match term {
-            Term::Row { row, outcome } => &self.rows[usize::from(row)][index_of(outcome)],
+            Term::Row { row, outcome } => &self.rows[usize::from(row)][outcome.index()],
             Term::Rider {
                 rider,
                 slot,
@@ -82,7 +84,7 @@ impl<T> ByTerm<T> {
             } => {
                 // Entry 0 for no slot, `level − 1` for a slot of that level.
                 let entry = slot.map_or(0, |level| usize::from(level) - 1);
-                &self.riders[usize::from(rider)][entry][index_of(outcome)]
+                &self.riders[usize::from(rider)][entry][outcome.index()]
             }
         }
     }
@@ -156,13 +158,6 @@ impl Terms {
     fn odds(&self, row: u8, advantage: bool, ac: i32) -> &ByOutcome<Ratio> {
         &self.odds[usize::from(row)][usize::from(advantage)][ac]
     }
-}
-
-fn index_of(outcome: Outcome) -> usize {
-    Outcome::ALL
-        .iter()
-        .position(|&o| o == outcome)
-        .expect("every outcome is in Outcome::ALL")
 }
 
 fn one() -> Ratio {

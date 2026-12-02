@@ -50,7 +50,7 @@ pub mod turn;
 
 pub use evaluate::{
     Engine, Evaluation, KillOdds, LaneResult, Mode, ModeResult, ReliabilityBand, TapeCache,
-    evaluate,
+    TapeKind, evaluate,
 };
 pub use explore::{Exploration, Explored, explore};
 pub use kit::{

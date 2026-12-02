@@ -84,7 +84,8 @@ pub trait FeaturesKind: Kind + private::Sealed {
     fn defs_mut<R>(pack: &mut Pack<R>) -> &mut [FeaturesDef<Self::Record>];
 }
 
-/// A record that knows its Content ID.
+/// A record that knows its Content ID. Its three impls are written out, as a macro would
+/// hide more than it saves (#143).
 pub trait HasId {
     fn id(&self) -> &ContentId;
 }
@@ -224,6 +225,11 @@ pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
 }
 
 impl<R: Ruleset> Pack<R> {
+    /// Whether the pack has content with this Content ID, of any kind.
+    pub fn contains(&self, id: &ContentId) -> bool {
+        self.by_id.contains_key(id)
+    }
+
     /// The class with this Content ID, if the pack has one.
     pub fn class(&self, id: &ContentId) -> Option<Id<R, kind::Class>> {
         match self.by_id.get(id) {
@@ -387,6 +393,26 @@ enum RefKind {
     Class,
     /// A background's Origin feat.
     OriginFeat,
+}
+
+impl RefKind {
+    /// What a record names the item as, and what the item must be in the pack.
+    fn named_as(self) -> (&'static str, &'static str) {
+        match self {
+            RefKind::MasteryProperty => ("mastery property", "a mastery property"),
+            RefKind::Class => ("class", "a class"),
+            RefKind::OriginFeat => ("Origin feat", "a feat"),
+        }
+    }
+
+    /// Whether `pack` holds `id` as what this kind names it as.
+    fn known<R: Ruleset>(self, pack: &Pack<R>, id: &ContentId) -> bool {
+        match self {
+            RefKind::MasteryProperty => pack.features_def::<kind::MasteryProperty>(id).is_some(),
+            RefKind::Class => pack.class(id).is_some(),
+            RefKind::OriginFeat => pack.features_def::<kind::Feat>(id).is_some(),
+        }
+    }
 }
 
 impl<'s, R: Ruleset> Loader<'s, R> {
@@ -647,21 +673,8 @@ impl<'s, R: Ruleset> Loader<'s, R> {
             kind,
         } in std::mem::take(&mut self.refs)
         {
-            let pack = &self.pack;
-            let (known, named_as, what) = match kind {
-                RefKind::MasteryProperty => (
-                    pack.features_def::<kind::MasteryProperty>(&to).is_some(),
-                    "mastery property",
-                    "a mastery property",
-                ),
-                RefKind::Class => (pack.class(&to).is_some(), "class", "a class"),
-                RefKind::OriginFeat => (
-                    pack.features_def::<kind::Feat>(&to).is_some(),
-                    "Origin feat",
-                    "a feat",
-                ),
-            };
-            if !(known && to.ruleset() == R::PREFIX) {
+            if !(kind.known(&self.pack, &to) && to.ruleset() == R::PREFIX) {
+                let (named_as, what) = kind.named_as();
                 self.report_id(
                     source,
                     &to,

@@ -1,0 +1,24 @@
+---
+source: crates/mm-solver/tests/lattice.rs
+expression: counters
+---
+Counters(
+  lattice: LatticeSize(
+    kits: 384,
+    shapes: 20,
+    dropped: 4,
+  ),
+  work: Work(
+    screened: 89,
+    pruned: 295,
+    unexplored: 0,
+    slack: Slack(
+      least: 0.1600337667216605,
+      most: 0.34116473502784567,
+    ),
+    node_lanes: 21419040,
+    exact: 1,
+  ),
+  pool: 4,
+  capacity: 864,
+)

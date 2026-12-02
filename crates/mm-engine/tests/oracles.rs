@@ -137,7 +137,8 @@ fn every_tape(shape: &KitShape) -> Vec<(&'static str, Tape)> {
     ]
 }
 
-/// Asserts `got` is within `tolerance::RELATIVE` of `exact`.
+/// Asserts `got` is within `tolerance::RELATIVE` of `exact`. This and [`assert_exact_pmf`]
+/// stay here until a second test file needs them (#143).
 #[track_caller]
 fn assert_exact(what: &str, got: f64, exact: &Ratio) {
     assert!(

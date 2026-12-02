@@ -9,10 +9,10 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use mm_core::{Build, ContentId, Query, RulingSet};
+use mm_core::{Ability, AbilityScores, Build, ContentId, Query, RulingSet};
 use mm_load::Pack;
-use mm_solver::lattice::{Lattice, lattice};
-use mm_solver::{Lens, Options};
+use mm_solver::lattice::{Alternatives, Entry, Lattice, OriginAndFeats, OriginChange, lattice};
+use mm_solver::{Lens, Options, SolveError};
 use mm_testkit::keys::Keys;
 use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures};
@@ -21,7 +21,7 @@ use proptest::prelude::*;
 mod common;
 #[path = "common/subsets.rs"]
 mod subsets;
-use common::{compilable, id};
+use common::{compilable, id, level};
 use subsets::queries_on_subsets;
 
 /// The fixture Queries, and variants that reach other levels and the require and forbid
@@ -32,12 +32,12 @@ fn queries() -> Vec<Query> {
         .iter()
         .map(|n| fixtures::query_under::<TestRules>(n))
         .collect();
-    all.extend([1, 3, 4].map(|level| Query {
-        level,
+    all.extend([1, 3, 4].map(|n| Query {
+        level: level(n),
         ..headline.clone()
     }));
     all.push(Query {
-        level: 4,
+        level: level(4),
         require: vec![id("test:feat/test-athlete|tst")],
         forbid: vec![id("test:item/test-greatblade|tst")],
         ..headline
@@ -155,25 +155,114 @@ fn the_lattice_counts_its_kit_shapes_and_the_rows_its_skyline_drops() {
     assert!(built(&pack, &headline, &options(true, 3)).dropped > 0);
 }
 
+#[test]
+fn at_a_pool_of_3_the_headline_querys_counters_show_the_skyline_dropping_rows() {
+    // At the default pool of 20 the skyline drops no row on the fixture pack, so the CLI's
+    // counter snapshots read `dropped: 0`; this one pins what it drops at a pool of 3, so
+    // a skyline that stopped pruning changes a snapshot.
+    let pack = fixtures::pack::<TestRules>();
+    let headline = compilable(fixtures::query_under::<TestRules>("l8-sustained-ac17"));
+    let (_, counters) =
+        mm_solver::solve_with_counters(&pack, &headline, &options(true, 3)).expect("solves");
+    assert!(counters.lattice.dropped > 0, "{counters:?}");
+    insta::assert_ron_snapshot!("l8-sustained-ac17-pool-3-counters", counters);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
 
     #[test]
     fn on_random_subsets_the_joins_top_k_is_brute_forces((query, top) in queries_on_subsets()) {
         let pack = fixtures::pack::<TestRules>();
-        let solved = mm_solver::solve(&pack, &query, &options(true, top)).expect("solves");
         let expected = brute_force::ranked_kits(brute_force::ranked(
             brute_force::evaluate_all(&pack, &query, &RulingSet::default()),
             &query,
         ));
+        // The strategy forbids any part of the pack and requires up to one ID, so it makes
+        // Queries with no legal Build, and ones that require what they forbid: the solver
+        // refuses each, and only those.
+        let contradictory = query.require.iter().find(|id| query.forbid.contains(id));
+        let solved = match mm_solver::solve(&pack, &query, &options(true, top)) {
+            Err(SolveError::RequiredAndForbidden { id }) => {
+                prop_assert_eq!(Some(&id), contradictory);
+                return Ok(());
+            }
+            Err(SolveError::NoBuild { .. }) => {
+                prop_assert_eq!(contradictory, None);
+                prop_assert!(expected.is_empty());
+                return Ok(());
+            }
+            Err(error) => panic!("{error}"),
+            Ok(solved) => solved,
+        };
+        prop_assert_eq!(contradictory, None);
+        prop_assert!(!expected.is_empty());
         // The top K by E before diversity, which brute force ranks.
-        let (pool, point) = (&solved.pool, solved.pool.grid().point_of(&query));
+        let (pool, point) = (&solved.pool, solved.pool.grid().query_point());
         let ranked = pool.rank(point, &Lens::Expected);
         let got: Vec<_> = ranked.iter().take(top).collect();
         prop_assert_eq!(got.len(), expected.len().min(top));
-        for ((got, _), want) in got.iter().zip(&expected) {
-            prop_assert_eq!(&got.build, &want.build);
-            prop_assert_eq!(got.e.at(pool.grid(), point).to_bits(), want.dpr(&query).to_bits());
+        for (got, want) in got.iter().zip(&expected) {
+            prop_assert_eq!(&got.candidate.entry.canonical, &want.build);
+            prop_assert_eq!(got.e(point).to_bits(), want.dpr(&query).to_bits());
         }
     }
+}
+
+#[test]
+fn an_entrys_alternatives_are_each_factors_other_values_and_origins_read_as_changes() {
+    // Hand-built: the canonical Build's row holds a twin species and two other origins;
+    // a second row repeats one of them under another weapon. The IDs need not be in the
+    // pack: `alternatives` reads the rows alone.
+    let canonical = fixtures::build::<TestRules>("crusader-5");
+    let mut entry = Entry::of(&canonical);
+    let own = OriginAndFeats::of(&canonical);
+    let swapped = OriginAndFeats {
+        abilities: AbilityScores {
+            dex: 12,
+            con: 13,
+            ..own.abilities
+        },
+        feats: vec![id("test:feat/test-athlete|tst")],
+        ..own.clone()
+    };
+    let other_background = OriginAndFeats {
+        background: id("test:background/test-sailor|tst"),
+        origin_feat: id("test:feat/test-alert|tst"),
+        ..own.clone()
+    };
+    let row = &mut entry.rows[0];
+    row.species.push(id("test:species/test-kin|tst"));
+    row.origins.extend([swapped.clone(), other_background]);
+    let mut second = entry.rows[0].clone();
+    second.origins = vec![swapped];
+    second.weapons = vec![id("test:item/test-sideblade|tst")];
+    entry.rows.push(second);
+
+    let alternatives = entry.alternatives();
+    assert_eq!(alternatives.class_picks, []);
+    assert_eq!(alternatives.species, [id("test:species/test-kin|tst")]);
+    assert_eq!(alternatives.weapons, [id("test:item/test-sideblade|tst")]);
+    assert_eq!(
+        alternatives.origins,
+        [
+            OriginChange {
+                background: None,
+                scores: vec![(Ability::Dex, 12), (Ability::Con, 13)],
+                taken: vec![id("test:feat/test-athlete|tst")],
+                replaced: vec![id("test:feat/test-heavy-hitter|tst")],
+            },
+            OriginChange {
+                background: Some(id("test:background/test-sailor|tst")),
+                scores: vec![],
+                taken: vec![id("test:feat/test-alert|tst")],
+                replaced: vec![id("test:feat/test-steady|tst")],
+            },
+        ]
+    );
+    // A one-Build entry has none.
+    assert_eq!(
+        Entry::of(&canonical).alternatives(),
+        Alternatives::default()
+    );
 }

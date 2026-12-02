@@ -3,7 +3,7 @@
 //! The Query is the `query.ron` file if one is given, or else the defaults below; each
 //! flag then overrides what either gives. Every flag has a default:
 //!
-//! - `--level`: 1;
+//! - `--level`: 1, and 1 to 20 if given;
 //! - `--class`: any class in the pack;
 //! - `--mode`: `sustained`;
 //! - `--ac` and `--hp`: the Encounter Baseline's at CR = the level (ADR-0024);
@@ -22,17 +22,22 @@
 //! module). Each is its kit's canonical Build (lowest Content IDs), with its exact SD and
 //! Reliability Band, its E row across AC 10–25 at the Query's horizon, advantage state and
 //! resistance, its DPR-neutral alternatives (per factor, the other values that give the
-//! same kit), and its Sidegrades: the Builds of its signature within a tenth of it. A Build
-//! shown below the Quality floor, only to fill the list, says so with its relevance. The
-//! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
-//! Solve short, the Optimality gap; then the S2′ counters ([`mm_solver::Counters`]), with
-//! the bound slack at the Query's grid point, and the wall-clock time, which is advisory:
-//! no test reads it, and `--format ron` leaves it out (ADR-0050). `--format ron` prints the
-//! result, then the counters as its last field, `counters`.
+//! same kit, each origin by what it changes), and its Sidegrades: the Builds of its
+//! signature within a tenth of it. A Build shown below the Quality floor, only to fill the
+//! list, says so with its relevance. The last lines say whether the top K by E are proven
+//! optimal, or, if `--budget` cut the Solve short, the Optimality gap; then the S2′ counters
+//! ([`mm_solver::Counters`]), with the bound slack at the Query's grid point, and the
+//! wall-clock time, which is advisory: no test reads it, and `--format ron` leaves it out
+//! (ADR-0050). `--format ron` prints the result, then the counters as its last field,
+//! `counters`.
 //!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
 //! `evaluate` does, and runs [`mm_solver::solve`] on the `Inline` executor.
+//!
+//! The solver refuses a Query that names Content the pack lacks, requires an ID it forbids,
+//! or has no legal Build ([`mm_solver::plan`]). The embedded 2024 pack has no class until
+//! build-order step 6, so a Solve needs `--pack-dir` to add one, and the error says so.
 
 use std::fmt::Write as _;
 use std::num::{NonZeroU32, NonZeroUsize};
@@ -44,12 +49,15 @@ use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use mm_core::query::Mode;
 use mm_core::{
-    AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Query, Resistance,
-    RulingSet,
+    Ability, AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Level,
+    Query, Resistance, RulingSet,
 };
 use mm_rules_2024::Rules2024;
-use mm_solver::lattice::{ClassPick, OriginAndFeats};
-use mm_solver::{Counters, Exact, Lens, Optimality, Options, QUALITY_FLOOR, Ranked, SolveResult};
+use mm_solver::lattice::{Alternatives, OriginAndFeats, OriginChange};
+use mm_solver::{
+    Counters, Exact, Lens, NoBuildReason, Optimality, Options, QUALITY_FLOOR, Ranked, SolveError,
+    SolveResult,
+};
 use serde::Serialize;
 
 use crate::{Format, load_pack, read_rulings};
@@ -58,9 +66,9 @@ use crate::{Format, load_pack, read_rulings};
 pub struct SolveArgs {
     /// A Query file (RON); the flags below override it.
     query: Option<PathBuf>,
-    /// The character level of every Build. Defaults to 1.
+    /// The character level of every Build, 1 to 20. Defaults to 1.
     #[arg(long)]
-    level: Option<u8>,
+    level: Option<Level>,
     /// The one class every Build takes, by Content ID. Defaults to any class in the pack.
     #[arg(long, value_parser = ContentId::parse)]
     class: Option<ContentId>,
@@ -151,7 +159,7 @@ enum ResistArg {
 }
 
 /// The level a Query without a file or `--level` asks for.
-const DEFAULT_LEVEL: u8 = 1;
+const DEFAULT_LEVEL: Level = Level::MIN;
 
 /// The base arrays a Query without a file starts from: the standard array (15, 14, 13,
 /// 12, 10, 8) placed for Str first and for Dex first.
@@ -194,8 +202,17 @@ pub fn solve(args: &SolveArgs) -> Result<String> {
     };
     let pack = load_pack::<Rules2024>(&args.pack_dirs)?;
     let started = Instant::now();
-    let (result, counters) =
-        mm_solver::solve_with_counters(&pack, &query, &options).context("solving the Query")?;
+    let (result, counters) = match mm_solver::solve_with_counters(&pack, &query, &options) {
+        Err(
+            error @ SolveError::NoBuild {
+                reason: NoBuildReason::NoClass,
+            },
+        ) => bail!(
+            "solving the Query: {error}; --pack-dir adds a directory of records and encodings \
+             with one"
+        ),
+        solved => solved.context("solving the Query")?,
+    };
     let elapsed = started.elapsed();
     match args.format {
         Format::Text => Ok(render_text(
@@ -239,7 +256,7 @@ struct Printed<'a> {
 fn resolve(args: &SolveArgs) -> Result<Query> {
     let mut query = match &args.query {
         Some(path) => read_query(path)?,
-        None => defaults(args.level.unwrap_or(DEFAULT_LEVEL), args.ac, args.hp)?,
+        None => defaults(args.level.unwrap_or(DEFAULT_LEVEL), args.ac, args.hp),
     };
     if let Some(level) = args.level {
         query.level = level;
@@ -293,16 +310,9 @@ fn read_query(path: &Path) -> Result<Query> {
 
 /// The Query with no file: the defaults at `level`, against the Encounter Baseline unless
 /// both `ac` and `hp` are given.
-fn defaults(level: u8, ac: Option<i32>, hp: Option<NonZeroU32>) -> Result<Query> {
-    let assumptions = match (ac, hp) {
-        (Some(target_ac), Some(target_hp)) => AssumptionSet::against(EncounterProfile {
-            target_ac,
-            target_hp,
-        }),
-        _ => AssumptionSet::baseline(level.into())
-            .context("the level has no default target; give --ac and --hp")?,
-    };
-    Ok(Query {
+fn defaults(level: Level, ac: Option<i32>, hp: Option<NonZeroU32>) -> Query {
+    let Ok(assumptions) = AssumptionSet::target(level, ac, hp);
+    Query {
         level,
         class: None,
         require: Vec::new(),
@@ -312,7 +322,7 @@ fn defaults(level: u8, ac: Option<i32>, hp: Option<NonZeroU32>) -> Result<Query>
         assumptions,
         advantage: AdvantageState::Normal,
         resistance: Resistance::Off,
-    })
+    }
 }
 
 fn render_text(
@@ -461,7 +471,7 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     }
     let row: Vec<String> = ranked.by_ac.iter().map(|e| format!("{e:.2}")).collect();
     let _ = writeln!(out, "    E by AC    10–25: {}", row.join(" "));
-    let build = &ranked.build;
+    let build = &ranked.entry.canonical;
     let class = build
         .levels
         .first()
@@ -477,12 +487,7 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
         "    background {} with {}",
         build.background, build.origin_feat
     );
-    let a = &build.abilities;
-    let _ = writeln!(
-        out,
-        "    abilities  Str {} Dex {} Con {} Int {} Wis {} Cha {}",
-        a.str, a.dex, a.con, a.int, a.wis, a.cha
-    );
+    let _ = writeln!(out, "    abilities  {}", scores_text(&build.abilities));
     let feats: Vec<String> = build.feats.iter().map(ToString::to_string).collect();
     let feats = if feats.is_empty() {
         "none".to_owned()
@@ -505,64 +510,71 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     let _ = writeln!(out, "    Rulings read: {read}");
 }
 
-/// The other values of each factor that give `ranked`'s kit, each once, in the order its
-/// rows list them; the RON format holds the rows themselves.
+/// The other values of each factor that give `ranked`'s kit, each origin as its difference
+/// from the shown Build, as [`Entry::alternatives`] gives them; the RON format holds the
+/// rows themselves.
+///
+/// [`Entry::alternatives`]: mm_solver::lattice::Entry::alternatives
 fn render_alternatives(out: &mut String, ranked: &Ranked) {
-    let build = &ranked.build;
-    let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
-    let mut classes = Vec::new();
-    let mut species = Vec::new();
-    let mut origins = Vec::new();
-    let mut weapons = Vec::new();
-    for row in &ranked.rows {
-        for other in row.classes.iter().filter(|&c| Some(c) != class.as_ref()) {
-            let mut text = other.class.to_string();
-            for subclass in &other.subclasses {
-                let _ = write!(text, ", {subclass}");
-            }
-            classes.push(text);
+    let Alternatives {
+        class_picks,
+        species,
+        origins,
+        weapons,
+    } = ranked.entry.alternatives();
+    let class_picks = class_picks.into_iter().map(|pick| {
+        let mut text = pick.class.to_string();
+        for subclass in &pick.subclasses {
+            let _ = write!(text, ", {subclass}");
         }
-        species.extend(
-            row.species
-                .iter()
-                .filter(|&s| *s != build.species)
-                .map(ToString::to_string),
-        );
-        origins.extend(
-            row.origins
-                .iter()
-                .filter(|&o| *o != origin)
-                .map(origin_text),
-        );
-        weapons.extend(
-            row.weapons
-                .iter()
-                .filter(|&w| *w != build.loadout.main_hand)
-                .map(ToString::to_string),
-        );
-    }
-    let mut any = false;
-    for (factor, values) in [
-        ("class", classes),
-        ("species", species),
-        ("origin", origins),
-        ("weapon", weapons),
-    ] {
-        let mut seen = std::collections::BTreeSet::new();
-        for value in values
-            .into_iter()
-            .filter(|value| seen.insert(value.clone()))
-        {
-            if !any {
-                let _ = writeln!(out, "    DPR-neutral alternatives:");
-                any = true;
-            }
-            let _ = writeln!(out, "      {factor:<8} {value}");
-        }
-    }
-    if !any {
+        ("class", text)
+    });
+    let lines: Vec<(&str, String)> = class_picks
+        .chain(species.iter().map(|s| ("species", s.to_string())))
+        .chain(origins.iter().map(|o| ("origin", origin_change_text(o))))
+        .chain(weapons.iter().map(|w| ("weapon", w.to_string())))
+        .collect();
+    if lines.is_empty() {
         let _ = writeln!(out, "    DPR-neutral alternatives: none");
+        return;
     }
+    let _ = writeln!(out, "    DPR-neutral alternatives:");
+    for (factor, value) in lines {
+        let _ = writeln!(out, "      {factor:<8} {value}");
+    }
+}
+
+/// An origin's difference from the shown Build on one line: its background, its scores,
+/// then each feat taken for one replaced, by their paths.
+fn origin_change_text(change: &OriginChange) -> String {
+    let mut parts = Vec::new();
+    if let Some(background) = &change.background {
+        parts.push(format!("background {}", background.path()));
+    }
+    if !change.scores.is_empty() {
+        let scores: Vec<String> = (change.scores.iter())
+            .map(|(ability, score)| format!("{} {score}", ability.abbreviation()))
+            .collect();
+        parts.push(scores.join(" "));
+    }
+    let (taken, replaced) = (&change.taken, &change.replaced);
+    let mut feats: Vec<String> = (taken.iter().zip(replaced))
+        .map(|(feat, old)| format!("{} for {}", feat.path(), old.path()))
+        .collect();
+    feats.extend((taken.iter().skip(replaced.len())).map(|feat| format!("{} added", feat.path())));
+    feats.extend((replaced.iter().skip(taken.len())).map(|old| format!("no {}", old.path())));
+    if !feats.is_empty() {
+        parts.push(feats.join(", "));
+    }
+    parts.join("; ")
+}
+
+/// Ability scores on one line, Str to Cha: `Str 15 Dex 14 …`.
+fn scores_text(scores: &AbilityScores) -> String {
+    let scores: Vec<String> = (Ability::ALL.into_iter())
+        .map(|ability| format!("{} {}", ability.abbreviation(), scores.get(ability)))
+        .collect();
+    scores.join(" ")
 }
 
 /// The Builds collapsed under `ranked` as its Sidegrades, each by its E and the choices
@@ -573,7 +585,7 @@ fn render_sidegrades(out: &mut String, ranked: &Ranked) {
         return;
     }
     let _ = writeln!(out, "    Sidegrades:");
-    let shown = &ranked.build;
+    let shown = &ranked.entry.canonical;
     for sidegrade in &ranked.sidegrades {
         let build = &sidegrade.build;
         let mut differs = Vec::new();
@@ -593,7 +605,6 @@ fn render_sidegrades(out: &mut String, ranked: &Ranked) {
 
 /// An origin-and-feats value on one line.
 fn origin_text(origin: &OriginAndFeats) -> String {
-    let a = &origin.abilities;
     let feats: Vec<String> = origin.feats.iter().map(ToString::to_string).collect();
     let feats = if feats.is_empty() {
         "no feats".to_owned()
@@ -601,7 +612,9 @@ fn origin_text(origin: &OriginAndFeats) -> String {
         feats.join(", ")
     };
     format!(
-        "{} with {}; Str {} Dex {} Con {} Int {} Wis {} Cha {}; {feats}",
-        origin.background, origin.origin_feat, a.str, a.dex, a.con, a.int, a.wis, a.cha
+        "{} with {}; {}; {feats}",
+        origin.background,
+        origin.origin_feat,
+        scores_text(&origin.abilities)
     )
 }

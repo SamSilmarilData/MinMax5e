@@ -1,0 +1,5 @@
+---
+source: crates/mm-cli/tests/solve.rs
+expression: error
+---
+error: solving the Query: the Build 2024:class/test-unencoded|tst 1; 2024:species/test-folk|tst; 2024:background/test-drillhand|tst with 2024:feat/test-steady|tst; no feats; 2024:item/test-greatblade|tst does not compile: 2024:class/test-unencoded|tst has no encoding, so its mechanics are unknown (ADR-0002)

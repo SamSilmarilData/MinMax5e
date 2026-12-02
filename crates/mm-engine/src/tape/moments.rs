@@ -11,10 +11,11 @@ use mm_dice::AcLanes;
 
 use super::{Algebra, NodeIx, Term};
 use crate::kit::KitParams;
-use crate::tables::{self, level_index, outcome_index, weights};
+use crate::tables::{self, level_index, weights};
 use crate::turn::Boundary;
 
-/// The Moments algebra over one kit's Kit Params.
+/// The Moments algebra over one kit's Kit Params. It shares [`mm_dice::Moments`]'s name, as
+/// algebras are named after what they carry (#143); the two files naming both use paths.
 #[derive(Debug)]
 pub struct Moments {
     /// Per row, the moments of each outcome's damage, in `Outcome::ALL` order.
@@ -39,12 +40,12 @@ impl Moments {
 
     fn term(&self, term: Term) -> mm_dice::Moments {
         match term {
-            Term::Row { row, outcome } => self.rows[usize::from(row)][outcome_index(outcome)],
+            Term::Row { row, outcome } => self.rows[usize::from(row)][outcome.index()],
             Term::Rider {
                 rider,
                 slot,
                 outcome,
-            } => self.riders[usize::from(rider)][level_index(slot)][outcome_index(outcome)],
+            } => self.riders[usize::from(rider)][level_index(slot)][outcome.index()],
         }
     }
 }

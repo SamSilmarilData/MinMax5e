@@ -72,7 +72,7 @@ pub fn queries_on_subsets() -> impl Strategy<Value = (Query, usize)> {
     )
         .prop_map(|(level, forbid, require, base_arrays, mode, ac, top)| {
             let mut query = fixtures::query_under::<TestRules>("l8-sustained-ac17");
-            query.level = level;
+            query.level = crate::common::level(level);
             query.forbid = forbid;
             query.require = require;
             query.base_arrays = base_arrays;

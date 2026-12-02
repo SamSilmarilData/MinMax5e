@@ -60,16 +60,36 @@ pub enum Engine {
     /// ([`tape::reduce`]) or not. The Moments and `PolicyRecord` algebras give E, SD and
     /// the Policy, the Pmf algebra the Reliability Band, Time-to-kill and Kill probability,
     /// and the Round 1 Turn Plan is read from the Policy on the unreduced Tape.
-    Tape { canonical: bool, reduced: bool },
+    Tape(TapeKind),
 }
 
 impl Default for Engine {
     fn default() -> Engine {
-        Engine::Tape {
-            canonical: true,
-            reduced: true,
-        }
+        Engine::Tape(TapeKind::DEFAULT)
     }
+}
+
+/// Which of a Kit Shape's four Tapes: canonicalised (ADR-0048) or plain, and reduced
+/// (ADR-0047) or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TapeKind {
+    /// Traced with canonicalisation (ADR-0048), or plain.
+    pub canonical: bool,
+    /// Reduced ([`tape::reduce`]), or as traced.
+    pub reduced: bool,
+}
+
+impl TapeKind {
+    /// The default [`Engine`]'s Tape: canonical and reduced.
+    pub const DEFAULT: TapeKind = TapeKind {
+        canonical: true,
+        reduced: true,
+    };
+    /// The plain Tape, neither canonical nor reduced, which the Policy and Pmf passes read.
+    pub const PLAIN: TapeKind = TapeKind {
+        canonical: false,
+        reduced: false,
+    };
 }
 
 /// One mode's results at every AC lane.
@@ -221,15 +241,14 @@ impl TapeCache {
         let day = &assumptions.adventuring_day;
         let source = match engine {
             Engine::Interp => Source::Interp,
-            Engine::Tape { canonical, reduced } => {
-                self.hold(&kit.shape, canonical, reduced);
-                self.hold(&kit.shape, false, false);
-                let scored =
-                    (canonical || reduced).then(|| self.held(&kit.shape, canonical, reduced));
+            Engine::Tape(kind) => {
+                self.hold(&kit.shape, kind);
+                self.hold(&kit.shape, TapeKind::PLAIN);
+                let scored = (kind != TapeKind::PLAIN).then(|| self.held(&kit.shape, kind));
                 Source::Tape(OnTape::new(
                     kit,
                     scored,
-                    self.held(&kit.shape, false, false),
+                    self.held(&kit.shape, TapeKind::PLAIN),
                 ))
             }
         };
@@ -263,11 +282,8 @@ impl TapeCache {
     /// # Panics
     /// Never: the Tape of a shape has a root for each of its horizons.
     pub fn expected(&mut self, kit: &CombatKit) -> Vec<AcLanes<f64>> {
-        let Engine::Tape { canonical, reduced } = Engine::default() else {
-            unreachable!("the default engine is the Tape")
-        };
-        self.hold(&kit.shape, canonical, reduced);
-        let tape = self.held(&kit.shape, canonical, reduced);
+        self.hold(&kit.shape, TapeKind::DEFAULT);
+        let tape = self.held(&kit.shape, TapeKind::DEFAULT);
         let values = tape.backward(&mut tape::Moments::new(&kit.params));
         let expected = (kit.shape.horizons.days().iter())
             .map(|day| {
@@ -281,15 +297,15 @@ impl TapeCache {
         expected
     }
 
-    /// Traces `shape`'s Tape, canonical or plain, and reduces it if `reduced`, unless the
-    /// cache holds it already.
-    fn hold(&mut self, shape: &KitShape, canonical: bool, reduced: bool) {
+    /// Traces `shape`'s Tape of `kind`, canonical or plain, and reduces it if `kind` is
+    /// reduced, unless the cache holds it already.
+    fn hold(&mut self, shape: &KitShape, kind: TapeKind) {
         let traced = self
             .by_shape
-            .entry((shape.key(), canonical))
+            .entry((shape.key(), kind.canonical))
             .or_insert_with(|| {
                 self.traced += 1;
-                let tape = if canonical {
+                let tape = if kind.canonical {
                     tape::trace_canonical(shape)
                 } else {
                     tape::trace(shape)
@@ -299,19 +315,18 @@ impl TapeCache {
                     reduced: None,
                 }
             });
-        if reduced && traced.reduced.is_none() {
+        if kind.reduced && traced.reduced.is_none() {
             traced.reduced = Some(tape::reduce(&traced.tape));
         }
     }
 
-    /// `shape`'s Tape, canonical or plain, reduced or not, from what [`TapeCache::hold`]
-    /// holds.
+    /// `shape`'s Tape of `kind`, from what [`TapeCache::hold`] holds.
     ///
     /// # Panics
     /// If the cache does not hold it.
-    fn held(&self, shape: &KitShape, canonical: bool, reduced: bool) -> &tape::Tape {
-        let traced = &self.by_shape[&(shape.key(), canonical)];
-        if reduced {
+    fn held(&self, shape: &KitShape, kind: TapeKind) -> &tape::Tape {
+        let traced = &self.by_shape[&(shape.key(), kind.canonical)];
+        if kind.reduced {
             traced.reduced.as_ref().expect("held reduced")
         } else {
             &traced.tape

@@ -50,7 +50,7 @@ fn every_field_changes_the_query_fp() {
     nova.nova_rounds = nova.nova_rounds.saturating_add(1);
     let variants = [
         Query {
-            level: 7,
+            level: mm_core::Level::try_from(7u8).expect("in range"),
             ..base.clone()
         },
         Query {

@@ -7,9 +7,9 @@ use mm_engine::ReliabilityBand;
 use serde::Serialize;
 
 use crate::diversity::{BuildSignature, Card, diversify};
-use crate::grid::{GridPoint, GridValues};
+use crate::grid::GridValues;
 use crate::job::{Job, JobOut, JobPlan, Options, Unexplored};
-use crate::lattice::{FactorClasses, LatticeSize};
+use crate::lattice::{Entry, LatticeSize};
 use crate::pool::{Lens, Lens::Expected, Pool};
 
 /// A Candidate as the result shows it at the Query's grid point: its canonical Build, its
@@ -17,10 +17,10 @@ use crate::pool::{Lens, Lens::Expected, Pool};
 /// advantage state and resistance, its regret under the Robust Lens, and its exact figures.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ranked {
-    pub build: Build,
-    /// The entry's rows: the factor classes whose Builds share the kit, the canonical
-    /// Build's first. Their other members are its DPR-neutral alternatives.
-    pub rows: Vec<FactorClasses>,
+    /// Its canonical Build, and its rows: the factor classes whose Builds share the kit,
+    /// the canonical Build's first. Their other members are its DPR-neutral alternatives
+    /// ([`Entry::alternatives`]).
+    pub entry: Entry,
     pub signature: BuildSignature,
     /// How close it comes to the shown #1 under the Lens, as a fraction of #1's E: 1 for
     /// #1. Below [`QUALITY_FLOOR`](crate::QUALITY_FLOOR), it was shown only to fill the
@@ -218,7 +218,6 @@ fn to_f64(count: usize) -> f64 {
 pub struct Merge {
     top: usize,
     lens: Lens,
-    point: GridPoint,
     merged: usize,
     pool: Pool,
     work: Work,
@@ -230,15 +229,11 @@ pub struct Merge {
 
 impl Merge {
     /// Nothing merged yet from the Jobs of `plan`, `query`'s plan under `options`.
-    ///
-    /// # Panics
-    /// If the Query's horizon is not on its own grid: never, as `Grid::of` covers it.
     pub fn new(query: &Query, plan: &JobPlan, options: &Options) -> Merge {
         let grid = crate::Grid::of(query);
         Merge {
             top: options.top.get(),
             lens: options.lens.clone(),
-            point: grid.point_of(query),
             merged: 0,
             pool: Pool::new(grid, options.pool_size()),
             work: Work {
@@ -294,7 +289,7 @@ pub fn merge(acc: &mut Merge, out: JobOut, chunk_ix: usize) {
 pub fn finalists(acc: &Merge) -> Job {
     Job::Exact {
         finalists: (acc.shown().into_iter())
-            .map(|card| card.shown.0.build.clone())
+            .map(|card| card.shown.candidate.entry.canonical.clone())
             .collect(),
     }
 }
@@ -303,8 +298,8 @@ impl Merge {
     /// The Candidates the result shows, in order, each with its regret under the Lens and
     /// its Sidegrades.
     fn shown(&self) -> Vec<Card<'_>> {
-        let ranked = self.pool.rank(self.point, &self.lens);
-        diversify(&ranked, self.pool.grid(), self.point, self.top)
+        let point = self.pool.grid().query_point();
+        diversify(&self.pool.rank(point, &self.lens), point, self.top)
     }
 }
 
@@ -315,7 +310,7 @@ impl Merge {
 /// was left unexplored, or every unexplored bound there is below the K-th best E, as
 /// pruning has it.
 pub fn snapshot(acc: &Merge) -> SolveResult {
-    let (grid, point) = (acc.pool.grid(), acc.point);
+    let point = acc.pool.grid().query_point();
     let ranked = (acc.shown().into_iter())
         .map(
             |Card {
@@ -323,20 +318,19 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
                  relevance,
                  sidegrades,
              }| {
-                let (candidate, regret) = shown;
-                let exact = acc.exact.get(&candidate.build).cloned();
+                let exact = acc.exact.get(&shown.candidate.entry.canonical).cloned();
                 let sidegrades = (sidegrades.into_iter())
-                    .map(|(sidegrade, regret)| Sidegrade {
-                        build: sidegrade.build.clone(),
-                        dpr: sidegrade.e.at(grid, point),
-                        regret,
+                    .map(|sidegrade| Sidegrade {
+                        build: sidegrade.candidate.entry.canonical.clone(),
+                        dpr: sidegrade.e(point),
+                        regret: sidegrade.regret,
                     })
                     .collect();
                 Ranked {
                     relevance,
                     exact,
                     sidegrades,
-                    ..candidate.shown(grid, point, regret)
+                    ..shown.shown(point)
                 }
             },
         )
@@ -345,7 +339,7 @@ pub fn snapshot(acc: &Merge) -> SolveResult {
         .pool
         .rank(point, &Expected)
         .get(acc.top - 1)
-        .map_or(f64::NEG_INFINITY, |(kth, _)| kth.e.at(grid, point));
+        .map_or(f64::NEG_INFINITY, |kth| kth.e(point));
     let unexplored = acc.unexplored;
     let optimality = if unexplored.kits == 0 || unexplored.bound < incumbent {
         Optimality::Proven

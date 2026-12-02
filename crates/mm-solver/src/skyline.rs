@@ -7,17 +7,7 @@ use std::collections::BTreeMap;
 
 use mm_core::AbilityScores;
 
-/// The highest an increase takes an ability score (the 2024 rules, before Epic Boons).
-pub(crate) const SCORE_CAP: i32 = 20;
-
-/// `score` after increases totalling `by`, each stopping at [`SCORE_CAP`].
-pub(crate) fn raised_by(score: i32, by: i32) -> i32 {
-    if score < SCORE_CAP {
-        (score + by).min(SCORE_CAP)
-    } else {
-        score
-    }
-}
+use crate::origin::raised_by;
 
 /// Whether Str `high` keeps the higher modifier than `low` under every increase of up to
 /// `headroom` given to both alike.

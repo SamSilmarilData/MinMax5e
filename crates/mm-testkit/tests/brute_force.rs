@@ -5,6 +5,7 @@
 use mm_core::{ContentId, Query};
 use mm_rules_2024::Rules2024;
 use mm_testkit::brute_force;
+use mm_testkit::evaluation::exact_text;
 use mm_testkit::fixtures;
 
 fn id(text: &str) -> ContentId {
@@ -14,7 +15,7 @@ fn id(text: &str) -> ContentId {
 /// The headline fixture Query, at `level` and for the warrior only.
 fn warriors_at(level: u8) -> Query {
     Query {
-        level,
+        level: mm_core::Level::try_from(level).expect("a level from 1 to 20"),
         class: Some(id("2024:class/test-warrior|tst")),
         ..fixtures::query("l8-sustained-ac17")
     }
@@ -99,6 +100,23 @@ fn a_build_takes_one_subclass_of_its_class_from_level_3() {
 }
 
 #[test]
+fn a_class_whose_slot_table_stops_below_the_level_has_no_build_there() {
+    // The crusader's slot table has 8 rows; the warrior casts no spells.
+    let crusader = id("2024:class/test-crusader|tst");
+    let at = |level: u8| {
+        let query = Query {
+            level: mm_core::Level::try_from(level).expect("a level from 1 to 20"),
+            ..fixtures::query("l8-sustained-ac17")
+        };
+        brute_force::builds(&fixtures::pack::<Rules2024>(), &query)
+    };
+    assert!(at(8).iter().any(|build| build.levels[0] == crusader));
+    let level_9 = at(9);
+    assert_ne!(level_9, []);
+    assert!(level_9.iter().all(|build| build.levels[0] != crusader));
+}
+
+#[test]
 fn the_required_and_forbidden_content_ids_bound_the_space() {
     let pack = fixtures::pack::<Rules2024>();
     let starborn = id("2024:species/test-starborn|tst");
@@ -163,9 +181,15 @@ fn the_folk_and_the_kin_are_dpr_neutral_twins_and_the_starborn_is_not() {
     let mut starborn_differs = false;
     for one in scored.iter().filter(|s| s.build.species == folk) {
         let as_kin = twin(&scored, &one.build, |b| b.species = kin.clone());
-        assert_eq!(as_kin.evaluation, one.evaluation, "{:?}", one.build);
+        assert_eq!(
+            exact_text(&as_kin.evaluation),
+            exact_text(&one.evaluation),
+            "{:?}",
+            one.build
+        );
         let as_starborn = twin(&scored, &one.build, |b| b.species = starborn.clone());
-        starborn_differs |= as_starborn.evaluation.nova != one.evaluation.nova;
+        starborn_differs |=
+            exact_text(&as_starborn.evaluation.nova) != exact_text(&one.evaluation.nova);
     }
     assert!(starborn_differs);
 }
@@ -208,7 +232,7 @@ fn the_near_duplicate_querys_top_3_differ_only_in_damage_neutral_picks() {
     let (first, rest) = top.split_first().expect("a Build");
     for other in &rest[..2] {
         assert_eq!(other.dpr(&query).to_bits(), first.dpr(&query).to_bits());
-        assert_eq!(other.evaluation, first.evaluation);
+        assert_eq!(exact_text(&other.evaluation), exact_text(&first.evaluation));
         let (a, b) = (&first.build, &other.build);
         assert_eq!(
             (

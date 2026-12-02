@@ -513,6 +513,7 @@ dependencies = [
 name = "mm-solver"
 version = "0.0.0"
 dependencies = [
+ "insta",
  "mm-core",
  "mm-dice",
  "mm-engine",

@@ -16,7 +16,7 @@ use mm_load::Pack;
 use serde::{Deserialize, Serialize};
 
 use crate::factor::{BackgroundKey, Projector, Required, Table};
-use crate::skyline::{self, raised_by};
+use crate::skyline;
 
 /// A background with its Origin feat, the final ability scores and the feats after the
 /// Origin feat: the Build's choices besides its species, class and Loadout.
@@ -246,6 +246,18 @@ fn with_background(background: &BackgroundRecord, base: AbilityScores) -> Vec<Ab
         out.push(raise(raise(raise(base, a, 1), b, 1), c, 1));
     }
     out
+}
+
+/// The highest an increase takes an ability score (the 2024 rules, before Epic Boons).
+const SCORE_CAP: i32 = 20;
+
+/// `score` after increases totalling `by`, each stopping at [`SCORE_CAP`].
+pub(crate) fn raised_by(score: i32, by: i32) -> i32 {
+    if score < SCORE_CAP {
+        (score + by).min(SCORE_CAP)
+    } else {
+        score
+    }
 }
 
 /// `scores` with `ability` raised by `by`, up to the cap.

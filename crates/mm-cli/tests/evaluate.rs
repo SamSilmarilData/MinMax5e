@@ -100,12 +100,17 @@ struct Mode {
 }
 
 impl Mode {
-    /// The lane at `ac`.
+    /// The lane at `ac`: `mm_testkit::evaluation::lane`'s lookup, written again because
+    /// this test reads the CLI's RON into its own [`Lane`], not the engine's `LaneResult`.
+    ///
+    /// # Panics
+    /// If `ac` has no lane.
+    #[track_caller]
     fn lane(&self, ac: i32) -> &Lane {
         self.lanes
             .iter()
             .find(|lane| lane.ac == ac)
-            .unwrap_or_else(|| panic!("no lane for AC {ac}"))
+            .unwrap_or_else(|| panic!("no lane at AC {ac}"))
     }
 }
 
@@ -590,7 +595,10 @@ fn beyond_level_20_the_target_must_be_given() {
     let build = warrior_of_level("beyond-baseline", 21);
     let stderr = stderr_of_failure(&evaluate_with(&build, &fixture("pack"), &["--ac", "20"]));
     assert!(stderr.contains("give --ac and --hp"), "{stderr}");
-    assert!(stderr.contains("levels 1 to 20, not 21"), "{stderr}");
+    assert!(
+        stderr.contains("a character level is 1 to 20, not 21"),
+        "{stderr}"
+    );
 
     let given = &["--ac", "20", "--hp", "400", "--format", "ron"];
     let evaluation = evaluation(&evaluate_with(&build, &fixture("pack"), given));

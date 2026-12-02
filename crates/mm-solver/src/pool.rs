@@ -38,12 +38,11 @@
 use std::cmp::Ordering;
 use std::ops::RangeInclusive;
 
-use mm_core::Build;
 use serde::Serialize;
 
 use crate::diversity::BuildSignature;
 use crate::grid::{Grid, GridPoint, GridValues};
-use crate::lattice::FactorClasses;
+use crate::lattice::Entry;
 use crate::merge::Ranked;
 
 /// A lattice entry scored over the Encounter grid by the screen tier (ADR-0020): its
@@ -51,13 +50,20 @@ use crate::merge::Ranked;
 /// Rulings read are the exact tier's, for the shown Builds only ([`Exact`](crate::Exact)).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Candidate {
-    pub build: Build,
-    /// The entry's rows: the factor classes whose Builds share the kit, the canonical
-    /// Build's first. Their other members are its DPR-neutral alternatives.
-    pub rows: Vec<FactorClasses>,
+    /// Its canonical Build, and its rows: the factor classes whose Builds share the kit,
+    /// the canonical Build's first. Their other members are its DPR-neutral alternatives.
+    pub entry: Entry,
     /// E at every point of the Query's Encounter grid.
     pub e: GridValues,
     pub signature: BuildSignature,
+}
+
+/// A Candidate as a Lens ranks it at a grid point ([`Pool::rank`]), with its regret under
+/// the Robust Lens; none under the Expected Lens.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ranking<'p> {
+    pub candidate: &'p Candidate,
+    pub regret: Option<f64>,
 }
 
 /// How the pool is ranked at a grid point (the module doc's "Lenses").
@@ -87,24 +93,29 @@ pub(crate) fn larger(a: f64, b: f64) -> f64 {
 
 /// The ranking order at one grid point: higher E first, and equal E in canonical `Build`
 /// order.
-fn by_e(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering {
-    b.e.at(grid, point)
-        .total_cmp(&a.e.at(grid, point))
-        .then_with(|| a.build.cmp(&b.build))
+fn by_e(point: GridPoint, a: &Candidate, b: &Candidate) -> Ordering {
+    b.e.at(point)
+        .total_cmp(&a.e.at(point))
+        .then_with(|| a.entry.canonical.cmp(&b.entry.canonical))
 }
 
-impl Candidate {
-    /// This Candidate as the result shows it at `point` of `grid`, with its `regret` under
-    /// the Lens, and no exact figures or Sidegrades yet: `snapshot` adds those.
-    pub(crate) fn shown(&self, grid: &Grid, point: GridPoint, regret: Option<f64>) -> Ranked {
+impl Ranking<'_> {
+    /// Its Candidate's E at `point`, a point of the pool's grid.
+    pub fn e(&self, point: GridPoint) -> f64 {
+        self.candidate.e.at(point)
+    }
+
+    /// Its Candidate as the result shows it at `point`, with its regret under the Lens,
+    /// and no exact figures or Sidegrades yet: `snapshot` adds those.
+    pub(crate) fn shown(&self, point: GridPoint) -> Ranked {
+        let candidate = self.candidate;
         Ranked {
-            build: self.build.clone(),
-            rows: self.rows.clone(),
-            signature: self.signature.clone(),
+            entry: candidate.entry.clone(),
+            signature: candidate.signature.clone(),
             relevance: 1.0,
-            dpr: self.e.at(grid, point),
-            by_ac: self.e.lanes(grid, point).to_vec(),
-            regret,
+            dpr: candidate.e.at(point),
+            by_ac: candidate.e.lanes(point).to_vec(),
+            regret: self.regret,
             exact: None,
             sidegrades: Vec::new(),
         }
@@ -145,11 +156,11 @@ impl Pool {
     pub(crate) fn add(&mut self, more: impl IntoIterator<Item = Candidate>) {
         let mut all = std::mem::take(&mut self.candidates);
         all.extend(more);
-        all.sort_by(|a, b| a.build.cmp(&b.build));
+        all.sort_by(|a, b| a.entry.canonical.cmp(&b.entry.canonical));
         let mut keep = vec![false; all.len()];
         let mut order: Vec<usize> = (0..all.len()).collect();
         for point in self.grid.points() {
-            order.sort_by(|&a, &b| by_e(&self.grid, point, &all[a], &all[b]));
+            order.sort_by(|&a, &b| by_e(point, &all[a], &all[b]));
             for &i in order.iter().take(self.size) {
                 keep[i] = true;
             }
@@ -177,45 +188,51 @@ impl Pool {
     }
 
     /// The Candidates ranked by `lens` at `point`, best first, each with its regret under
-    /// the Robust Lens.
+    /// the Robust Lens. `point` is a point of the pool's grid.
     ///
     /// # Panics
-    /// If `point` is not on the grid, or a Robust range has an AC with no Lane.
-    pub fn rank(&self, point: GridPoint, lens: &Lens) -> Vec<(&Candidate, Option<f64>)> {
-        let grid = &self.grid;
-        let mut ranked: Vec<(&Candidate, Option<f64>)> = match lens {
-            Lens::Expected => self.candidates.iter().map(|c| (c, None)).collect(),
+    /// If a Robust range has an AC with no Lane.
+    pub fn rank(&self, point: GridPoint, lens: &Lens) -> Vec<Ranking<'_>> {
+        let mut ranked: Vec<Ranking<'_>> = match lens {
+            Lens::Expected => (self.candidates.iter())
+                .map(|candidate| Ranking {
+                    candidate,
+                    regret: None,
+                })
+                .collect(),
             Lens::Robust { acs } => {
-                let at = |ac| GridPoint { ac, ..point };
                 let best: Vec<(i32, f64)> = acs
                     .clone()
                     .map(|ac| {
                         let best = self
                             .candidates
                             .iter()
-                            .map(|c| c.e.at(grid, at(ac)))
+                            .map(|c| c.e.at(point.with_ac(ac)))
                             .fold(f64::NEG_INFINITY, larger);
                         (ac, best)
                     })
                     .collect();
                 self.candidates
                     .iter()
-                    .map(|c| {
+                    .map(|candidate| {
                         let regret = best
                             .iter()
-                            .map(|&(ac, best)| best - c.e.at(grid, at(ac)))
+                            .map(|&(ac, best)| best - candidate.e.at(point.with_ac(ac)))
                             .fold(f64::NEG_INFINITY, larger);
-                        (c, Some(regret))
+                        Ranking {
+                            candidate,
+                            regret: Some(regret),
+                        }
                     })
                     .collect()
             }
         };
-        ranked.sort_by(|(a, ra), (b, rb)| {
-            let regret = match (ra, rb) {
-                (Some(ra), Some(rb)) => ra.total_cmp(rb),
+        ranked.sort_by(|a, b| {
+            let regret = match (a.regret, b.regret) {
+                (Some(ra), Some(rb)) => ra.total_cmp(&rb),
                 _ => Ordering::Equal,
             };
-            regret.then_with(|| by_e(grid, point, a, b))
+            regret.then_with(|| by_e(point, a.candidate, b.candidate))
         });
         ranked
     }

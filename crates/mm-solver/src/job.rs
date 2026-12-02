@@ -38,10 +38,11 @@
 //! budget leaves out depends on the plan alone, so a budgeted result is as deterministic
 //! as an unbudgeted one.
 
+use std::fmt;
 use std::num::NonZeroUsize;
 
 use mm_core::query::Mode;
-use mm_core::{Build, Query, Ruleset, RulingSet};
+use mm_core::{Build, ContentId, Level, Query, Ruleset, RulingSet};
 use mm_dice::LANE_ACS;
 use mm_engine::{CompileError, Engine, Evaluation, ModeResult, TapeCache};
 use mm_load::Pack;
@@ -49,7 +50,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::bound::bound;
 use crate::diversity::BuildSignature;
-use crate::grid::{Grid, GridPoint, GridValues};
+use crate::factor::reaches;
+use crate::grid::{Grid, GridValues};
 use crate::lattice::{self, Entry, LatticeSize};
 use crate::merge::{Exact, Finalist, Work};
 use crate::pool::{Candidate, Lens, Pool, larger};
@@ -117,14 +119,91 @@ pub enum SolveError {
         LANE_ACS.end()
     )]
     AcRangeOutsideLanes { from: i32, to: i32 },
+    /// The Query names Content the pack lacks, or names it as a kind it is not: a class
+    /// that is not a class of the pack, or a required or forbidden ID the pack lacks.
+    #[error("{}", given_as.unknown(id))]
+    UnknownContent { id: ContentId, given_as: GivenAs },
+    /// The Query both requires and forbids one Content ID, so no Build meets it.
+    #[error("the Query both requires and forbids {id}")]
+    RequiredAndForbidden { id: ContentId },
+    /// The Query's kit lattice is empty: a Solve over no Builds proves nothing optimal.
+    #[error("no Build meets the Query: {reason}")]
+    NoBuild { reason: NoBuildReason },
     /// A Build of the lattice does not compile: a Ruling option the pack lacks, or an
     /// encoding the pack gets wrong.
-    #[error("{build:?} does not compile: {error}")]
+    #[error("the Build {} does not compile", ContentIds(build))]
     Compile {
         build: Box<Build>,
         #[source]
         error: CompileError,
     },
+}
+
+/// A Build by its class, level and Content IDs, as an error names it.
+struct ContentIds<'b>(&'b Build);
+
+impl fmt::Display for ContentIds<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let build = self.0;
+        match build.levels.first() {
+            Some(class) => write!(f, "{class} {}", build.level())?,
+            None => write!(f, "of no class levels")?,
+        }
+        for id in &build.subclasses {
+            write!(f, ", {id}")?;
+        }
+        write!(
+            f,
+            "; {}; {} with {}; ",
+            build.species, build.background, build.origin_feat
+        )?;
+        if build.feats.is_empty() {
+            write!(f, "no feats")?;
+        }
+        for (i, feat) in build.feats.iter().enumerate() {
+            write!(f, "{}{feat}", if i == 0 { "" } else { ", " })?;
+        }
+        write!(f, "; {}", build.loadout.main_hand)
+    }
+}
+
+/// Where a Query names a Content ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GivenAs {
+    /// As its class.
+    Class,
+    /// Among the IDs every Build names.
+    Required,
+    /// Among the IDs no Build names.
+    Forbidden,
+}
+
+impl GivenAs {
+    /// Why `id`, given as this, is not in the pack.
+    fn unknown(self, id: &ContentId) -> String {
+        match self {
+            GivenAs::Class => format!("the Query's class, {id}, is not a class in the pack"),
+            GivenAs::Required => format!("the Query requires {id}, which is not in the pack"),
+            GivenAs::Forbidden => format!("the Query forbids {id}, which is not in the pack"),
+        }
+    }
+}
+
+/// Why a Query's kit lattice is empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NoBuildReason {
+    /// The pack has no class records, as the embedded 2024 pack has none until
+    /// build-order step 6.
+    #[error("the pack has no class")]
+    NoClass,
+    /// No class the Query allows is encoded through its level: each casts with a spell
+    /// slot table that stops below it.
+    #[error("no class it allows is encoded through level {level}")]
+    NoClassAtLevel { level: Level },
+    /// Classes reach the level, but its class, required and forbidden IDs leave no legal
+    /// Build.
+    #[error("its class, required and forbidden Content leave no legal Build")]
+    NoLegalBuild,
 }
 
 /// One unit of a Solve's work, as data (ADR-0050).
@@ -187,9 +266,15 @@ pub struct JobOut {
 /// entries. With a budget, only the first `budget` entries are planned ("The budget",
 /// above).
 ///
+/// `plan` is where a Query is checked, as every executor runs its plan: Content it names
+/// must be in the pack as the kind it names it as, it may not require an ID it forbids,
+/// and its kit lattice may not be empty, since a Solve over no Builds would report them
+/// proven optimal.
+///
 /// # Errors
 /// If the Query's target AC has no Lane, the Robust Lens's ACs are not a range within the
-/// Lanes, or a Build of the lattice does not compile.
+/// Lanes, the Query names Content the pack lacks, requires an ID it forbids or has no
+/// legal Build, or a Build of the lattice does not compile.
 pub fn plan<R: Ruleset>(
     pack: &Pack<R>,
     query: &Query,
@@ -208,9 +293,15 @@ pub fn plan<R: Ruleset>(
             });
         }
     }
+    check_content(pack, query)?;
     let grid = Grid::of(query);
-    let point = grid.point_of(query);
+    let point = grid.query_point();
     let lattice = lattice::lattice(pack, query, options)?;
+    if lattice.entries.is_empty() {
+        return Err(SolveError::NoBuild {
+            reason: no_build(pack, query),
+        });
+    }
     let size = lattice.size();
     let mut bounded = lattice
         .entries
@@ -225,8 +316,8 @@ pub fn plan<R: Ruleset>(
         .collect::<Result<Vec<_>, SolveError>>()?;
     bounded.sort_by(|a, b| {
         b.bound
-            .at(&grid, point)
-            .total_cmp(&a.bound.at(&grid, point))
+            .at(point)
+            .total_cmp(&a.bound.at(point))
             .then_with(|| a.entry.canonical.cmp(&b.entry.canonical))
     });
     let planned = options.budget.map_or(bounded.len(), NonZeroUsize::get);
@@ -237,7 +328,7 @@ pub fn plan<R: Ruleset>(
         // highest.
         bound: left_out
             .first()
-            .map_or(f64::NEG_INFINITY, |first| first.bound.at(&grid, point)),
+            .map_or(f64::NEG_INFINITY, |first| first.bound.at(point)),
     };
     let jobs = bounded
         .chunks(options.job_size.get())
@@ -252,8 +343,51 @@ pub fn plan<R: Ruleset>(
     })
 }
 
+/// Checks that the Content `query` names is in `pack`, as the kind it is named as, and
+/// that it requires no ID it forbids.
+fn check_content<R: Ruleset>(pack: &Pack<R>, query: &Query) -> Result<(), SolveError> {
+    let unknown = |id: &ContentId, given_as| {
+        Err(SolveError::UnknownContent {
+            id: id.clone(),
+            given_as,
+        })
+    };
+    if let Some(class) = &query.class
+        && pack.class(class).is_none()
+    {
+        return unknown(class, GivenAs::Class);
+    }
+    for (ids, given_as) in [
+        (&query.require, GivenAs::Required),
+        (&query.forbid, GivenAs::Forbidden),
+    ] {
+        if let Some(id) = ids.iter().find(|id| !pack.contains(id)) {
+            return unknown(id, given_as);
+        }
+    }
+    if let Some(id) = query.require.iter().find(|id| query.forbid.contains(id)) {
+        return Err(SolveError::RequiredAndForbidden { id: id.clone() });
+    }
+    Ok(())
+}
+
+/// Why `query`'s kit lattice on `pack` is empty.
+fn no_build<R: Ruleset>(pack: &Pack<R>, query: &Query) -> NoBuildReason {
+    if pack.classes().is_empty() {
+        return NoBuildReason::NoClass;
+    }
+    let mut allowed = pack
+        .classes()
+        .iter()
+        .filter(|class| query.class.as_ref().is_none_or(|id| *id == class.record.id));
+    if !allowed.any(|class| reaches(class, query.level)) {
+        return NoBuildReason::NoClassAtLevel { level: query.level };
+    }
+    NoBuildReason::NoLegalBuild
+}
+
 /// `build` compiled under `rulings`.
-fn compile<R: Ruleset>(
+pub(crate) fn compile<R: Ruleset>(
     pack: &Pack<R>,
     build: &Build,
     rulings: &RulingSet,
@@ -271,24 +405,17 @@ pub struct SolveCtx<'p, R: Ruleset> {
     pack: &'p Pack<R>,
     query: &'p Query,
     grid: Grid,
-    point: GridPoint,
     options: &'p Options,
     tapes: TapeCache,
 }
 
 impl<'p, R: Ruleset> SolveCtx<'p, R> {
     /// A fresh context for solving `query` on `pack` under `options`.
-    ///
-    /// # Panics
-    /// If the Query's horizon is not on its own grid: never, as [`Grid::of`] covers it.
     pub fn new(pack: &'p Pack<R>, query: &'p Query, options: &'p Options) -> SolveCtx<'p, R> {
-        let grid = Grid::of(query);
-        let point = grid.point_of(query);
         SolveCtx {
             pack,
             query,
-            grid,
-            point,
+            grid: Grid::of(query),
             options,
             tapes: TapeCache::default(),
         }
@@ -310,8 +437,7 @@ impl<'p, R: Ruleset> SolveCtx<'p, R> {
             .grid
             .values(|advantage, resistance| tapes.expected(&traced.at(advantage, resistance)));
         Ok(Candidate {
-            build: build.clone(),
-            rows: entry.rows.clone(),
+            entry: entry.clone(),
             e,
             signature: BuildSignature::of(self.pack, build),
         })
@@ -403,10 +529,8 @@ pub fn run_job<R: Ruleset>(
             }
         }
         let scored = ctx.score(&bounded.entry)?;
-        work.screened(
-            bounded.bound.at(&ctx.grid, ctx.point),
-            scored.e.at(&ctx.grid, ctx.point),
-        );
+        let at_query = ctx.grid.query_point();
+        work.screened(bounded.bound.at(at_query), scored.e.at(at_query));
         own.add([scored]);
     }
     work.node_lanes = ctx.tapes.node_lanes() - read_before;

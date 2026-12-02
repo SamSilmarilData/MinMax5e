@@ -8,6 +8,9 @@
 //! Nova horizon and the Query's, then the Query's Adventuring Day Model unless it is one of
 //! those. The ACs are the 16 Lanes. The Query's own grid point is its mode's horizon, its
 //! advantage state and resistance, and its target AC.
+//!
+//! A [`GridPoint`] is made only by its grid, and knows where its Lanes start in the grid's
+//! [`GridValues`], so a figure is read by the point alone.
 
 use mm_core::query::Mode;
 use mm_core::{AdvantageState, AdventuringDayModel, Query, Resistance};
@@ -26,20 +29,28 @@ pub const ADVANTAGES: [AdvantageState; 3] = [
 pub const RESISTANCES: [Resistance; 2] = [Resistance::Off, Resistance::On];
 
 /// A Query's Encounter grid: its horizons, by their days, beside the advantage states, the
-/// resistances and the Lanes every grid has.
+/// resistances and the Lanes every grid has; and the Query's own point of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grid {
     horizons: Horizons,
     days: Vec<AdventuringDayModel>,
+    query: GridPoint,
 }
 
-/// One point of a [`Grid`]: `horizon` indexes its [`Grid::days`].
+/// One point of a [`Grid`], made only by its grid ([`Grid::points`],
+/// [`Grid::query_point`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GridPoint {
-    pub horizon: usize,
-    pub advantage: AdvantageState,
-    pub resistance: Resistance,
-    pub ac: i32,
+    horizon: usize,
+    advantage: AdvantageState,
+    resistance: Resistance,
+    ac: i32,
+    /// Where the Lanes of its horizon, advantage state and resistance start in its grid's
+    /// [`GridValues`].
+    start: usize,
+    /// How many points its grid has, which [`GridValues::lanes`] checks in a debug build to
+    /// catch a point of another grid.
+    grid_len: usize,
 }
 
 /// A figure at every point of a [`Grid`], such as a kit's E or its bound. The 16 Lanes of
@@ -48,11 +59,39 @@ pub struct GridPoint {
 pub struct GridValues(Vec<f64>);
 
 impl Grid {
-    /// `query`'s Encounter grid (the module doc).
+    /// `query`'s Encounter grid, with the Query's own point (the module doc).
+    ///
+    /// # Panics
+    /// If the Query's horizon is not among the grid's: never, as [`Horizons::covering`]
+    /// grows the horizons to cover it.
     pub fn of(query: &Query) -> Grid {
         let horizons = Horizons::default().covering(&query.assumptions);
         let days = horizons.days();
-        Grid { horizons, days }
+        let day = match query.mode {
+            Mode::Nova => AdventuringDayModel::nova(query.assumptions.nova_rounds),
+            Mode::Sustained => query.assumptions.adventuring_day.clone(),
+        };
+        let horizon = days
+            .iter()
+            .position(|d| *d == day)
+            .expect("`Horizons::covering` covers the Query's horizon");
+        let query = point(
+            days.len(),
+            horizon,
+            query.advantage,
+            query.resistance,
+            query.assumptions.encounter_profile.target_ac,
+        );
+        Grid {
+            horizons,
+            days,
+            query,
+        }
+    }
+
+    /// The Query's own grid point (the module doc).
+    pub fn query_point(&self) -> GridPoint {
+        self.query
     }
 
     /// The horizons a kit is traced with to cover the grid's.
@@ -75,46 +114,21 @@ impl Grid {
         self.len() == 0
     }
 
-    /// `query`'s own grid point (the module doc).
-    ///
-    /// # Panics
-    /// If `query` is not one this grid is [`Grid::of`].
-    pub fn point_of(&self, query: &Query) -> GridPoint {
-        let day = match query.mode {
-            Mode::Nova => AdventuringDayModel::nova(query.assumptions.nova_rounds),
-            Mode::Sustained => query.assumptions.adventuring_day.clone(),
-        };
-        let horizon = self
-            .days
-            .iter()
-            .position(|d| *d == day)
-            .expect("the grid covers the Query's horizon");
-        GridPoint {
-            horizon,
-            advantage: query.advantage,
-            resistance: query.resistance,
-            ac: query.assumptions.encounter_profile.target_ac,
-        }
-    }
-
     /// Every point of the grid, in [`GridValues`]' order.
     pub fn points(&self) -> impl Iterator<Item = GridPoint> + '_ {
+        let horizons = self.days.len();
         ADVANTAGES.into_iter().flat_map(move |advantage| {
             RESISTANCES.into_iter().flat_map(move |resistance| {
-                (0..self.days.len()).flat_map(move |horizon| {
-                    LANE_ACS.map(move |ac| GridPoint {
-                        horizon,
-                        advantage,
-                        resistance,
-                        ac,
-                    })
+                (0..horizons).flat_map(move |horizon| {
+                    LANE_ACS.map(move |ac| point(horizons, horizon, advantage, resistance, ac))
                 })
             })
         })
     }
 
     /// The figures `per_slice` gives: for each advantage state and resistance, one
-    /// `AcLanes` per horizon, in [`Grid::days`] order.
+    /// `AcLanes` per horizon, in [`Grid::days`] order. The pair is no `Slice` type (#143):
+    /// each caller hands it straight to `CombatKit::at`, which reads each half apart.
     ///
     /// # Panics
     /// If `per_slice` gives other than one `AcLanes` per horizon.
@@ -139,40 +153,84 @@ impl Grid {
     pub fn filled(&self, value: f64) -> GridValues {
         GridValues(vec![value; self.len()])
     }
+}
 
-    /// Where the Lanes of `point`'s horizon, advantage state and resistance start in a
-    /// [`GridValues`].
-    fn slice_start(&self, point: GridPoint) -> usize {
-        let advantage = ADVANTAGES
-            .iter()
-            .position(|&a| a == point.advantage)
-            .expect("every advantage state is on the grid");
-        let resistance = RESISTANCES
-            .iter()
-            .position(|&r| r == point.resistance)
-            .expect("every resistance is on the grid");
-        ((advantage * RESISTANCES.len() + resistance) * self.days.len() + point.horizon) * LANES
+impl GridPoint {
+    /// Its horizon: an index into its grid's [`Grid::days`].
+    pub fn horizon(self) -> usize {
+        self.horizon
+    }
+
+    pub fn advantage(self) -> AdvantageState {
+        self.advantage
+    }
+
+    pub fn resistance(self) -> Resistance {
+        self.resistance
+    }
+
+    /// Its target AC.
+    pub fn ac(self) -> i32 {
+        self.ac
+    }
+
+    /// The point of its grid at `ac`, with its horizon, advantage state and resistance.
+    ///
+    /// # Panics
+    /// If `ac` has no Lane.
+    #[must_use]
+    pub fn with_ac(self, ac: i32) -> GridPoint {
+        assert!(LANE_ACS.contains(&ac), "AC {ac} has a Lane");
+        GridPoint { ac, ..self }
     }
 }
 
+/// The point at `horizon`, `advantage`, `resistance` and `ac` of a grid of `horizons`
+/// horizons, its Lanes placed in [`Grid::points`] order: by advantage state, then
+/// resistance, then horizon.
+fn point(
+    horizons: usize,
+    horizon: usize,
+    advantage: AdvantageState,
+    resistance: Resistance,
+    ac: i32,
+) -> GridPoint {
+    let advantage_ix = index_in(&ADVANTAGES, advantage);
+    let resistance_ix = index_in(&RESISTANCES, resistance);
+    GridPoint {
+        horizon,
+        advantage,
+        resistance,
+        ac,
+        start: ((advantage_ix * RESISTANCES.len() + resistance_ix) * horizons + horizon) * LANES,
+        grid_len: horizons * ADVANTAGES.len() * RESISTANCES.len() * LANES,
+    }
+}
+
+/// The index of `value` in `all`, one of the grid's lists: [`ADVANTAGES`] or
+/// [`RESISTANCES`], so each list's order lives in it alone.
+fn index_in<T: PartialEq + Copy>(all: &[T], value: T) -> usize {
+    all.iter()
+        .position(|each| *each == value)
+        .expect("the grid's list holds every value of its type")
+}
+
 impl GridValues {
-    /// The figure at `point` of `grid`.
-    ///
-    /// # Panics
-    /// If `point` is not on `grid`.
-    pub fn at(&self, grid: &Grid, point: GridPoint) -> f64 {
-        self.lanes(grid, point)[lane(point.ac)]
+    /// The figure at `point`, a point of the grid these values are over.
+    pub fn at(&self, point: GridPoint) -> f64 {
+        self.lanes(point)[lane(point.ac)]
     }
 
     /// The figures at the 16 Lanes that share `point`'s horizon, advantage state and
-    /// resistance, in increasing AC: a row across AC 10–25.
-    ///
-    /// # Panics
-    /// If `point` is not on `grid`.
-    pub fn lanes(&self, grid: &Grid, point: GridPoint) -> &[f64] {
-        assert!(point.horizon < grid.days.len(), "a horizon of the grid");
-        let start = grid.slice_start(point);
-        &self.0[start..start + LANES]
+    /// resistance, in increasing AC: a row across AC 10–25. `point` is a point of the grid
+    /// these values are over, which a debug build checks by the grid's size.
+    pub fn lanes(&self, point: GridPoint) -> &[f64] {
+        debug_assert_eq!(
+            self.0.len(),
+            point.grid_len,
+            "a point of the grid these values are over"
+        );
+        &self.0[point.start..point.start + LANES]
     }
 
     /// The figure at index `i` in [`Grid::points`] order.

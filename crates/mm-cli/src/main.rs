@@ -261,13 +261,9 @@ impl Target {
     /// The defaults, or the `--assumptions` file in their place, with the flags on top.
     /// The Encounter Baseline is only consulted for a figure no file or flag gives.
     fn resolve(build: &Build, args: &EvaluateArgs) -> Result<Target> {
-        let mut assumptions = match (&args.assumptions, args.ac, args.hp) {
-            (Some(path), _, _) => read_assumptions(path)?,
-            (None, Some(target_ac), Some(target_hp)) => AssumptionSet::against(EncounterProfile {
-                target_ac,
-                target_hp,
-            }),
-            (None, _, _) => AssumptionSet::baseline(build.level())
+        let mut assumptions = match &args.assumptions {
+            Some(path) => read_assumptions(path)?,
+            None => AssumptionSet::target(build.level(), args.ac, args.hp)
                 .context("the Build has no default target; give --ac and --hp")?,
         };
         let unflagged = match &args.assumptions {

@@ -53,6 +53,30 @@ pub enum Ability {
     Cha,
 }
 
+impl Ability {
+    /// The six abilities, in a Build's order: Str to Cha.
+    pub const ALL: [Ability; 6] = [
+        Ability::Str,
+        Ability::Dex,
+        Ability::Con,
+        Ability::Int,
+        Ability::Wis,
+        Ability::Cha,
+    ];
+
+    /// Its three-letter abbreviation, as the CLI writes it: `Str` to `Cha`.
+    pub fn abbreviation(self) -> &'static str {
+        match self {
+            Ability::Str => "Str",
+            Ability::Dex => "Dex",
+            Ability::Con => "Con",
+            Ability::Int => "Int",
+            Ability::Wis => "Wis",
+            Ability::Cha => "Cha",
+        }
+    }
+}
+
 /// What the character carries into combat.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

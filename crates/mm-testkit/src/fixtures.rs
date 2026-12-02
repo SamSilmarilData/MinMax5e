@@ -76,7 +76,8 @@ pub fn kit(name: &str) -> CombatKit {
 }
 
 /// The fixture Build `name`, compiled on the fixture pack under the 2024 Ruleset with the
-/// options `rulings` chooses: the kit `mm-cli evaluate --rulings` compiles for it.
+/// options `rulings` chooses: the kit `mm-cli evaluate --rulings` compiles for it. A
+/// forwarder kept as the seam (#143): `mm-engine`'s tests can't name `Rules2024`.
 ///
 /// # Panics
 /// If the Build or the pack does not read, load or compile.

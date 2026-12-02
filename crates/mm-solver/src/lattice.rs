@@ -66,7 +66,7 @@
 
 use std::collections::{BTreeMap, btree_map};
 
-use mm_core::{Build, ContentId, Fp, Loadout, Ruleset};
+use mm_core::{Ability, Build, ContentId, Fp, Loadout, Ruleset};
 use mm_load::Pack;
 use serde::{Deserialize, Serialize};
 
@@ -100,7 +100,8 @@ impl Lattice {
 }
 
 /// How big a kit lattice is: its distinct kits and Kit Shapes, and the origin-and-feats rows
-/// its skyline dropped ([`Lattice`]'s fields).
+/// its skyline dropped ([`Lattice`]'s fields). The serialisable summary `JobPlan` carries
+/// (ADR-0050); nesting it in [`Lattice`] would hold `kits` beside `entries.len()` (#143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LatticeSize {
     pub kits: usize,
@@ -123,7 +124,7 @@ pub struct Entry {
 /// One joined row: a factor class of each factor, by its members.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FactorClasses {
-    pub classes: Vec<ClassPick>,
+    pub class_picks: Vec<ClassPick>,
     pub species: Vec<ContentId>,
     pub origins: Vec<OriginAndFeats>,
     pub weapons: Vec<ContentId>,
@@ -134,7 +135,7 @@ impl FactorClasses {
     pub fn builds(&self, level: usize) -> impl Iterator<Item = Build> + '_ {
         self.species.iter().flat_map(move |species| {
             self.origins.iter().flat_map(move |origin| {
-                self.classes.iter().flat_map(move |class| {
+                self.class_picks.iter().flat_map(move |class| {
                     self.weapons
                         .iter()
                         .map(move |weapon| assemble(species, origin, class, weapon, level))
@@ -149,14 +150,115 @@ impl FactorClasses {
         Some(assemble(
             self.species.first()?,
             self.origins.first()?,
-            self.classes.first()?,
+            self.class_picks.first()?,
             self.weapons.first()?,
             level,
         ))
     }
 }
 
+/// The DPR-neutral alternatives of an entry's canonical Build, per factor: each value of the
+/// factor, other than the canonical Build's, that a row of the entry holds, once, in row
+/// order. A value is an alternative only with the rest of its row: the rows are not a
+/// product, so an origin and a species from two rows need not make a Build of the entry.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Alternatives {
+    pub class_picks: Vec<ClassPick>,
+    pub species: Vec<ContentId>,
+    pub origins: Vec<OriginChange>,
+    pub weapons: Vec<ContentId>,
+}
+
+/// An origin-and-feats value as its difference from the canonical Build's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OriginChange {
+    /// The background, if it differs.
+    pub background: Option<ContentId>,
+    /// Each score that differs, in Str to Cha order.
+    pub scores: Vec<(Ability, i32)>,
+    /// The feats it takes that the canonical Build does not, and those it does not take that
+    /// the canonical Build does: the difference of the two feat lists, each counted with
+    /// its repeats, the Origin feat first and then in feat order. The two need not pair up:
+    /// a row of another class pick may have other feat slots.
+    pub taken: Vec<ContentId>,
+    pub replaced: Vec<ContentId>,
+}
+
+impl OriginChange {
+    /// `origin` as its difference from `canonical`.
+    fn between(canonical: &OriginAndFeats, origin: &OriginAndFeats) -> OriginChange {
+        let feats = |o: &OriginAndFeats| -> Vec<ContentId> {
+            std::iter::once(&o.origin_feat)
+                .chain(&o.feats)
+                .cloned()
+                .collect()
+        };
+        let (ours, theirs) = (feats(canonical), feats(origin));
+        OriginChange {
+            background: (origin.background != canonical.background)
+                .then(|| origin.background.clone()),
+            scores: (Ability::ALL.into_iter())
+                .filter(|&a| origin.abilities.get(a) != canonical.abilities.get(a))
+                .map(|a| (a, origin.abilities.get(a)))
+                .collect(),
+            taken: without(&theirs, &ours),
+            replaced: without(&ours, &theirs),
+        }
+    }
+}
+
+/// `from` less `less`, each of `less` removing one equal member, in `from`'s order.
+fn without(from: &[ContentId], less: &[ContentId]) -> Vec<ContentId> {
+    let mut left: Vec<&ContentId> = less.iter().collect();
+    from.iter()
+        .filter(|id| match left.iter().position(|l| l == id) {
+            Some(i) => {
+                left.swap_remove(i);
+                false
+            }
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+
+/// Pushes `value` onto `list` unless it is there already.
+fn push_new<T: PartialEq>(list: &mut Vec<T>, value: T) {
+    if !list.contains(&value) {
+        list.push(value);
+    }
+}
+
 impl Entry {
+    /// The DPR-neutral alternatives of its canonical Build ([`Alternatives`]).
+    pub fn alternatives(&self) -> Alternatives {
+        let build = &self.canonical;
+        let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
+        let mut alternatives = Alternatives::default();
+        for row in &self.rows {
+            for pick in row
+                .class_picks
+                .iter()
+                .filter(|&c| Some(c) != class.as_ref())
+            {
+                push_new(&mut alternatives.class_picks, pick.clone());
+            }
+            for species in row.species.iter().filter(|&s| *s != build.species) {
+                push_new(&mut alternatives.species, species.clone());
+            }
+            for other in row.origins.iter().filter(|&o| *o != origin) {
+                push_new(
+                    &mut alternatives.origins,
+                    OriginChange::between(&origin, other),
+                );
+            }
+            for weapon in (row.weapons.iter()).filter(|&w| *w != build.loadout.main_hand) {
+                push_new(&mut alternatives.weapons, weapon.clone());
+            }
+        }
+        alternatives
+    }
+
     /// Every Build of the entry, each once.
     pub fn builds(&self) -> impl Iterator<Item = Build> + '_ {
         let level = self.canonical.level();
@@ -168,7 +270,7 @@ impl Entry {
         Entry {
             canonical: build.clone(),
             rows: vec![FactorClasses {
-                classes: ClassPick::of(build).into_iter().collect(),
+                class_picks: ClassPick::of(build).into_iter().collect(),
                 species: vec![build.species.clone()],
                 origins: vec![OriginAndFeats::of(build)],
                 weapons: vec![build.loadout.main_hand.clone()],
@@ -231,7 +333,7 @@ pub fn lattice<R: Ruleset>(
     options: &Options,
 ) -> Result<Lattice, SolveError> {
     let k = options.prune.then_some(options.pool_size());
-    let level = usize::from(query.level);
+    let level = query.level.get();
     let mut projector = Projector::new(query);
     let species = projector.species(pack);
     let weapons = projector.weapons(pack);
@@ -264,7 +366,7 @@ pub fn lattice<R: Ruleset>(
                         continue;
                     }
                     let row = FactorClasses {
-                        classes: class_members.iter().cloned().collect(),
+                        class_picks: class_members.iter().cloned().collect(),
                         species: species_members.iter().cloned().collect(),
                         origins: origin_members.iter().cloned().collect(),
                         weapons: weapon_members.iter().cloned().collect(),
@@ -311,12 +413,7 @@ fn add<R: Ruleset>(
     let Some(least) = row.least(level) else {
         return Ok(());
     };
-    let kit = mm_engine::compile(pack, &least, &options.rulings).map_err(|error| {
-        SolveError::Compile {
-            build: Box::new(least.clone()),
-            error,
-        }
-    })?;
+    let kit = crate::job::compile(pack, &least, &options.rulings)?;
     kits.entry((kit.shape.key(), kit.params.fp()))
         .or_default()
         .push((least, row));

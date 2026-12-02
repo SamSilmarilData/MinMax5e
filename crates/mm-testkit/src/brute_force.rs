@@ -7,7 +7,8 @@
 //! # What a legal Build is
 //!
 //! A Build of the Query's level, every level in one class (the Query's, or each class in
-//! the pack in turn), and:
+//! the pack in turn) whose encoding reaches the level: a class that casts with spell slots
+//! has a row of its slot table for each of its levels, as compile needs. And:
 //!
 //! - a subclass of that class if the level reaches the class's `subclass_level`, and none
 //!   otherwise;
@@ -46,13 +47,14 @@ pub const ABILITY_SCORE_MAX: i32 = 20;
 /// Every legal Build `query` ranges over in `pack`, sorted and each once (the module docs
 /// say what legal is).
 pub fn builds<R: Ruleset>(pack: &Pack<R>, query: &Query) -> Vec<Build> {
-    let level = usize::from(query.level);
+    let level = query.level.get();
     let mut found = BTreeSet::new();
     let classes = pack.classes().iter().filter(|class| {
-        query
-            .class
-            .as_ref()
-            .is_none_or(|wanted| wanted == &class.record.id)
+        let wanted = (query.class.as_ref()).is_none_or(|wanted| wanted == &class.record.id);
+        let slot_rows = (class.encoding.as_ref())
+            .and_then(|encoding| encoding.spellcasting.as_ref())
+            .map(|casting| casting.slots.len());
+        wanted && slot_rows.is_none_or(|rows| rows >= level)
     });
     for class in classes {
         let class = &class.record;
@@ -116,7 +118,7 @@ fn picks_for<R: Ruleset>(pack: &Pack<R>, query: &Query, class: &ClassRecord) -> 
     let slots: Vec<&FeatSlot> = class
         .feat_slots
         .iter()
-        .filter(|slot| slot.level <= query.level)
+        .filter(|slot| slot.level <= u8::from(query.level))
         .collect();
     let mut out = Vec::new();
     for background in pack.features_defs::<kind::Background>() {
@@ -249,10 +251,9 @@ impl Scored {
     /// # Panics
     /// If the evaluation lacks the mode, or the target AC has no lane.
     pub fn dpr(&self, query: &Query) -> f64 {
-        let result = match engine_mode(query.mode) {
-            Mode::Nova => &self.evaluation.nova,
-            Mode::Sustained => &self.evaluation.sustained,
-            Mode::Both => unreachable!("a Query ranks by one mode"),
+        let result = match query.mode {
+            mm_core::query::Mode::Nova => &self.evaluation.nova,
+            mm_core::query::Mode::Sustained => &self.evaluation.sustained,
         };
         let lanes = &result
             .as_ref()

@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use mm_core::effect::{Grant, LevelFeature, Rider};
 use mm_core::kind;
 use mm_core::records::{DiceTerm, FeatSlot, WeaponProperty};
-use mm_core::{ContentId, Query, Ruleset};
-use mm_load::Pack;
+use mm_core::{ContentId, Level, Query, Ruleset};
+use mm_load::{ClassDef, Pack};
 
 /// A factor table: each factor class, by its projection, with its members.
 pub(crate) type Table<K, M> = BTreeMap<K, BTreeSet<M>>;
@@ -35,6 +35,14 @@ impl<T: PartialEq> Interner<T> {
         }
         self.seen.push(value);
         self.seen.len() - 1
+    }
+
+    /// The value interned at `index`.
+    ///
+    /// # Panics
+    /// If no value has that index.
+    pub(crate) fn get(&self, index: usize) -> &T {
+        &self.seen[index]
     }
 }
 
@@ -67,13 +75,34 @@ struct ClassContribution {
 }
 
 /// A class's slot table row at the level.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum SlotRow {
     /// The class does not cast with spell slots.
     NoSpellcasting,
-    /// The table has no row for the level, so compile refuses the Build.
-    Missing,
     Row(Vec<u8>),
+}
+
+/// `class`'s slot table row at character `level`, or `None` if its table has no row there,
+/// where compile refuses every Build of it.
+fn slot_row(class: &ClassDef, level: Level) -> Option<SlotRow> {
+    match class
+        .encoding
+        .as_ref()
+        .and_then(|e| e.spellcasting.as_ref())
+    {
+        None => Some(SlotRow::NoSpellcasting),
+        Some(casting) => casting
+            .slots
+            .get(level.index())
+            .map(|row| SlotRow::Row(row.clone())),
+    }
+}
+
+/// Whether `class`'s encoding reaches character `level`: whether, if it casts with spell
+/// slots, its slot table has a row there. The class factor table leaves out a class that
+/// does not, as legality is a filter where its columns first meet (spec #89, "Factors").
+pub(crate) fn reaches(class: &ClassDef, level: Level) -> bool {
+    slot_row(class, level).is_some()
 }
 
 /// The projection of a class with its subclass: its kit contribution, its feat slots up to
@@ -119,9 +148,8 @@ pub(crate) struct Projector<'q> {
     effects: Interner<Effects>,
     weapons: Interner<WeaponContribution>,
     classes: Interner<ClassContribution>,
+    /// The feat slot lists, each one's index its id in a [`ClassKey`].
     slots: Interner<Vec<FeatSlot>>,
-    /// Each interned feat slot list, by its index.
-    slot_lists: Vec<Vec<FeatSlot>>,
 }
 
 impl<'q> Projector<'q> {
@@ -132,7 +160,6 @@ impl<'q> Projector<'q> {
             weapons: Interner::new(),
             classes: Interner::new(),
             slots: Interner::new(),
-            slot_lists: Vec::new(),
         }
     }
 
@@ -142,7 +169,7 @@ impl<'q> Projector<'q> {
 
     /// The feat slots a [`ClassKey`] names.
     pub(crate) fn slot_list(&self, index: usize) -> &[FeatSlot] {
-        &self.slot_lists[index]
+        self.slots.get(index)
     }
 
     /// The indices of the required Content IDs among `ids`.
@@ -227,10 +254,11 @@ impl<'q> Projector<'q> {
         table
     }
 
-    /// The class factor table: each class the Query allows, with each subclass it has at
-    /// the Query's level (none before its subclass level).
+    /// The class factor table: each class the Query allows whose encoding reaches its level
+    /// ([`reaches`]), with each subclass it has at the level (none before its subclass
+    /// level).
     pub(crate) fn classes<R: Ruleset>(&mut self, pack: &Pack<R>) -> Table<ClassKey, ClassPick> {
-        let level = self.query.level;
+        let level = u8::from(self.query.level);
         let mut table = Table::new();
         for class in pack.classes() {
             let record = &class.record;
@@ -238,6 +266,9 @@ impl<'q> Projector<'q> {
             if !wanted || self.forbids([&record.id]) {
                 continue;
             }
+            let Some(slot_row) = slot_row(class, self.query.level) else {
+                continue;
+            };
             let subclasses: Vec<Option<&mm_load::SubclassDef>> =
                 if record.subclass_level.is_some_and(|from| level >= from) {
                     pack.subclasses()
@@ -254,7 +285,7 @@ impl<'q> Projector<'q> {
                 .filter(|slot| slot.level <= level)
                 .cloned()
                 .collect();
-            let slots = self.slot_index(slots);
+            let slots = self.slots.index(slots);
             for subclass in subclasses {
                 let choice = ClassPick {
                     class: record.id.clone(),
@@ -275,17 +306,7 @@ impl<'q> Projector<'q> {
                         own.map(|e| e.features.as_slice()),
                         level,
                     ),
-                    slots: match class
-                        .encoding
-                        .as_ref()
-                        .and_then(|e| e.spellcasting.as_ref())
-                    {
-                        None => SlotRow::NoSpellcasting,
-                        Some(casting) => casting
-                            .slots
-                            .get(usize::from(level) - 1)
-                            .map_or(SlotRow::Missing, |row| SlotRow::Row(row.clone())),
-                    },
+                    slots: slot_row.clone(),
                 };
                 let key = ClassKey {
                     contribution: self.classes.index(contribution),
@@ -299,14 +320,6 @@ impl<'q> Projector<'q> {
             }
         }
         table
-    }
-
-    fn slot_index(&mut self, slots: Vec<FeatSlot>) -> usize {
-        let index = self.slots.index(slots.clone());
-        if index == self.slot_lists.len() {
-            self.slot_lists.push(slots);
-        }
-        index
     }
 }
 

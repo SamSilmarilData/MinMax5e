@@ -28,8 +28,8 @@ use mm_core::{Build, ContentId, Ruleset, kind};
 use mm_load::Pack;
 use serde::Serialize;
 
-use crate::grid::{Grid, GridPoint};
-use crate::pool::Candidate;
+use crate::grid::GridPoint;
+use crate::pool::{Candidate, Ranking};
 
 /// How a Build wields its weapon, from the weapon's properties: the weapon-style part of its
 /// Build Signature. Research 05 §5's other weapon styles (ranged, polearm, dual-wield, shield)
@@ -129,18 +129,15 @@ pub const QUALITY_FLOOR: f64 = 0.9;
 /// would have been allowed to show, had its signature been new.
 const SIDEGRADE: f64 = 1.0 - QUALITY_FLOOR;
 
-/// A shown Build: the Candidate the result shows, and its regret under the Lens.
-pub(crate) type Shown<'p> = (&'p Candidate, Option<f64>);
-
-/// A shown Build with its relevance ([`relevance`]) and its Sidegrades, each with its
-/// regret under the Lens.
+/// A shown Build, ranked with its regret under the Lens, with its relevance
+/// ([`relevance`]) and its Sidegrades, each ranked with its regret.
 pub(crate) struct Card<'p> {
-    pub(crate) shown: Shown<'p>,
+    pub(crate) shown: Ranking<'p>,
     pub(crate) relevance: f64,
-    pub(crate) sidegrades: Vec<Shown<'p>>,
+    pub(crate) sidegrades: Vec<Ranking<'p>>,
 }
 
-/// The Builds to show from `ranked`, the pool in Lens order at `point` of `grid`, each
+/// The Builds to show from `ranked`, the pool in Lens order at `point`, each
 /// with its Sidegrades:
 ///
 /// 1. **Collapse** ([`collapse`]): the first of each Build Signature in Lens order is its
@@ -158,19 +155,14 @@ pub(crate) struct Card<'p> {
 ///
 /// A winner's relevance ([`relevance`]) is how close it comes to the Lens's #1, so the #1
 /// has relevance 1, and diversity never changes it.
-pub(crate) fn diversify<'p>(
-    ranked: &[Shown<'p>],
-    grid: &Grid,
-    point: GridPoint,
-    top: usize,
-) -> Vec<Card<'p>> {
-    let mut rest = collapse(ranked, grid, point);
+pub(crate) fn diversify<'p>(ranked: &[Ranking<'p>], point: GridPoint, top: usize) -> Vec<Card<'p>> {
+    let mut rest = collapse(ranked, point);
     if rest.is_empty() {
         return rest;
     }
     let first = rest[0].shown;
     for card in &mut rest {
-        card.relevance = relevance(grid, point, first, card.shown);
+        card.relevance = relevance(point, first, card.shown);
     }
     let mut shown = vec![rest.remove(0)];
     while shown.len() < top {
@@ -178,7 +170,7 @@ pub(crate) fn diversify<'p>(
             .filter(|(_, card)| card.relevance >= QUALITY_FLOOR)
             .map(|(i, card)| {
                 let nearest = (shown.iter())
-                    .map(|s| similarity(grid, point, s.shown.0, card.shown.0))
+                    .map(|s| similarity(point, s.shown.candidate, card.shown.candidate))
                     .fold(f64::NEG_INFINITY, crate::pool::larger);
                 (i, LAMBDA * card.relevance - (1.0 - LAMBDA) * nearest)
             })
@@ -197,14 +189,16 @@ pub(crate) fn diversify<'p>(
 
 /// `ranked`, in Lens order, collapsed by Build Signature: a Card for each signature's
 /// first, holding the others of it within [`SIDEGRADE`] of it as its Sidegrades.
-fn collapse<'p>(ranked: &[Shown<'p>], grid: &Grid, point: GridPoint) -> Vec<Card<'p>> {
+fn collapse<'p>(ranked: &[Ranking<'p>], point: GridPoint) -> Vec<Card<'p>> {
     let mut cards: Vec<Card<'p>> = Vec::new();
     for &member in ranked {
-        let signature = &member.0.signature;
-        match cards.iter_mut().find(|c| &c.shown.0.signature == signature) {
+        let signature = &member.candidate.signature;
+        match cards
+            .iter_mut()
+            .find(|c| &c.shown.candidate.signature == signature)
+        {
             Some(card) => {
-                if gap(grid, point, card.shown, member) <= SIDEGRADE * e_at(grid, point, card.shown)
-                {
+                if gap(point, card.shown, member) <= SIDEGRADE * card.shown.e(point) {
                     card.sidegrades.push(member);
                 }
             }
@@ -221,8 +215,8 @@ fn collapse<'p>(ranked: &[Shown<'p>], grid: &Grid, point: GridPoint) -> Vec<Card
 /// How close `candidate` comes to `first`, the Lens's #1: `1 − gap / E₁`, where E₁ is
 /// #1's E at `point` and the gap is how far `candidate` falls behind it under the Lens. If
 /// E₁ is not above 0, 1 for no gap and 0 otherwise.
-fn relevance(grid: &Grid, point: GridPoint, first: Shown<'_>, candidate: Shown<'_>) -> f64 {
-    let (e1, gap) = (e_at(grid, point, first), gap(grid, point, first, candidate));
+fn relevance(point: GridPoint, first: Ranking<'_>, candidate: Ranking<'_>) -> f64 {
+    let (e1, gap) = (first.e(point), gap(point, first, candidate));
     if e1 > 0.0 {
         1.0 - gap / e1
     } else if gap > 0.0 {
@@ -232,17 +226,12 @@ fn relevance(grid: &Grid, point: GridPoint, first: Shown<'_>, candidate: Shown<'
     }
 }
 
-/// A shown Build's E at `point`.
-fn e_at(grid: &Grid, point: GridPoint, shown: Shown<'_>) -> f64 {
-    shown.0.e.at(grid, point)
-}
-
 /// How far `b` falls behind `a` under the Lens: by E under the Expected Lens, by regret
 /// under the Robust Lens.
-fn gap(grid: &Grid, point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
-    match (a.1, b.1) {
+fn gap(point: GridPoint, a: Ranking<'_>, b: Ranking<'_>) -> f64 {
+    match (a.regret, b.regret) {
         (Some(regret_a), Some(regret_b)) => regret_b - regret_a,
-        _ => e_at(grid, point, a) - e_at(grid, point, b),
+        _ => a.e(point) - b.e(point),
     }
 }
 
@@ -253,7 +242,7 @@ fn gap(grid: &Grid, point: GridPoint, a: Shown<'_>, b: Shown<'_>) -> f64 {
 /// advantage state and resistance), so that a different shape across AC counts as
 /// different (ADR-0018). The two are weighted equally because ADR-0018 names both and ranks
 /// neither; the weight is unpinned, like [`LAMBDA`].
-pub(crate) fn similarity(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candidate) -> f64 {
+pub(crate) fn similarity(point: GridPoint, a: &Candidate, b: &Candidate) -> f64 {
     let (x, y) = (&a.signature, &b.signature);
     let same = |equal: bool| if equal { 1.0 } else { 0.0 };
     let shared = x.feats.iter().filter(|feat| y.feats.contains(feat)).count();
@@ -273,8 +262,8 @@ pub(crate) fn similarity(grid: &Grid, point: GridPoint, a: &Candidate, b: &Candi
         + feats)
         / 4.0;
     let behavioural = shape(
-        &sensitivity(a.e.lanes(grid, point)),
-        &sensitivity(b.e.lanes(grid, point)),
+        &sensitivity(a.e.lanes(point)),
+        &sensitivity(b.e.lanes(point)),
     );
     f64::midpoint(structural, behavioural)
 }

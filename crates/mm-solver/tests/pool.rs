@@ -4,6 +4,8 @@
 
 use std::num::NonZeroU32;
 
+use mm_core::AdventuringDayModel;
+use mm_core::query::Mode as QueryMode;
 use mm_core::{AssumptionSet, Build, Query, RulingSet};
 use mm_engine::{Engine, Mode, TapeCache};
 use mm_load::Pack;
@@ -77,7 +79,7 @@ fn the_pool_ranks_brute_forces_top_20_at_every_grid_point_to_the_bit() {
                 .rank(point, &Lens::Expected)
                 .into_iter()
                 .take(20)
-                .map(|(candidate, _)| (&candidate.build, candidate.e.at(grid, point)))
+                .map(|r| (&r.candidate.entry.canonical, r.e(point)))
                 .collect();
             assert_eq!(got.len(), 20, "{name}, {point:?}");
             for (got, want) in got.iter().zip(&expected) {
@@ -91,12 +93,12 @@ fn the_pool_ranks_brute_forces_top_20_at_every_grid_point_to_the_bit() {
                 pool.rank(point, &Lens::Expected)
                     .iter()
                     .take(20)
-                    .any(|(c, _)| c.build == candidate.build)
+                    .any(|r| r.candidate.entry.canonical == candidate.entry.canonical)
             });
             assert!(
                 somewhere,
                 "{name}: {:?} is in no point's top 20",
-                candidate.build
+                candidate.entry.canonical
             );
         }
     }
@@ -110,8 +112,9 @@ fn every_pool_value_is_a_fresh_evaluate_of_its_build_there_bit_for_bit() {
         let grid = pool.grid();
         let novas = grid.horizons().nova.get();
         for candidate in pool.candidates() {
-            let compiled = mm_engine::compile(&pack, &candidate.build, &RulingSet::default())
-                .expect("compiles");
+            let compiled =
+                mm_engine::compile(&pack, &candidate.entry.canonical, &RulingSet::default())
+                    .expect("compiles");
             for advantage in ADVANTAGES {
                 for resistance in RESISTANCES {
                     let kit = compiled.at(advantage, resistance);
@@ -130,17 +133,17 @@ fn every_pool_value_is_a_fresh_evaluate_of_its_build_there_bit_for_bit() {
                             evaluation.sustained
                         };
                         for lane in fresh.expect("both modes").lanes {
-                            let point = GridPoint {
-                                horizon,
-                                advantage,
-                                resistance,
-                                ac: lane.ac,
-                            };
+                            let point = (grid.points())
+                                .find(|p| {
+                                    (p.horizon(), p.advantage(), p.resistance(), p.ac())
+                                        == (horizon, advantage, resistance, lane.ac)
+                                })
+                                .expect("a point of the grid");
                             assert_eq!(
-                                candidate.e.at(grid, point).to_bits(),
+                                candidate.e.at(point).to_bits(),
                                 lane.dpr.to_bits(),
                                 "{name}, {:?}, {point:?}",
-                                candidate.build
+                                candidate.entry.canonical
                             );
                         }
                     }
@@ -170,21 +173,21 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
     // range, at the Query's horizon, advantage state and resistance.
     let pool = &robust.pool;
     let grid = pool.grid();
-    let point = grid.point_of(&query);
+    let point = grid.query_point();
     let e = |build: &Build, ac: i32| {
         let candidate = pool
             .candidates()
             .iter()
-            .find(|c| &c.build == build)
+            .find(|c| &c.entry.canonical == build)
             .expect("in the pool");
-        candidate.e.at(grid, GridPoint { ac, ..point })
+        candidate.e.at(point.with_ac(ac))
     };
     let best: Vec<f64> = acs
         .clone()
         .map(|ac| {
             pool.candidates()
                 .iter()
-                .map(|c| e(&c.build, ac))
+                .map(|c| e(&c.entry.canonical, ac))
                 .fold(f64::NEG_INFINITY, |m, x| if x > m { x } else { m })
         })
         .collect();
@@ -195,9 +198,13 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
             let regret = acs
                 .clone()
                 .zip(&best)
-                .map(|(ac, &best)| best - e(&c.build, ac))
+                .map(|(ac, &best)| best - e(&c.entry.canonical, ac))
                 .fold(f64::NEG_INFINITY, |m, x| if x > m { x } else { m });
-            (regret, e(&c.build, point.ac), &c.build)
+            (
+                regret,
+                e(&c.entry.canonical, point.ac()),
+                &c.entry.canonical,
+            )
         })
         .collect();
     by_regret.sort_by(|a, b| {
@@ -207,26 +214,66 @@ fn the_robust_lens_ranks_by_minimax_regret_over_its_acs() {
     });
     let ranked = pool.rank(point, &options.lens);
     assert_eq!(ranked.len(), by_regret.len());
-    for ((candidate, got), (regret, dpr, build)) in ranked.iter().zip(&by_regret) {
-        assert_eq!(&candidate.build, *build);
-        assert_eq!(got.map(f64::to_bits), Some(regret.to_bits()));
-        assert_eq!(candidate.e.at(grid, point).to_bits(), dpr.to_bits());
+    for (got, (regret, dpr, build)) in ranked.iter().zip(&by_regret) {
+        assert_eq!(&got.candidate.entry.canonical, *build);
+        assert_eq!(got.regret.map(f64::to_bits), Some(regret.to_bits()));
+        assert_eq!(got.e(point).to_bits(), dpr.to_bits());
     }
     // Each shown Build carries its regret.
     for shown in &robust.ranked {
-        let (_, regret) = ranked
+        let got = ranked
             .iter()
-            .find(|(c, _)| c.build == shown.build)
+            .find(|r| r.candidate.entry.canonical == shown.entry.canonical)
             .expect("in the pool");
-        assert_eq!(shown.regret.map(f64::to_bits), regret.map(f64::to_bits));
+        assert_eq!(shown.regret.map(f64::to_bits), got.regret.map(f64::to_bits));
     }
     // Each shown Build's E row is its E across AC 10–25 at the Query's grid point.
     for shown in &robust.ranked {
-        let row: Vec<u64> = (10..=25).map(|ac| e(&shown.build, ac).to_bits()).collect();
+        let row: Vec<u64> = (10..=25)
+            .map(|ac| e(&shown.entry.canonical, ac).to_bits())
+            .collect();
         assert_eq!(
             shown.by_ac.iter().map(|e| e.to_bits()).collect::<Vec<_>>(),
             row
         );
     }
     assert!(expected.ranked.iter().all(|shown| shown.regret.is_none()));
+}
+
+#[test]
+fn the_grid_carries_the_querys_own_point() {
+    for name in fixtures::queries() {
+        let query = fixtures::query_under::<TestRules>(&name);
+        for (mode, advantage, resistance) in [
+            (QueryMode::Nova, ADVANTAGES[0], RESISTANCES[1]),
+            (QueryMode::Sustained, ADVANTAGES[2], RESISTANCES[0]),
+        ] {
+            let query = Query {
+                mode,
+                advantage,
+                resistance,
+                ..query.clone()
+            };
+            let grid = Grid::of(&query);
+            let point = grid.query_point();
+            let day = match mode {
+                QueryMode::Nova => AdventuringDayModel::nova(query.assumptions.nova_rounds),
+                QueryMode::Sustained => query.assumptions.adventuring_day.clone(),
+            };
+            assert_eq!(grid.days()[point.horizon()], day, "{name}, {mode:?}");
+            assert_eq!(point.advantage(), advantage, "{name}, {mode:?}");
+            assert_eq!(point.resistance(), resistance, "{name}, {mode:?}");
+            let ac = query.assumptions.encounter_profile.target_ac;
+            assert_eq!(point.ac(), ac, "{name}, {mode:?}");
+            assert!(grid.points().any(|p| p == point), "{name}, {mode:?}");
+            // `with_ac` moves along the point's Lanes and nowhere else.
+            let moved = point.with_ac(10);
+            assert_eq!(moved.ac(), 10);
+            assert_eq!(
+                (moved.horizon(), moved.advantage(), moved.resistance()),
+                (point.horizon(), point.advantage(), point.resistance())
+            );
+            assert!(grid.points().any(|p| p == moved), "{name}, {mode:?}");
+        }
+    }
 }

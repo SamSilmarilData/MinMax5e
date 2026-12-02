@@ -52,13 +52,14 @@ pub use bound::bound;
 pub use diversity::{BuildSignature, QUALITY_FLOOR, WeaponStyle};
 pub use grid::{ADVANTAGES, Grid, GridPoint, GridValues, RESISTANCES};
 pub use job::{
-    Bounded, Job, JobOut, JobPlan, Options, SolveCtx, SolveError, Unexplored, plan, run_job,
+    Bounded, GivenAs, Job, JobOut, JobPlan, NoBuildReason, Options, SolveCtx, SolveError,
+    Unexplored, plan, run_job,
 };
 pub use merge::{
     Counters, Exact, Finalist, Merge, Optimality, Ranked, Sidegrade, Slack, SolveResult, Work,
     finalists, merge, snapshot,
 };
-pub use pool::{Candidate, Lens, Pool};
+pub use pool::{Candidate, Lens, Pool, Ranking};
 
 /// Solves `query` on `pack` under `options` on the `Inline` executor: plans it, runs each
 /// Job in plan order and merges each result in that order.

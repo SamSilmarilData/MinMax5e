@@ -62,6 +62,7 @@
 use mm_core::effect::{Cost, Limit, Stage};
 use mm_core::{AdventuringDayModel, Refresh};
 use mm_dice::{AcLanes, AttackRoll, OutcomeOdds, Pmf, RollMode};
+use mm_engine::turn::Outcome;
 use mm_engine::{AttackSource, CombatKit, OutcomeDamage, RiderShape};
 
 use crate::grid::{Grid, GridValues};
@@ -130,12 +131,12 @@ fn once_a_turn(rider: &RiderShape) -> bool {
     rider.limit == Some(Limit::OncePerTurn) || rider.costs.contains(&Cost::BonusAction)
 }
 
-/// Whether a roll with outcome index `outcome` (miss, hit, crit) triggers `rider`.
-fn triggers(rider: &RiderShape, outcome: usize) -> bool {
+/// Whether a roll with outcome `outcome` triggers `rider`.
+fn triggers(rider: &RiderShape, outcome: Outcome) -> bool {
     match rider.on {
-        Stage::AttackMiss => outcome == 0,
-        Stage::AttackHit => outcome != 0,
-        Stage::AttackCrit => outcome == 2,
+        Stage::AttackMiss => outcome == Outcome::Miss,
+        Stage::AttackHit => outcome != Outcome::Miss,
+        Stage::AttackCrit => outcome == Outcome::Crit,
     }
 }
 
@@ -145,7 +146,7 @@ fn mean(damage: &Pmf) -> f64 {
     if mean > 0.0 { mean } else { 0.0 }
 }
 
-/// Damage by outcome index (miss, hit, crit).
+/// Damage by outcome, by [`Outcome::index`].
 fn by_outcome(damage: &OutcomeDamage) -> [&Pmf; 3] {
     [&damage.miss, &damage.hit, &damage.crit]
 }
@@ -216,7 +217,8 @@ impl<'k> Relaxed<'k> {
         }
     }
 
-    /// Each outcome's odds (miss, hit, crit) for row `row` at `ac` in each roll mode.
+    /// Each outcome's odds for row `row` at `ac` in each roll mode, by
+    /// [`Outcome::index`].
     fn odds(&self, row: usize, ac: i32) -> Vec<[f64; 3]> {
         let params = &self.kit.params.rows[row];
         self.modes
@@ -244,11 +246,11 @@ impl<'k> Relaxed<'k> {
 
     /// The mean damage rider `rider` adds to outcome `outcome` at level index `level` (0
     /// for no slot), or 0 if it has no entry there.
-    fn rider_mean(&self, rider: usize, level: usize, outcome: usize) -> f64 {
+    fn rider_mean(&self, rider: usize, level: usize, outcome: Outcome) -> f64 {
         self.kit.params.riders[rider]
             .by_level
             .get(level)
-            .map_or(0.0, |damage| mean(by_outcome(damage)[outcome]))
+            .map_or(0.0, |damage| mean(by_outcome(damage)[outcome.index()]))
     }
 
     /// Whether row `row`'s rolls can trigger rider `rider`.
@@ -271,9 +273,10 @@ impl<'k> Relaxed<'k> {
         let shape = &self.kit.shape.riders[rider];
         largest(self.rows_triggering(rider).flat_map(|row| {
             self.odds(row, ac).into_iter().map(|odds| {
-                (0..3)
+                Outcome::ALL
+                    .into_iter()
                     .filter(|&o| triggers(shape, o))
-                    .map(|o| odds[o] * self.rider_mean(rider, level, o))
+                    .map(|o| odds[o.index()] * self.rider_mean(rider, level, o))
                     .sum::<f64>()
             })
         }))
@@ -284,7 +287,8 @@ impl<'k> Relaxed<'k> {
     fn rider_per_use(&self, rider: usize, level: usize) -> f64 {
         let shape = &self.kit.shape.riders[rider];
         largest(
-            (0..3)
+            Outcome::ALL
+                .into_iter()
                 .filter(|&o| triggers(shape, o))
                 .map(|o| self.rider_mean(rider, level, o)),
         )
@@ -309,14 +313,15 @@ impl<'k> Relaxed<'k> {
                 &params.rows[row].crit,
             ];
             largest(self.odds(row, ac).into_iter().map(|odds| {
-                (0..3)
+                Outcome::ALL
+                    .into_iter()
                     .map(|o| {
                         let riders: f64 = free
                             .iter()
                             .filter(|&&i| triggers(&shape.riders[i], o) && self.row_carries(row, i))
                             .map(|&i| self.rider_mean(i, 0, o))
                             .sum();
-                        odds[o] * (mean(dealt[o]) + riders)
+                        odds[o.index()] * (mean(dealt[o.index()]) + riders)
                     })
                     .sum::<f64>()
             }))
@@ -334,7 +339,9 @@ impl<'k> Relaxed<'k> {
                     shape.rows[row].source == AttackSource::AttackAction
                         && shape.rows[row].crit_offers.is_some()
                 })
-                .flat_map(|row| self.odds(row, ac).into_iter().map(|odds| odds[2])),
+                .flat_map(|row| {
+                    (self.odds(row, ac).into_iter()).map(|odds| odds[Outcome::Crit.index()])
+                }),
         );
         let action_attacks = f64::from(shape.attacks_per_action);
         let offered = smaller(1.0, action_attacks * crit_offer);
@@ -416,7 +423,8 @@ impl<'k> Relaxed<'k> {
     /// expect it at `ac`.
     fn fill_by_outcome(&self, riders: &[usize], levels: &[usize], uses: f64, ac: i32) -> f64 {
         let attacks = self.attacks_per_turn * self.rounds;
-        let items = (0..3)
+        let items = Outcome::ALL
+            .into_iter()
             .map(|o| {
                 let value = largest(
                     riders
@@ -428,7 +436,11 @@ impl<'k> Relaxed<'k> {
                     riders
                         .iter()
                         .flat_map(|&i| self.rows_triggering(i))
-                        .flat_map(|row| self.odds(row, ac).into_iter().map(move |odds| odds[o])),
+                        .flat_map(|row| {
+                            self.odds(row, ac)
+                                .into_iter()
+                                .map(move |odds| odds[o.index()])
+                        }),
                 );
                 (value, attacks * odds)
             })

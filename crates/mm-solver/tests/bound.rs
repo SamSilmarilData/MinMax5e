@@ -21,7 +21,7 @@ mod common;
 mod grid;
 #[path = "common/subsets.rs"]
 mod subsets;
-use common::compilable;
+use common::{compilable, level};
 use grid::e_over_grid;
 use subsets::queries_on_subsets;
 
@@ -31,8 +31,8 @@ fn queries() -> Vec<Query> {
     fixtures::queries()
         .iter()
         .map(|n| fixtures::query_under::<TestRules>(n))
-        .chain([1, 3, 5].map(|level| Query {
-            level,
+        .chain([1, 3, 5].map(|n| Query {
+            level: level(n),
             ..headline.clone()
         }))
         .map(compilable)
@@ -55,7 +55,7 @@ fn violations(pack: &Pack<TestRules>, query: &Query) -> Vec<String> {
         let bound = mm_solver::bound(&kit, &grid);
         for (point, e) in e_over_grid(&mut tapes, &kit, &grid) {
             // Bit for bit: pruning compares the bound itself with an E.
-            let bound = bound.at(&grid, point);
+            let bound = bound.at(point);
             if bound < e {
                 found.push(format!(
                     "{point:?}: bound {bound} < E {e} for {:?}",

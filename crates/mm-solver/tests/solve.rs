@@ -20,7 +20,7 @@ use mm_testkit::test_rules::TestRules;
 use mm_testkit::{brute_force, fixtures, tolerance};
 
 mod common;
-use common::{compilable, id};
+use common::{compilable, id, level};
 
 /// Asserts `query`'s top 3 by E, before diversity, are brute force's top 3 kits, to the
 /// bit, and proven; and that the shown #1 is brute force's.
@@ -30,7 +30,7 @@ fn assert_top_3_is_brute_forces(pack: &Pack<TestRules>, query: &Query, what: &st
         brute_force::evaluate_all(pack, query, &RulingSet::default()),
         query,
     ));
-    let (pool, point) = (&solved.pool, solved.pool.grid().point_of(query));
+    let (pool, point) = (&solved.pool, solved.pool.grid().query_point());
     let top: Vec<_> = pool
         .rank(point, &Lens::Expected)
         .into_iter()
@@ -38,12 +38,15 @@ fn assert_top_3_is_brute_forces(pack: &Pack<TestRules>, query: &Query, what: &st
         .collect();
     assert_eq!(top.len(), 3, "{what}");
     assert_eq!(solved.optimality, Optimality::Proven, "{what}");
-    for ((got, _), want) in top.iter().zip(&expected) {
-        assert_eq!(got.build, want.build, "{what}");
-        let e = got.e.at(pool.grid(), point);
+    for (got, want) in top.iter().zip(&expected) {
+        assert_eq!(got.candidate.entry.canonical, want.build, "{what}");
+        let e = got.e(point);
         assert_eq!(e.to_bits(), want.dpr(query).to_bits(), "{what}");
     }
-    assert_eq!(solved.ranked[0].build, expected[0].build, "{what}");
+    assert_eq!(
+        solved.ranked[0].entry.canonical, expected[0].build,
+        "{what}"
+    );
 }
 
 #[test]
@@ -324,7 +327,7 @@ fn only_the_shown_builds_are_evaluated_exactly_each_as_a_fresh_evaluate() {
             Mode::Sustained => mm_engine::Mode::Sustained,
         };
         for shown in &result.ranked {
-            let kit = mm_engine::compile(&pack, &shown.build, &RulingSet::default())
+            let kit = mm_engine::compile(&pack, &shown.entry.canonical, &RulingSet::default())
                 .expect("compiles")
                 .at(query.advantage, query.resistance);
             let fresh = mm_engine::evaluate(&kit, &query.assumptions, mode, Engine::default());
@@ -354,10 +357,10 @@ fn each_shown_build_is_the_best_of_its_build_signature_and_no_two_share_one() {
             };
             let result = mm_solver::solve(&pack, &query, &options).expect("solves");
             let pool = &result.pool;
-            let ranked = pool.rank(pool.grid().point_of(&query), &lens);
+            let ranked = pool.rank(pool.grid().query_point(), &lens);
             assert_eq!(result.ranked.len(), 3, "{name}, {lens:?}");
             assert_eq!(
-                result.ranked[0].build, ranked[0].0.build,
+                result.ranked[0].entry.canonical, ranked[0].candidate.entry.canonical,
                 "{name}, {lens:?}"
             );
             let mut seen = Vec::new();
@@ -366,9 +369,12 @@ fn each_shown_build_is_the_best_of_its_build_signature_and_no_two_share_one() {
                 seen.push(&shown.signature);
                 let best = ranked
                     .iter()
-                    .find(|(c, _)| c.signature == shown.signature)
+                    .find(|r| r.candidate.signature == shown.signature)
                     .expect("its signature is in the pool");
-                assert_eq!(best.0.build, shown.build, "{name}, {lens:?}");
+                assert_eq!(
+                    best.candidate.entry.canonical, shown.entry.canonical,
+                    "{name}, {lens:?}"
+                );
             }
         }
     }
@@ -385,14 +391,14 @@ fn mmr_shows_another_class_ahead_of_another_subclass_with_more_e() {
     let pack = fixtures::pack::<TestRules>();
     let headline = compilable(fixtures::query_under::<TestRules>("l8-sustained-ac17"));
     let query = Query {
-        level: 4,
+        level: level(4),
         ..headline
     };
     let result = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
     let subclasses: Vec<&ContentId> = result
         .ranked
         .iter()
-        .map(|shown| &shown.build.subclasses[0])
+        .map(|shown| &shown.entry.canonical.subclasses[0])
         .collect();
     let expected = [
         "test:subclass/test-crusader/test-hexsworn|tst",
@@ -455,13 +461,13 @@ fn a_collapsed_build_within_a_tenth_of_its_card_is_its_sidegrade() {
     let result = mm_solver::solve(&pack, &query, &Options::default()).expect("solves");
     let pool = &result.pool;
     let unpruned: Vec<_> = pool
-        .rank(pool.grid().point_of(&query), &Lens::Expected)
+        .rank(pool.grid().query_point(), &Lens::Expected)
         .into_iter()
         .take(3)
-        .map(|(candidate, _)| candidate.build.clone())
+        .map(|r| r.candidate.entry.canonical.clone())
         .collect();
     let first = &result.ranked[0];
-    assert_eq!(first.build, unpruned[0]);
+    assert_eq!(first.entry.canonical, unpruned[0]);
     let duelist = id("test:feat/test-duelist|tst");
     assert!(unpruned[1].feats.contains(&duelist));
     assert_eq!(
@@ -474,6 +480,6 @@ fn a_collapsed_build_within_a_tenth_of_its_card_is_its_sidegrade() {
         result
             .ranked
             .iter()
-            .all(|shown| !unpruned[1..].contains(&shown.build))
+            .all(|shown| !unpruned[1..].contains(&shown.entry.canonical))
     );
 }
