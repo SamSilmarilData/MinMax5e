@@ -221,9 +221,11 @@ pub fn main_worktree(root: &Path) -> Result<Option<PathBuf>> {
         );
     }
     let common = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
-    Ok((common.file_name() == Some(".git".as_ref()))
-        .then(|| common.parent().map(Path::to_path_buf))
-        .flatten())
+    if common.file_name() == Some(".git".as_ref()) {
+        Ok(common.parent().map(Path::to_path_buf))
+    } else {
+        Ok(None)
+    }
 }
 
 /// The repository's `core.hooksPath` setting, if any.
