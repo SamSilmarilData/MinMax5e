@@ -231,6 +231,9 @@ pub(crate) fn str_headroom(slots: &[FeatSlot], feats: &[&FeatRecord]) -> i32 {
         .sum()
 }
 
+/// The most a background raises one ability (+2 to one, +1 to another).
+pub(crate) const BACKGROUND_MOST: i32 = 2;
+
 /// `base` raised by each choice of `background`'s increases: +2 and +1 to two different
 /// abilities it lists, or +1 to each of three.
 fn with_background(background: &BackgroundRecord, base: AbilityScores) -> Vec<AbilityScores> {
@@ -241,7 +244,7 @@ fn with_background(background: &BackgroundRecord, base: AbilityScores) -> Vec<Ab
             listed
                 .iter()
                 .filter(move |&&one| one != two)
-                .map(move |&one| raise(raise(base, two, 2), one, 1))
+                .map(move |&one| raise(raise(base, two, BACKGROUND_MOST), one, 1))
         })
         .collect();
     if let [a, b, c] = listed[..] {

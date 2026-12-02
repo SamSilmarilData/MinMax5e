@@ -60,10 +60,9 @@ use mm_load::Pack;
 use crate::skyline;
 
 /// The abilities compile reads from a Build's scores: Str, every attack's ability.
+/// Copied from `mm_engine`'s kit compile, not read from it: when compile reads another
+/// ability, it joins this list.
 const COMPILE_READS: [Ability; 1] = [Ability::Str];
-
-/// The most a background raises one ability (+2 to one, +1 to another).
-const BACKGROUND_MOST: i32 = 2;
 
 /// Every ability `pack` reads, sorted and each once: Str, which compile reads, and each a
 /// feat prerequisite names.
@@ -103,7 +102,7 @@ pub(crate) fn skyband<'s, R: Ruleset>(
         arrays,
         &read_abilities(pack),
         k,
-        BACKGROUND_MOST + feats_most,
+        crate::origin::BACKGROUND_MOST + feats_most,
     )
 }
 
@@ -149,7 +148,8 @@ fn keep(
     }
     // Step 2: a chain of dominators has at most as many links as there are distinct Str
     // scores above the array's, so an array with fewer than K above it stays without a
-    // search. At the default pool of 20 that is every array point buy makes.
+    // search. Point buy's Str runs 8 to 15, so at most 7 distinct scores sit above any
+    // array it makes: at the default pool of 20 every one stays here (unpinned).
     let mut strs: Vec<i32> = least.keys().map(|point| point.str).collect();
     strs.sort_unstable();
     strs.dedup();
