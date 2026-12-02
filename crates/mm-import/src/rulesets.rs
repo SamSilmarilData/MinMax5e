@@ -1,8 +1,10 @@
-//! `rulesets.toml`: which sources the import reads, the Ruleset each belongs to, and which
-//! classes are in scope (ADR-0030). Its form:
+//! `rulesets.toml`: which sources the import reads, the Ruleset each belongs to, which
+//! classes are in scope (ADR-0030), and which 2014 records are Legacy-compatible
+//! (ADR-0009). Its form:
 //!
 //! ```toml
 //! classes = ["Fighter|XPHB"]   # the class scope: class keys, each bringing its subclasses
+//! legacy_compatible = []       # 2014 keys imported into the 2024 pack; may be left out
 //!
 //! [sources]                    # the allowlist: source code → "2024" or "2014"
 //! XPHB = "2024"
@@ -28,6 +30,10 @@ pub(crate) const RULESET_2014: &str = "2014";
 pub struct Rulesets {
     /// The class scope: the `Name|SOURCE` keys of the classes imported, each a 2024 one.
     classes: Vec<String>,
+    /// The Legacy-compatible list: the Upstream record keys of the 2014 records the owner
+    /// approved for the 2024 pack, each of a 2014 source. Empty when left out.
+    #[serde(default)]
+    legacy_compatible: Vec<String>,
     /// Source code (as 5e.tools writes it, e.g. `XPHB`) → Ruleset prefix.
     sources: BTreeMap<String, String>,
 }
@@ -43,14 +49,20 @@ pub enum RulesetsError {
         "rulesets.toml's class scope lists `{key}`, which is not a `Name|SOURCE` key of a 2024 source"
     )]
     ClassNot2024 { key: String },
+    #[error(
+        "rulesets.toml's Legacy-compatible list names `{key}`, which is not the key of a \
+         record of a 2014 source"
+    )]
+    LegacyNot2014 { key: String },
 }
 
 impl Rulesets {
     /// Reads `rulesets.toml`'s text.
     ///
     /// # Errors
-    /// If it is not of that form, names a Ruleset other than 2024 or 2014, or scopes a
-    /// class whose source is not a 2024 one.
+    /// If it is not of that form, names a Ruleset other than 2024 or 2014, scopes a class
+    /// whose source is not a 2024 one, or lists as Legacy-compatible a key whose source
+    /// (its last part) is not a 2014 one.
     pub fn parse(text: &str) -> Result<Rulesets, RulesetsError> {
         let rulesets: Rulesets = toml::from_str(text)?;
         for (source, ruleset) in &rulesets.sources {
@@ -67,7 +79,18 @@ impl Rulesets {
                 return Err(RulesetsError::ClassNot2024 { key: key.clone() });
             }
         }
+        for key in &rulesets.legacy_compatible {
+            let source = key.rsplit_once('|').map(|(_, source)| source);
+            if source.and_then(|s| rulesets.ruleset(s)) != Some(RULESET_2014) {
+                return Err(RulesetsError::LegacyNot2014 { key: key.clone() });
+            }
+        }
         Ok(rulesets)
+    }
+
+    /// The Legacy-compatible list's keys, as `rulesets.toml` writes them.
+    pub(crate) fn legacy_compatible(&self) -> &[String] {
+        &self.legacy_compatible
     }
 
     /// The Ruleset `source` belongs to, if it is allowlisted. Sources compare

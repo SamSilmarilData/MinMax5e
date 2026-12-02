@@ -10,16 +10,16 @@
 //!   cache directories.
 //! - [`Fetcher`]: the port; [`LockedFile::fetch`] reads one file through it and checks it
 //!   against the lock.
-//! - [`Rulesets`]: `rulesets.toml`, the source allowlist and the class scope (ADR-0030).
+//! - [`Rulesets`]: `rulesets.toml`, the source allowlist and the class scope (ADR-0030),
+//!   and the Legacy-compatible list (ADR-0009).
 //! - [`import`]: the locked files through a [`Fetcher`] → the 2024 records, each with
-//!   its Upstream record's key and hash, and the [`Report`] of what was left out. Each
+//!   its Upstream record's key and hash, and the [`Report`] of what was left out and of
+//!   the Legacy-compatible candidates. Each
 //!   record's `_versions` is resolved first, into records of their own (the `versions`
 //!   module). Which records are kept is the `select` module's doc; what each kind reads,
 //!   the `derive` module's; the canonical form hashed, the `canonical` module's.
 //! - [`Manifest`]: every imported key with its Content ID and hash, kept beside the pack;
 //!   [`Manifest::stale`] and [`Manifest::changes`] give the staleness report (ADR-0031).
-//!
-//! Not yet: the Legacy-compatible list (#159).
 
 mod canonical;
 mod derive;
@@ -53,6 +53,8 @@ pub enum ImportError {
     Record { key: String, reason: String },
     #[error("rulesets.toml's class scope lists `{key}`, which no 2024 class in the Corpus is")]
     Scope { key: String },
+    #[error("rulesets.toml's Legacy-compatible list names `{key}`, {reason}")]
+    Legacy { key: String, reason: String },
 }
 
 /// The records an import derived, for the 2024 Rules Pack.
@@ -70,7 +72,8 @@ pub struct Import {
 /// # Errors
 /// If a file is missing, does not match the lock or is not JSON, the selection fails (an
 /// `edition` disagreeing with its source, a class slug collision, a class scope naming no
-/// class, a `_copy` in 2024 scope), or a record cannot be derived.
+/// class, a Legacy-compatible key naming no eligible 2014 record, a `_copy` in 2024
+/// scope), or a record cannot be derived.
 pub fn import(
     lock: &Lock,
     corpus: &impl Fetcher,
@@ -87,7 +90,7 @@ pub fn import(
     }
     let (selected, report) = select::select(gathered, rulesets)?;
     Ok(Import {
-        records: selected.derive(rulesets)?,
+        records: selected.derive()?,
         report,
     })
 }

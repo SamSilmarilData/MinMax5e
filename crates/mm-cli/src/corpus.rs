@@ -217,7 +217,7 @@ pub fn import(args: &ImportArgs) -> Result<String> {
 
 /// What the import left out of the pack (`mm_import::Report`): a heading with a total
 /// for each part, then a count per line. The drift part counts records per unrecognised
-/// key.
+/// key. Then the Legacy-compatible candidates (ADR-0009), by key.
 fn write_report(out: &mut String, report: &Report) {
     fn part<'a>(
         out: &mut String,
@@ -264,6 +264,14 @@ fn write_report(out: &mut String, report: &Report) {
         [(scope.classes, "class"), (scope.subclasses, "subclass")],
     );
     part(out, "Drift, keys not recognised", by_name(&report.drift));
+    let _ = writeln!(
+        out,
+        "Legacy-compatible candidates, 2014 subclasses: {}",
+        report.legacy_candidates.len()
+    );
+    for key in &report.legacy_candidates {
+        let _ = writeln!(out, "  {key}");
+    }
 }
 
 /// Appends the staleness report to `out`: Content IDs, keys and counts only.

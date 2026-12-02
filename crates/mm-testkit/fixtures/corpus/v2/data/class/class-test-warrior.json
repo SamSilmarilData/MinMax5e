@@ -98,6 +98,21 @@
 			]
 		},
 		{
+			"name": "Test Vanguard",
+			"shortName": "Test Vanguard",
+			"source": "TSTL",
+			"className": "Test Warrior",
+			"classSource": "TSTL",
+			"page": 23,
+			"edition": "classic",
+			"reprintedAs": [
+				"Test Vanguard|Test Warrior|TST|TST"
+			],
+			"subclassFeatures": [
+				"Test Vanguard|Test Warrior|TSTL|Test Vanguard|TSTL|3"
+			]
+		},
+		{
 			"name": "Test Champion",
 			"shortName": "Test Champion",
 			"source": "TSTL",
@@ -208,6 +223,32 @@
 			"level": 3,
 			"entries": [
 				"The warrior bonds with one weapon."
+			]
+		},
+		{
+			"name": "Test Champion",
+			"source": "TSTL",
+			"page": 22,
+			"className": "Test Warrior",
+			"classSource": "TSTL",
+			"subclassShortName": "Test Champion",
+			"subclassSource": "TSTL",
+			"level": 3,
+			"entries": [
+				"A weapon attack lands a critical hit on a roll of 19 as well as 20."
+			]
+		},
+		{
+			"name": "Test Vanguard",
+			"source": "TSTL",
+			"page": 23,
+			"className": "Test Warrior",
+			"classSource": "TSTL",
+			"subclassShortName": "Test Vanguard",
+			"subclassSource": "TSTL",
+			"level": 3,
+			"entries": [
+				"Once a turn, a hit deals a little extra damage."
 			]
 		}
 	]

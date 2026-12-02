@@ -650,7 +650,7 @@ fn sources_listed_as_2014_are_read_but_no_2014_pack_is_written() {
     let stdout = stdout_of(&scratch.import_folder(&v1()));
     assert!(
         stdout.contains(
-            "Ruleset 2014, read and not written: 2 record(s)\n     1 class\n     1 subclass\n"
+            "Ruleset 2014, read and not written: 3 record(s)\n     1 class\n     2 subclass\n"
         ),
         "{stdout}"
     );
@@ -752,4 +752,158 @@ fn the_drift_report_counts_keys_the_importer_does_not_recognise() {
         stdout.contains("Drift, keys not recognised: 1 record(s)\n     1 class.tstDrift\n"),
         "{stdout}"
     );
+}
+
+// The Legacy-compatible list (#159, ADR-0009): `v1`'s 2014 Test Warrior (TSTL) has two
+// subclasses, Test Champion, never reprinted, and Test Vanguard, reprinted for 2024 as the
+// TST one (`reprintedAs`).
+
+/// The 2014 subclass that is a Legacy-compatible candidate.
+const CHAMPION_2014: &str = "Test Champion|Test Warrior|TSTL|TSTL";
+
+/// The 2014 subclass reprinted for 2024.
+const VANGUARD_2014: &str = "Test Vanguard|Test Warrior|TSTL|TSTL";
+
+/// `RULESETS` with `legacy_compatible` listing `keys`.
+fn rulesets_listing(keys: &[&str]) -> String {
+    let list: Vec<String> = keys.iter().map(|key| format!("\"{key}\"")).collect();
+    format!("legacy_compatible = [{}]\n{RULESETS}", list.join(", "))
+}
+
+#[test]
+fn a_listed_2014_subclass_is_imported_under_the_2024_prefix_with_its_own_upstream_record() {
+    let scratch = Scratch::new("legacy-listed");
+    scratch.rulesets(&rulesets_listing(&[CHAMPION_2014]));
+    let stdout = stdout_of(&scratch.import_folder(&v1()));
+    let id = "2024:subclass/test-warrior/test-champion|tstl";
+    assert!(
+        stdout.contains(&format!("  {id}  {CHAMPION_2014}\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(
+            "Ruleset 2014, read and not written: 2 record(s)\n     1 class\n     1 subclass\n"
+        ),
+        "the listed subclass is written: {stdout}"
+    );
+
+    let pack = pack_dir(&stdout);
+    let records = records_in(&pack.join("records"));
+    let Some(Record::Subclass(champion)) = records.iter().find(|r| r.id().as_str() == id) else {
+        panic!("{id} in {records:?}");
+    };
+    // It belongs to the 2024 version of its class, under 2024 rules.
+    assert_eq!(champion.class.as_str(), "2024:class/test-warrior|tst");
+    let upstream = champion.upstream.as_ref().expect("an Upstream record");
+    assert_eq!(upstream.key.as_str(), CHAMPION_2014);
+    let own = upstream.hash.to_string();
+    let sharing = (records.iter())
+        .filter_map(Record::upstream)
+        .filter(|u| u.hash.to_string() == own)
+        .count();
+    assert_eq!(sharing, 1, "its own hash");
+
+    // Encoded against that hash, it is covered like any 2024 record.
+    let encodings = scratch.root.join("encodings");
+    copy_tree(
+        &fixtures::dir().join("corpus").join("v1-encodings"),
+        &encodings,
+    );
+    fs::write(
+        encodings.join("test-champion.ron"),
+        format!(
+            "Subclass((\n    subclass: \"{id}\",\n    reviewed: Some(\"{own}\"),\n    \
+             features: [],\n))\n"
+        ),
+    )
+    .expect("an encoding");
+    let output = Command::new(env!("CARGO_BIN_EXE_mm-cli"))
+        .arg("validate-packs")
+        .arg("--pack-dir")
+        .arg(&pack)
+        .arg("--pack-dir")
+        .arg(&encodings)
+        .output()
+        .expect("mm-cli runs");
+    let stdout = stdout_of(&output);
+    assert!(
+        stdout.starts_with("Coverage, Ruleset 2024: 29 of 29 in-scope records encoded"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn a_listed_record_reprinted_for_2024_fails_the_import_naming_it() {
+    let scratch = Scratch::new("legacy-reprinted");
+    scratch.rulesets(&rulesets_listing(&[VANGUARD_2014]));
+    let stderr = stderr_of_failure(&scratch.import_folder(&v1()));
+    assert!(stderr.contains(VANGUARD_2014), "{stderr}");
+    assert!(stderr.contains("reprintedAs"), "{stderr}");
+}
+
+#[test]
+fn a_listed_key_that_is_no_2014_record_fails_the_import_naming_it() {
+    for key in [
+        // No such record.
+        "Test Missing|Test Warrior|TSTL|TSTL",
+        // A 2024 record, and one of an unlisted source.
+        "Test Durable|TST",
+        "Test Wanderer|TSTU",
+        // 5e.tools' synthetic copy of the 2014 subclass onto the 2024 class: dropped.
+        "Test Champion|Test Warrior|TST|TSTL",
+    ] {
+        let scratch = Scratch::new("legacy-missing");
+        scratch.rulesets(&rulesets_listing(&[key]));
+        let stderr = stderr_of_failure(&scratch.import_folder(&v1()));
+        assert!(stderr.contains(key), "{key}: {stderr}");
+        assert!(stderr.contains("Legacy-compatible"), "{key}: {stderr}");
+    }
+}
+
+#[test]
+fn the_report_lists_the_2014_subclasses_on_a_class_with_a_2024_version_never_reprinted() {
+    let candidates = |rulesets: &str| {
+        let scratch = Scratch::new("legacy-candidates");
+        scratch.rulesets(rulesets);
+        let stdout = stdout_of(&scratch.import_folder(&v1()));
+        let (_, after) = (stdout.split_once("Legacy-compatible candidates"))
+            .unwrap_or_else(|| panic!("a candidates part in {stdout}"));
+        let (part, _) = after.split_once("Pack: ").expect("before the pack");
+        format!("Legacy-compatible candidates{part}")
+    };
+    assert_eq!(
+        candidates(RULESETS),
+        format!("Legacy-compatible candidates, 2014 subclasses: 1\n  {CHAMPION_2014}\n")
+    );
+    // Listed, it is no longer a candidate.
+    assert_eq!(
+        candidates(&rulesets_listing(&[CHAMPION_2014])),
+        "Legacy-compatible candidates, 2014 subclasses: 0\n"
+    );
+    // With the 2024 Test Warrior out of the class scope, its 2014 class has no 2024
+    // version in the pack.
+    assert_eq!(
+        candidates(
+            "classes = [\"Test Crusader|TST\"]\n\n[sources]\nTST = \"2024\"\nTSTL = \"2014\"\n"
+        ),
+        "Legacy-compatible candidates, 2014 subclasses: 0\n"
+    );
+}
+
+#[test]
+fn a_listed_class_or_a_subclass_whose_class_has_no_2024_version_fails_the_import() {
+    let scratch = Scratch::new("legacy-class");
+    scratch.rulesets(&rulesets_listing(&["Test Warrior|TSTL"]));
+    let stderr = stderr_of_failure(&scratch.import_folder(&v1()));
+    assert!(stderr.contains("Test Warrior|TSTL"), "{stderr}");
+    assert!(stderr.contains("is a class"), "{stderr}");
+
+    let scratch = Scratch::new("legacy-no-2024-class");
+    scratch.rulesets(&format!(
+        "legacy_compatible = [\"{CHAMPION_2014}\"]\nclasses = [\"Test Crusader|TST\"]\n\n\
+         [sources]\nTST = \"2024\"\nTSTL = \"2014\"\n"
+    ));
+    let stderr = stderr_of_failure(&scratch.import_folder(&v1()));
+    assert!(stderr.contains(CHAMPION_2014), "{stderr}");
+    assert!(stderr.contains("no 2024 version"), "{stderr}");
 }
