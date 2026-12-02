@@ -16,7 +16,16 @@
 //! 5. **Class scope.** Only the classes `rulesets.toml` lists are kept, each with its
 //!    subclasses and their features; every species, background, feat, weapon and mastery
 //!    property is kept.
-//! 6. **`_copy`.** A record still kept, or a feature its class or subclass covers, that
+//! 6. **Legacy-compatible** (ADR-0009). Each 2014 record `rulesets.toml`'s
+//!    `legacy_compatible` list names is taken back from those set aside and kept, for the
+//!    2024 pack, a subclass with its features. The import fails if a listed key names no
+//!    2014 record set aside (a synthetic copy was dropped at step 2), a record with
+//!    `reprintedAs`, a class or a feature, or a subclass whose class has no 2024 version
+//!    kept: a kept class of the same name. The 2014 subclasses still set aside that have
+//!    no `reprintedAs` and whose class has a 2024 version kept are the candidates, listed
+//!    by key for the owner to decide on. Only subclasses can be candidates until spells
+//!    are imported.
+//! 7. **`_copy`.** A record still kept, or a feature its class or subclass covers, that
 //!    has a `_copy` fails the import: copies are not resolved yet, and XPHB has none
 //!    (research 08 §3.3).
 //!
@@ -43,6 +52,8 @@ pub struct Report {
     pub out_of_scope: OutOfScope,
     /// Records carrying a key the importer does not recognise, by `<kind>.<key>`.
     pub drift: BTreeMap<String, usize>,
+    /// The keys of the 2014 subclasses that could be listed as Legacy-compatible, sorted.
+    pub legacy_candidates: Vec<String>,
 }
 
 /// Records dropped as 5e.tools' cross-edition copies and reskins (ADR-0030).
@@ -67,8 +78,8 @@ pub struct OutOfScope {
 ///
 /// # Errors
 /// If a record's `edition` disagrees with its source's Ruleset, two 2024 classes share a
-/// slug, the class scope lists a class the Corpus has no 2024 record of, or a kept record
-/// has a `_copy`.
+/// slug, the class scope lists a class the Corpus has no 2024 record of, a Legacy-compatible
+/// key names no eligible 2014 record, or a kept record has a `_copy`.
 pub(crate) fn select(
     mut gathered: Gathered,
     rulesets: &Rulesets,
@@ -77,8 +88,9 @@ pub(crate) fn select(
     assign_rulesets(&mut gathered, rulesets, &mut report)?;
     drop_copies_and_reskins(&mut gathered, &mut report);
     check_class_slugs(&gathered, rulesets)?;
-    set_aside_2014(&mut gathered, rulesets, &mut report);
+    let set_aside = set_aside_2014(&mut gathered, rulesets, &mut report);
     class_scope(&mut gathered, rulesets, &mut report)?;
+    legacy_compatible(&mut gathered, set_aside, rulesets, &mut report)?;
     refuse_copies(&mut gathered)?;
     Ok((gathered, report))
 }
@@ -180,16 +192,19 @@ fn check_class_slugs(gathered: &Gathered, rulesets: &Rulesets) -> Result<(), Imp
     Ok(())
 }
 
-fn set_aside_2014(gathered: &mut Gathered, rulesets: &Rulesets, report: &mut Report) {
-    for (kind, list) in gathered.lists_mut() {
-        list.retain(|json| {
-            let is_2014 = rulesets.ruleset(source(json)) == Some(RULESET_2014);
-            if is_2014 && counted(kind) {
-                *report.ruleset_2014.entry(kind.to_owned()).or_default() += 1;
-            }
-            !is_2014
-        });
+/// Moves the records of 2014 sources out of `gathered`, into the records it returns.
+fn set_aside_2014(gathered: &mut Gathered, rulesets: &Rulesets, report: &mut Report) -> Gathered {
+    let mut set_aside = Gathered::default();
+    for ((kind, list), (_, aside)) in gathered.lists_mut().into_iter().zip(set_aside.lists_mut()) {
+        let (records_2014, kept) =
+            (list.drain(..)).partition(|json| rulesets.ruleset(source(json)) == Some(RULESET_2014));
+        *list = kept;
+        *aside = records_2014;
+        if counted(kind) && !aside.is_empty() {
+            report.ruleset_2014.insert(kind.to_owned(), aside.len());
+        }
     }
+    set_aside
 }
 
 /// Keeps the listed classes, their subclasses and the features of both.
@@ -226,6 +241,93 @@ fn class_scope(
         .subclass_feature
         .retain(|f| in_scope(&class_key(f)));
     Ok(())
+}
+
+/// Takes the listed 2014 records back from `set_aside` into `gathered`, and lists the
+/// candidates among the 2014 subclasses left.
+fn legacy_compatible(
+    gathered: &mut Gathered,
+    mut set_aside: Gathered,
+    rulesets: &Rulesets,
+    report: &mut Report,
+) -> Result<(), ImportError> {
+    for listed in rulesets.legacy_compatible() {
+        let refuse = |reason: &str| ImportError::Legacy {
+            key: listed.clone(),
+            reason: reason.to_owned(),
+        };
+        let (kind, json) = (set_aside.lists_mut().into_iter())
+            .find_map(|(kind, list)| {
+                let at = list
+                    .iter()
+                    .position(|json| key_of(json).eq_ignore_ascii_case(listed))?;
+                Some((kind, list.remove(at)))
+            })
+            .ok_or_else(|| {
+                refuse("which is no 2014 record the import read (a synthetic copy is dropped)")
+            })?;
+        if json.get("reprintedAs").is_some() {
+            return Err(refuse(
+                "which was reprinted for 2024 (`reprintedAs`): its 2024 version replaces it",
+            ));
+        }
+        match kind {
+            "subclass" => {
+                if gathered
+                    .version_2024(str_field(&json, "className"))
+                    .is_none()
+                {
+                    return Err(refuse("whose class has no 2024 version in the pack"));
+                }
+                let (features, rest): (Vec<Value>, Vec<Value>) =
+                    (set_aside.subclass_feature.drain(..))
+                        .partition(|feature| is_feature_of(&json, feature));
+                set_aside.subclass_feature = rest;
+                gathered.subclass_feature.extend(features);
+            }
+            "class" | "classFeature" | "subclassFeature" => {
+                return Err(refuse(
+                    "which is a class or a feature: only a whole subclass, species, \
+                     background, feat or item can be Legacy-compatible",
+                ));
+            }
+            _ => {}
+        }
+        if let Some(count) = report.ruleset_2014.get_mut(kind) {
+            *count -= 1;
+            if *count == 0 {
+                report.ruleset_2014.remove(kind);
+            }
+        }
+        if let Some((_, list)) = (gathered.lists_mut().into_iter()).find(|(k, _)| *k == kind) {
+            list.push(json);
+        }
+    }
+    report.legacy_candidates = legacy_candidates(gathered, &set_aside);
+    Ok(())
+}
+
+/// The keys of the 2014 subclasses `set_aside` still holds that have no `reprintedAs` and
+/// whose class has a 2024 version in `gathered`, sorted.
+fn legacy_candidates(gathered: &Gathered, set_aside: &Gathered) -> Vec<String> {
+    let mut candidates: Vec<String> = (set_aside.subclass.iter())
+        .filter(|s| s.get("reprintedAs").is_none())
+        .filter(|s| gathered.version_2024(str_field(s, "className")).is_some())
+        .map(key_of)
+        .collect();
+    candidates.sort();
+    candidates
+}
+
+/// Whether `feature` is one of `subclass`'s features.
+fn is_feature_of(subclass: &Value, feature: &Value) -> bool {
+    let is = |field: &str, of: &str| {
+        str_field(feature, field).eq_ignore_ascii_case(str_field(subclass, of))
+    };
+    is("className", "className")
+        && is("classSource", "classSource")
+        && is("subclassShortName", "shortName")
+        && is("subclassSource", "source")
 }
 
 fn refuse_copies(gathered: &mut Gathered) -> Result<(), ImportError> {

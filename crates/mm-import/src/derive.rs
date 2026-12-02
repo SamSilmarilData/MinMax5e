@@ -18,8 +18,10 @@
 //! - `baseitem` with `weapon: true`: `dmg1`, the Heavy, Light and Two-Handed properties
 //!   (the others are not modelled yet, `mm_core::records::WeaponProperty`), `mastery`.
 //!
-//! It runs on the records the `select` module kept; records from a source the allowlist
-//! does not map to 2024 are left out here too. A background's feat and a weapon's mastery
+//! It runs on the records the `select` module kept, the 2024 ones and the Legacy-compatible
+//! 2014 ones, and gives each a `2024:` Content ID. A subclass belongs to the kept class
+//! its `className` and `classSource` name, or else, a Legacy-compatible one, to the 2024
+//! version of its class ([`Gathered::version_2024`]). A background's feat and a weapon's mastery
 //! resolve to the kept record whose key they name, compared case-insensitively. Errors
 //! name the record's key, never its text.
 
@@ -99,29 +101,37 @@ impl Gathered {
         ]
     }
 
-    /// The 2024 records, by kind in [`Record`]'s order and by Content ID within a kind.
-    pub fn derive(&self, rulesets: &Rulesets) -> Result<Vec<Record>, ImportError> {
-        let cx = Deriver {
-            rulesets,
-            gathered: self,
-        };
+    /// The kept class named `class_name`, compared case-insensitively: once the `select`
+    /// module has applied the class scope, the 2024 version of a 2014 class of that name.
+    pub(crate) fn version_2024(&self, class_name: &str) -> Option<&Value> {
+        (self.class.iter()).find(|class| field_is(class, "name", class_name))
+    }
+
+    /// The records for the 2024 pack, by kind in [`Record`]'s order and by Content ID
+    /// within a kind.
+    pub fn derive(&self) -> Result<Vec<Record>, ImportError> {
+        let cx = Deriver { gathered: self };
         let mut records = Vec::new();
         let mut kind = |derived: Vec<Record>| {
             let mut derived = derived;
             derived.sort_by(|a, b| a.id().as_str().cmp(b.id().as_str()));
             records.extend(derived);
         };
-        kind(cx.each(&self.class, |r| r.class(&self.class_feature))?);
-        kind(cx.each(&self.subclass, |r| cx.subclass(r, &self.subclass_feature))?);
-        kind(cx.each(&self.race, |r| Ok(Record::Species(r.named("species")?)))?);
-        kind(cx.each(&self.background, |r| cx.background(r))?);
-        kind(cx.each(&self.feat, Upstream::feat)?);
-        kind(cx.each(&self.item_mastery, |r| {
+        kind(each(&self.class, |r| r.class(&self.class_feature))?);
+        kind(each(&self.subclass, |r| {
+            cx.subclass(r, &self.subclass_feature)
+        })?);
+        kind(each(&self.race, |r| {
+            Ok(Record::Species(r.named("species")?))
+        })?);
+        kind(each(&self.background, |r| cx.background(r))?);
+        kind(each(&self.feat, Upstream::feat)?);
+        kind(each(&self.item_mastery, |r| {
             Ok(Record::MasteryProperty(r.named("mastery-property")?))
         })?);
         let weapons = (self.baseitem.iter())
             .filter(|r| r.get("weapon").and_then(Value::as_bool) == Some(true));
-        kind(cx.each(weapons, |r| cx.weapon(r))?);
+        kind(each(weapons, |r| cx.weapon(r))?);
         Ok(records)
     }
 }
@@ -249,32 +259,26 @@ impl Upstream<'_> {
 }
 
 struct Deriver<'a> {
-    rulesets: &'a Rulesets,
     /// The records references resolve against.
     gathered: &'a Gathered,
 }
 
-impl Deriver<'_> {
-    /// `derive` on every record whose source is a 2024 one.
-    fn each<'v>(
-        &self,
-        records: impl IntoIterator<Item = &'v Value>,
-        derive: impl Fn(&Upstream<'v>) -> Result<Record, ImportError>,
-    ) -> Result<Vec<Record>, ImportError> {
-        let mut derived = Vec::new();
-        for json in records {
-            let upstream = Upstream {
+/// `derive` on every record of `records`, each as an [`Upstream`] record.
+fn each<'v>(
+    records: impl IntoIterator<Item = &'v Value>,
+    derive: impl Fn(&Upstream<'v>) -> Result<Record, ImportError>,
+) -> Result<Vec<Record>, ImportError> {
+    (records.into_iter())
+        .map(|json| {
+            derive(&Upstream {
                 json,
                 key: key_of(json),
-            };
-            let source = upstream.str("source")?;
-            if self.rulesets.ruleset(source) == Some(RULESET_2024) {
-                derived.push(derive(&upstream)?);
-            }
-        }
-        Ok(derived)
-    }
+            })
+        })
+        .collect()
+}
 
+impl Deriver<'_> {
     /// The Content ID of the gathered record of `kind` (`feat` or `mastery-property`)
     /// whose key a `Name|SOURCE` reference names, compared case-insensitively as 5e.tools'
     /// references are.
@@ -307,9 +311,15 @@ impl Deriver<'_> {
         let source = upstream.str("source")?;
         let class_name = upstream.str("className")?;
         let class_source = upstream.str("classSource")?;
-        if self.rulesets.ruleset(class_source) != Some(RULESET_2024) {
-            return Err(upstream.error("is a 2024 subclass of a class whose source is not 2024"));
-        }
+        let class_key = format!("{class_name}|{class_source}");
+        let class = (self.gathered.class.iter())
+            .find(|class| key_of(class).eq_ignore_ascii_case(&class_key))
+            .or_else(|| self.gathered.version_2024(class_name))
+            .ok_or_else(|| upstream.error("belongs to no class the import keeps"))?;
+        let class = Upstream {
+            json: class,
+            key: key_of(class),
+        };
         let covered: Vec<&Value> = (features.iter())
             .filter(|f| {
                 field_is(f, "className", class_name)
@@ -319,10 +329,10 @@ impl Deriver<'_> {
             })
             .collect();
         Ok(Record::Subclass(SubclassRecord {
-            id: upstream.id("subclass", &[class_name, short], source)?,
+            id: upstream.id("subclass", &[class.str("name")?, short], source)?,
             name: upstream.str("name")?.to_owned(),
             upstream: upstream.upstream_record(&covered)?,
-            class: upstream.id("class", &[class_name], class_source)?,
+            class: upstream.id("class", &[class.str("name")?], class.str("source")?)?,
         }))
     }
 

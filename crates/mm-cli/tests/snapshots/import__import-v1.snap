@@ -2,7 +2,7 @@
 source: crates/mm-cli/tests/import.rs
 expression: scratch.redact(&stdout)
 ---
-Imported lock 239a84795bbfe9de: 31 record(s) for Ruleset 2024
+Imported lock 7344c67a9d80d673: 31 record(s) for Ruleset 2024
      2 class
      4 subclass
      9 species
@@ -10,9 +10,9 @@ Imported lock 239a84795bbfe9de: 31 record(s) for Ruleset 2024
     10 feat
      2 mastery-property
      3 item
-Ruleset 2014, read and not written: 2 record(s)
+Ruleset 2014, read and not written: 3 record(s)
      1 class
-     1 subclass
+     2 subclass
 Ignored, source not in rulesets.toml: 1 record(s)
      1 TSTU
 Dropped: 3 record(s)
@@ -24,7 +24,9 @@ Out of the class scope: 2 record(s)
      1 subclass
 Drift, keys not recognised: 1 record(s)
      1 class.tstDrift
-Pack: [scratch]/cache/packs/239a84795bbfe9de/2024
+Legacy-compatible candidates, 2014 subclasses: 1
+  Test Champion|Test Warrior|TSTL|TSTL
+Pack: [scratch]/cache/packs/7344c67a9d80d673/2024
   2024:class/test-crusader|tst  Test Crusader|TST
   2024:class/test-warrior|tst  Test Warrior|TST
   2024:subclass/test-crusader/test-ancients|tst  Test Ancients|Test Crusader|TST|TST

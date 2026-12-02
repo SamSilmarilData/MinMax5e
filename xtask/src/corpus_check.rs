@@ -4,8 +4,8 @@
 //! pack the import wrote, and prints counts only, so its output can be pasted in a pull
 //! request (ADR-0028): the files fetched, the records per kind, what the import ignored,
 //! dropped or left out of scope, the drift, the Stale encodings and keys added or removed,
-//! and the coverage as encoded and missing. The Content IDs and keys `mm-cli` lists are
-//! left out ([`import_counts`]).
+//! the number of Legacy-compatible candidates, and the coverage as encoded and missing.
+//! The Content IDs and keys `mm-cli` lists are left out ([`import_counts`]).
 //!
 //! It fails (exit 1) while any in-scope record has no encoding, as `validate-packs` does,
 //! and errors (exit 2) if a step fails. Not a guard CI runs: CI never fetches the Corpus,
@@ -25,6 +25,9 @@ pub const NAME: &str = "corpus-check";
 
 /// The line of `mm-cli import`'s output that names the pack, after which it lists records.
 const PACK: &str = "Pack: ";
+
+/// The heading of `mm-cli import`'s Legacy-compatible candidates, which it lists by key.
+const CANDIDATES: &str = "Legacy-compatible candidates";
 
 pub fn run(root: &Path) -> Result<Outcome> {
     let lock = root.join("upstream.lock.toml");
@@ -85,15 +88,20 @@ fn step(name: &str, command: &mut Command) -> Result<String> {
     Ok(String::from_utf8_lossy(&stdout).into_owned())
 }
 
-/// `mm-cli import`'s output with the pack's path and every listed record left out: the
-/// counts before the `Pack:` line, then the unindented summary lines after it.
+/// `mm-cli import`'s output with the pack's path and every listed key and record left
+/// out: the counts before the `Pack:` line, less the Legacy-compatible candidates' keys,
+/// then the unindented summary lines after it.
 pub fn import_counts(output: &str) -> String {
     let mut counts = String::new();
-    let mut after_pack = false;
+    let (mut after_pack, mut in_candidates) = (false, false);
     for line in output.lines() {
+        let indented = line.starts_with(' ');
+        if !indented {
+            in_candidates = line.starts_with(CANDIDATES);
+        }
         if line.starts_with(PACK) {
             after_pack = true;
-        } else if !after_pack || !line.starts_with(' ') {
+        } else if !indented || !(after_pack || in_candidates) {
             counts.push_str(line);
             counts.push('\n');
         }
@@ -118,11 +126,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_import_counts_leave_out_the_pack_path_and_every_listed_record() {
+    fn the_import_counts_leave_out_the_pack_path_and_every_listed_key_and_record() {
         let output = "Imported lock 0123456789abcdef: 3 record(s) for Ruleset 2024\n\
                       \x20    2 class\n\
                       Drift, keys not recognised: 1 record(s)\n\
                       \x20    1 class.tstDrift\n\
+                      Legacy-compatible candidates, 2014 subclasses: 1\n\
+                      \x20 Test Champion|Test Warrior|TSTL|TSTL\n\
                       Pack: /cache/packs/0123456789abcdef/2024\n\
                       \x20 2024:class/test-warrior|tst  Test Warrior|TST\n\
                       Stale encodings: 1\n\
@@ -135,6 +145,7 @@ mod tests {
              \x20    2 class\n\
              Drift, keys not recognised: 1 record(s)\n\
              \x20    1 class.tstDrift\n\
+             Legacy-compatible candidates, 2014 subclasses: 1\n\
              Stale encodings: 1\n\
              Keys added or removed since lock fedcba9876543210: 1 added, 0 removed\n"
         );
