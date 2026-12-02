@@ -54,6 +54,37 @@
 			]
 		},
 		{
+			"name": "Test Initiate",
+			"source": "TST",
+			"page": 6,
+			"edition": "one",
+			"ability": [
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"int",
+								"wis",
+								"cha"
+							],
+							"weights": [
+								2,
+								1
+							]
+						}
+					}
+				}
+			],
+			"feats": [
+				{
+					"test magic adept; crusader|tst": true
+				}
+			],
+			"entries": [
+				"Years of service at a shrine of the crusaders' order."
+			]
+		},
+		{
 			"name": "Test Wanderer",
 			"source": "TSTU",
 			"page": 1,

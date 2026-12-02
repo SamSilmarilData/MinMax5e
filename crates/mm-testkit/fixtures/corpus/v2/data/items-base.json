@@ -38,7 +38,7 @@
 			"dmg1": "2d6",
 			"dmgType": "S",
 			"weapon": true,
-			"value": 3000
+			"value": 4000
 		},
 		{
 			"name": "Test Sideblade",

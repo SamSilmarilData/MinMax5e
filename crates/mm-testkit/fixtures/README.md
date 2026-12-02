@@ -74,12 +74,13 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   few it skips (a page, entries, a buckler that is not a weapon, an item property). It also
   has three records with `_versions` (#158), which go beyond `pack/`: a species with `_mod`
   lineages after the Elf, one with `_abstract` ancestries after the Dragonborn, and a feat
-  per class list after Magic Initiate.
+  per class list after Magic Initiate, with a background, Test Initiate, naming one of
+  those feats by its lower-cased key, as XPHB's backgrounds name a Magic Initiate list.
   Every JSON file has the top-level `"_fixture": "synthetic"` marker, which the importer
   ignores. `v1-encodings/` is `pack/`'s encodings and Ruling, each encoding with the
-  reviewed hash of its `v1` record, plus the encodings of the records `_versions` gives, so
-  `mm-cli solve` on the imported pack's records that `pack/` has, plus their encodings here,
-  ranks as on `pack/` (`crates/mm-cli/tests/import.rs`). When a `v1` record changes,
+  reviewed hash of its `v1` record, plus the encodings of the records `_versions` gives and
+  of Test Initiate, so `mm-cli solve` on the imported pack's records that `pack/` has, plus
+  their encodings here, ranks as on `pack/` (`crates/mm-cli/tests/import.rs`). When a `v1` record changes,
   `mm-cli validate-packs` on the new import names each Stale encoding and its new hash.
   `v2/` is `v1/` after a bump: the warrior's Extra Attack class feature and the Test
   Durable feat reworded, and the plainblade renamed the longblade, so importing `v1/` then
@@ -92,7 +93,7 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   `reprintedAs` naming its 2024 version, 5e.tools' synthetic copy of the first onto the
   2024 class, a reskinned class and its subclass (`class-test-brawler.json`), a class the
   scope leaves out carrying a key the importer does not recognise (`class-test-warden.json`),
-  and a background of an unlisted source (TSTU). Its background names its feat in lower
+  and a background of an unlisted source (TSTU). Test Drillhand names its feat in lower
   case, as 5e.tools' references do. The cases that fail an import sit in folders of their own beside `v1/`:
   `edition-mismatch/`, a species whose edition field disagrees with its source;
   `copy-in-scope/`, a 2024 species that is a _copy; and `slug-collision/`, two classes

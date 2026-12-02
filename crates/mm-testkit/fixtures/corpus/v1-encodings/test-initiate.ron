@@ -1,0 +1,9 @@
+// fixture: synthetic
+// The encoding of a v1 background beyond the fixture pack (spec #150, review round 1),
+// reviewed against v1's record. It grants a `_versions` feat by its lower-cased key, as
+// XPHB's backgrounds name a Magic Initiate list. A background with no combat effect.
+Background((
+    id: "2024:background/test-initiate|tst",
+    reviewed: Some("e87240c710272ce9074b70e420f8fcbe22cbd9a5e47c18385af9d8296c768f21"),
+    features: [],
+))

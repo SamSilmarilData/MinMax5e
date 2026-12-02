@@ -151,7 +151,7 @@ fn the_first_import_writes_a_manifest_of_every_key_and_hash_and_says_no_baseline
             records += 1;
         }
     }
-    assert_eq!(records, 31);
+    assert_eq!(records, 32);
     assert_eq!(manifest.matches("[[record]]").count(), records);
 }
 

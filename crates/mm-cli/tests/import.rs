@@ -176,11 +176,12 @@ fn the_imported_records_are_the_fixture_packs_each_with_its_upstream_record() {
     let (mut imported, beyond): (Vec<Record>, Vec<Record>) =
         (imported.drain(..)).partition(|r| fixture_ids.contains(r.id().as_str()));
     let beyond: Vec<&str> = beyond.iter().map(|r| r.id().as_str()).collect();
-    let mut versions: Vec<&str> = VERSIONS.iter().map(|(id, _)| *id).collect();
-    versions.sort_unstable();
+    let mut expected: Vec<&str> = VERSIONS.iter().map(|(id, _)| *id).collect();
+    expected.push(INITIATE);
+    expected.sort_unstable();
     assert_eq!(
-        beyond, versions,
-        "only `_versions`' records go beyond the fixture pack"
+        beyond, expected,
+        "only `_versions`' records and the background naming one go beyond the fixture pack"
     );
     let keys: Vec<String> = (imported.iter())
         .map(|r| r.upstream().expect("an Upstream record").key.to_string())
@@ -230,7 +231,7 @@ fn the_imported_records_validate_with_the_corpus_encodings() {
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 28 of 28 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 29 of 29 in-scope records encoded"),
         "{stdout}"
     );
 }
@@ -530,6 +531,28 @@ fn a_solve_requiring_a_version_names_it_in_the_winning_build() {
     );
 }
 
+/// `v1`'s background granting a version (#158's criterion 6), which goes beyond the
+/// fixture pack as `VERSIONS`' records do.
+const INITIATE: &str = "2024:background/test-initiate|tst";
+
+#[test]
+fn a_background_naming_a_version_in_lower_case_grants_that_version() {
+    let scratch = Scratch::new("versions-reference");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let pack = pack_dir(&stdout_of(&scratch.import()));
+    // `v1`'s Test Initiate names `test magic adept; crusader|tst`, as XPHB's backgrounds
+    // name a Magic Initiate list.
+    let feat = (records_in(&pack.join("records")).into_iter()).find_map(|record| match record {
+        Record::Background(r) if r.id.as_str() == INITIATE => r.feat,
+        _ => None,
+    });
+    assert_eq!(
+        feat.as_ref().map(|id| id.as_str()),
+        Some("2024:feat/test-magic-adept-crusader|tst")
+    );
+}
+
 #[test]
 fn a_version_that_cannot_be_resolved_fails_the_import_naming_its_record() {
     let scratch = Scratch::new("versions-unresolved");
@@ -715,7 +738,7 @@ fn upstream_keys_compare_case_insensitively() {
     let scratch = Scratch::new("case");
     let stdout = stdout_of(&scratch.import_folder(&v1()));
     let as_listed = imported_ids(&stdout);
-    // `v1`'s background names its feat in lower case (`test steady|tst`), as 5e.tools'
+    // `v1`'s Test Drillhand names its feat in lower case (`test steady|tst`), as 5e.tools'
     // own references are; it resolves to the feat's record.
     assert!(as_listed.contains(&"2024:background/test-drillhand|tst".to_owned()));
 
@@ -827,7 +850,7 @@ fn a_listed_2014_subclass_is_imported_under_the_2024_prefix_with_its_own_upstrea
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 29 of 29 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 30 of 30 in-scope records encoded"),
         "{stdout}"
     );
 }
