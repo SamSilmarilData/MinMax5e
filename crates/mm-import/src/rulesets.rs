@@ -3,6 +3,7 @@
 //!
 //! ```toml
 //! classes = ["Fighter|XPHB"]   # the class scope: class keys, each bringing its subclasses
+//! legacy_compatible = []       # 2014 keys entered into the 2024 pack (ADR-0009); optional
 //!
 //! [sources]                    # the allowlist: source code → "2024" or "2014"
 //! XPHB = "2024"
@@ -28,6 +29,10 @@ pub(crate) const RULESET_2014: &str = "2014";
 pub struct Rulesets {
     /// The class scope: the `Name|SOURCE` keys of the classes imported, each a 2024 one.
     classes: Vec<String>,
+    /// The Legacy-compatible list (ADR-0009). Read, and refused unless empty, until #159
+    /// imports its records.
+    #[serde(default)]
+    legacy_compatible: Vec<String>,
     /// Source code (as 5e.tools writes it, e.g. `XPHB`) → Ruleset prefix.
     sources: BTreeMap<String, String>,
 }
@@ -43,16 +48,21 @@ pub enum RulesetsError {
         "rulesets.toml's class scope lists `{key}`, which is not a `Name|SOURCE` key of a 2024 source"
     )]
     ClassNot2024 { key: String },
+    #[error("rulesets.toml's legacy_compatible list must be empty until #159 imports it")]
+    LegacyCompatible,
 }
 
 impl Rulesets {
     /// Reads `rulesets.toml`'s text.
     ///
     /// # Errors
-    /// If it is not of that form, names a Ruleset other than 2024 or 2014, or scopes a
-    /// class whose source is not a 2024 one.
+    /// If it is not of that form, names a Ruleset other than 2024 or 2014, scopes a
+    /// class whose source is not a 2024 one, or lists a Legacy-compatible key.
     pub fn parse(text: &str) -> Result<Rulesets, RulesetsError> {
         let rulesets: Rulesets = toml::from_str(text)?;
+        if !rulesets.legacy_compatible.is_empty() {
+            return Err(RulesetsError::LegacyCompatible);
+        }
         for (source, ruleset) in &rulesets.sources {
             if ruleset != RULESET_2024 && ruleset != RULESET_2014 {
                 return Err(RulesetsError::UnknownRuleset {
@@ -104,6 +114,18 @@ mod tests {
         }
         let text = format!("classes = [\"test warrior|tst\"]\n{sources}");
         assert!(Rulesets::parse(&text).is_ok());
+    }
+
+    #[test]
+    fn a_legacy_compatible_key_is_refused_until_the_list_is_imported() {
+        let text = |list: &str| {
+            format!("classes = []\nlegacy_compatible = [{list}]\n[sources]\nTSTL = \"2014\"\n")
+        };
+        assert!(Rulesets::parse(&text("")).is_ok());
+        assert!(matches!(
+            Rulesets::parse(&text("\"Test Champion|Test Warrior|TSTL|TSTL\"")),
+            Err(RulesetsError::LegacyCompatible)
+        ));
     }
 
     #[test]

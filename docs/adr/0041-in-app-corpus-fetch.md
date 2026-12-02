@@ -39,6 +39,6 @@ The download goes through the `Fetcher` trait, and packs are stored through `Sto
 
 - The author sends friends prebuilt packs or a cache folder. Rejected: that is redistributing the data, which ADR-0026 rules out.
 - The app tracks the latest 5e.tools release automatically. Rejected: encodings would go stale unreviewed (ADR-0031), and friends' results would diverge from the author's.
-- A developer-only fetch command (`cargo xtask fetch`), as originally planned. Rejected for friends: it requires Rust tooling. It is kept for development.
+- A developer-only fetch command (`cargo xtask fetch`), as originally planned. Rejected for friends: it requires Rust tooling. It is kept for development. *(Amended 2026-12-02, [#161](https://github.com/SamSilmarilData/MinMax5e/issues/161#issuecomment-7353217473): `mm-cli fetch` serves development in its place, ADR-0027's amendment.)*
 
 Research: [08](../research/08-5etools-ingestion-personal-use.md)

@@ -17,6 +17,7 @@ mm-rules-2024 = { path = "../mm-rules-2024" }
 anyhow.workspace = true
 clap.workspace = true
 directories.workspace = true
+serde_json.workspace = true
 miette.workspace = true
 ron.workspace = true
 serde.workspace = true

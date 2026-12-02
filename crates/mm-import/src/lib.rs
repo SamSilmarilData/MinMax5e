@@ -33,7 +33,9 @@ mod versions;
 use mm_core::records::Record;
 
 pub use fetch::{FetchError, Fetcher};
-pub use lock::{Lock, LockError, LockedFile, REPOSITORY, is_corpus_file};
+pub use lock::{
+    CLASS_DIRECTORY, CORPUS_FILES, Lock, LockError, LockedFile, REPOSITORY, is_corpus_file,
+};
 pub use manifest::{Changes, Manifest, ManifestEntry, ManifestError};
 pub use rulesets::{RULESET_2024, Rulesets, RulesetsError};
 pub use select::{OutOfScope, Report};
@@ -83,7 +85,7 @@ pub fn import(
             path: file.path.clone(),
             source,
         })?;
-        gathered.add(json)?;
+        gathered.add(json, rulesets)?;
     }
     let (selected, report) = select::select(gathered, rulesets)?;
     Ok(Import {

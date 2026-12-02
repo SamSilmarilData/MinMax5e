@@ -255,7 +255,8 @@ fn str_field<'v>(json: &'v Value, field: &str) -> &'v str {
 
 /// Whether the importer recognises `key` on a record of 5e.tools kind `kind`: it reads it,
 /// or knows it as one it skips. The lists below follow the 5e.tools schema as research 08
-/// §3–4 describes it; a key outside them is drift.
+/// §3–4 describes it, plus the keys the first import of the real Corpus reported, each of
+/// which the schema documents (#161); a key outside them is drift.
 fn recognised(kind: &str, key: &str) -> bool {
     let of_kind: &[&str] = match kind {
         "class" => CLASS_KEYS,
@@ -321,6 +322,8 @@ const CLASS_KEYS: &[&str] = &[
     "reskinOf",
     "isSidekick",
     "classSpells",
+    "itemMasteries",
+    "itemMasteriesProgression",
 ];
 
 /// A subclass's own keys.
@@ -334,6 +337,7 @@ const SUBCLASS_KEYS: &[&str] = &[
     "casterProgression",
     "preparedSpells",
     "preparedSpellsProgression",
+    "preparedSpellsChange",
     "cantripProgression",
     "spellsKnownProgression",
     "subclassTableGroups",
@@ -478,4 +482,9 @@ const BASEITEM_KEYS: &[&str] = &[
     "capCargo",
     "capPassenger",
     "crew",
+    "additionalEntries",
+    "alias",
+    "group",
+    "miscTags",
+    "rapier",
 ];

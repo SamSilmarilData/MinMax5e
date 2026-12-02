@@ -1,7 +1,9 @@
-//! `mm-cli lock`, `fetch` and `import`: the Corpus from a folder into the cache, and from
-//! the cache into a Rules Pack's records (spec #150). The pipeline is `mm-import`'s; this
-//! module holds the native side: the cache directory, the folder adapter of its
-//! [`Fetcher`] port, and the files it writes.
+//! `mm-cli lock`, `fetch` and `import`: the Corpus from the network or a folder into the
+//! cache, and from the cache into a Rules Pack's records (spec #150). The pipeline is
+//! `mm-import`'s; this module holds the native side: the cache directory, the folder
+//! adapter of its [`Fetcher`] port (the HTTP one is the `http` module), and the files it
+//! writes. `lock` and `fetch` read the folder `--from` names, or without it the lock's
+//! commit over HTTP.
 //!
 //! The cache is `directories`' cache directory for `minmax5e`, or `MINMAX5E_CACHE` in its
 //! place, which is refused when it lies inside a git working tree (ADR-0028's amendment).
@@ -34,6 +36,8 @@ use mm_import::{
 };
 use mm_rules_2024::Rules2024;
 
+use crate::http::Http;
+
 /// The environment variable that moves the cache.
 const CACHE_VAR: &str = "MINMAX5E_CACHE";
 
@@ -45,9 +49,10 @@ const MANIFEST: &str = "manifest.toml";
 
 #[derive(Debug, clap::Args)]
 pub struct LockArgs {
-    /// The root of a `5etools-src` checkout (or a corpus in its layout) to hash.
+    /// The root of a `5etools-src` checkout (or a corpus in its layout) to hash; without
+    /// it, the files of `--commit` are listed and hashed over HTTP.
     #[arg(long)]
-    from: PathBuf,
+    from: Option<PathBuf>,
     /// The release tag the folder holds.
     #[arg(long)]
     tag: String,
@@ -67,9 +72,10 @@ pub struct FetchArgs {
     /// The lock naming the files and their sha256.
     #[arg(long, default_value = "upstream.lock.toml")]
     lock: PathBuf,
-    /// A local `5etools-src` checkout (or a corpus in its layout) to copy the files from.
+    /// A local `5etools-src` checkout (or a corpus in its layout) to copy the files from;
+    /// without it, they are downloaded at the lock's commit.
     #[arg(long)]
-    from: PathBuf,
+    from: Option<PathBuf>,
 }
 
 #[derive(Debug, clap::Args)]
@@ -95,18 +101,18 @@ impl Fetcher for Folder<'_> {
     }
 }
 
-/// Writes the lock of `from`'s Corpus files.
+/// Writes the lock of the Corpus files in `--from`, or at `--commit` over HTTP.
 pub fn lock(args: &LockArgs) -> Result<String> {
-    let mut paths = Vec::new();
-    collect_files(&args.from, &args.from, &mut paths)
-        .with_context(|| format!("reading {}", args.from.display()))?;
-    let lock = Lock::build(
-        &args.repository,
-        &args.tag,
-        &args.commit,
-        &Folder(&args.from),
-        paths,
-    )?;
+    let (repository, tag, commit) = (&args.repository, &args.tag, &args.commit);
+    let lock = if let Some(from) = &args.from {
+        let mut paths = Vec::new();
+        collect_files(from, from, &mut paths)
+            .with_context(|| format!("reading {}", from.display()))?;
+        Lock::build(repository, tag, commit, &Folder(from), paths)?
+    } else {
+        let http = Http::new(repository, commit);
+        Lock::build(repository, tag, commit, &http, http.corpus_paths()?)?
+    };
     fs::write(&args.out, lock.to_toml())
         .with_context(|| format!("writing {}", args.out.display()))?;
     Ok(format!(
@@ -116,13 +122,20 @@ pub fn lock(args: &LockArgs) -> Result<String> {
     ))
 }
 
-/// Copies the locked files from the folder into the cache's `corpus/<lockhash>/`, each
-/// checked against the lock. A file already there and matching is not read again, so an
-/// interrupted fetch resumes.
+/// Copies the locked files from the folder, or downloads them, into the cache's
+/// `corpus/<lockhash>/`, each checked against the lock. A file already there and matching
+/// is not read again, so an interrupted fetch resumes.
 pub fn fetch(args: &FetchArgs) -> Result<String> {
     let lock = read_lock(&args.lock)?;
+    match &args.from {
+        Some(from) => fetch_from(&lock, &Folder(from)),
+        None => fetch_from(&lock, &Http::new(&lock.repository, &lock.commit)),
+    }
+}
+
+fn fetch_from(lock: &Lock, source: &impl Fetcher) -> Result<String> {
     let corpus = cache_dir()?.join("corpus").join(lock.hash());
-    let (source, cached) = (Folder(&args.from), Folder(&corpus));
+    let cached = Folder(&corpus);
     let (mut fetched, mut verified) = (0, 0);
     for file in &lock.files {
         if cached
@@ -132,7 +145,7 @@ pub fn fetch(args: &FetchArgs) -> Result<String> {
             verified += 1;
             continue;
         }
-        let bytes = file.fetch(&source)?;
+        let bytes = file.fetch(source)?;
         let target = corpus.join(&file.path);
         let partial = target.with_extension("part");
         if let Some(parent) = target.parent() {

@@ -53,20 +53,31 @@ pub struct Gathered {
 }
 
 impl Gathered {
-    /// Adds a Corpus file's records, each with its `_versions` resolved (the `versions`
-    /// module). Keys the import does not read, such as `_meta`, the fixtures' `_fixture`
+    /// Adds a Corpus file's records, each of a source `rulesets` lists with its `_versions`
+    /// resolved (the `versions` module). A record of an unlisted source is added as it is,
+    /// to be counted as ignored: its versions may build on a `_copy`, which is not
+    /// resolved. Keys the import does not read, such as `_meta`, the fixtures' `_fixture`
     /// marker or `itemProperty`, are skipped.
     ///
     /// # Errors
-    /// If a record's `_versions` cannot be resolved.
-    pub fn add(&mut self, file: Map<String, Value>) -> Result<(), ImportError> {
+    /// If a listed record's `_versions` cannot be resolved.
+    pub fn add(
+        &mut self,
+        file: Map<String, Value>,
+        rulesets: &Rulesets,
+    ) -> Result<(), ImportError> {
         for (key, value) in file {
             let Value::Array(records) = value else {
                 continue;
             };
             if let Some((_, list)) = self.lists_mut().into_iter().find(|(kind, _)| *kind == key) {
                 for record in records {
-                    list.extend(versions::resolve(record)?);
+                    let source = record.get("source").and_then(Value::as_str);
+                    if source.and_then(|s| rulesets.ruleset(s)).is_some() {
+                        list.extend(versions::resolve(record)?);
+                    } else {
+                        list.push(record);
+                    }
                 }
             }
         }
@@ -356,14 +367,16 @@ impl Deriver<'_> {
 
     fn weapon(&self, upstream: &Upstream<'_>) -> Result<Record, ImportError> {
         let dice = upstream.str("dmg1")?;
-        let damage = (dice.split_once('d'))
-            .and_then(|(count, sides)| {
-                Some(DiceTerm {
-                    count: count.parse().ok()?,
-                    sides: sides.parse().ok()?,
-                })
-            })
-            .ok_or_else(|| upstream.error(format!("has damage `{dice}`, not `<count>d<sides>`")))?;
+        // A flat amount, such as a blowgun's 1, is that many one-sided dice.
+        let (count, sides) = dice.split_once('d').unwrap_or((dice, "1"));
+        let damage = (count.parse().ok())
+            .zip(sides.parse().ok())
+            .map(|(count, sides)| DiceTerm { count, sides })
+            .ok_or_else(|| {
+                upstream.error(format!(
+                    "has damage `{dice}`, not `<count>d<sides>` or `<n>`"
+                ))
+            })?;
         let properties = (array(upstream.get("property")).iter())
             .filter_map(Value::as_str)
             .filter_map(|code| match code.split('|').next() {
@@ -528,12 +541,12 @@ fn prerequisite(upstream: &Upstream<'_>) -> Result<Prerequisite, ImportError> {
 }
 
 /// `ability`: one increase, fixed (`{str: 1}`) or chosen (`{choose: {from: [...],
-/// amount}}`, amount 1 by default).
+/// amount}}`, amount 1 by default). Of several alternatives, as XPHB's Ability Score
+/// Improvement offers (+2 to one, or +1 to each of two), the first is taken:
+/// [`AbilityIncrease`] holds one, so the others are not modelled yet (#161's amendment).
 fn ability_increase(upstream: &Upstream<'_>) -> Result<Option<AbilityIncrease>, ImportError> {
-    let increase = match array(upstream.get("ability")) {
-        [] => return Ok(None),
-        [increase] => increase,
-        _ => return Err(upstream.error("offers more than one ability increase")),
+    let Some(increase) = array(upstream.get("ability")).first() else {
+        return Ok(None);
     };
     let (abilities, amount) = if let Some(choose) = increase.get("choose") {
         let abilities = (array(choose.get("from")).iter())
@@ -569,5 +582,31 @@ mod tests {
         assert_eq!(slug("Test Warrior"), "test-warrior");
         assert_eq!(slug("Test's  Heavy--Hitter!"), "test-s-heavy-hitter");
         assert_eq!(slug(" Test Kin "), "test-kin");
+    }
+
+    #[test]
+    fn only_a_listed_source_has_its_versions_resolved() {
+        let rulesets = Rulesets::parse("classes = []\n[sources]\nTST = \"2024\"\n").unwrap();
+        // A version replacing in a list its base lacks, as one built on an unresolved
+        // `_copy` does.
+        let record = |source: &str| {
+            serde_json::json!({
+                "name": "Test Kin", "source": source,
+                "_versions": [{
+                    "name": "Test Kin; Lineage", "source": source,
+                    "_mod": {"entries": {"mode": "replaceArr", "replace": "x", "items": []}}
+                }]
+            })
+        };
+        let file = |source: &str| {
+            let Value::Object(file) = serde_json::json!({"race": [record(source)]}) else {
+                unreachable!()
+            };
+            file
+        };
+        let mut gathered = Gathered::default();
+        gathered.add(file("TSTX"), &rulesets).unwrap();
+        assert_eq!(gathered.race, [record("TSTX")]);
+        assert!(gathered.add(file("TST"), &rulesets).is_err());
     }
 }

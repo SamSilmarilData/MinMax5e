@@ -39,20 +39,28 @@ pub struct LockedFile {
 #[error("the lock is not valid: {0}")]
 pub struct LockError(#[from] toml::de::Error);
 
+/// The directory holding the class files, one `class-<name>.json` per class; a lock pins
+/// those [`is_corpus_file`] accepts.
+pub const CLASS_DIRECTORY: &str = "data/class";
+
+/// The Corpus files outside [`CLASS_DIRECTORY`]: species, backgrounds, feats and base
+/// items.
+pub const CORPUS_FILES: [&str; 4] = [
+    "data/races.json",
+    "data/backgrounds.json",
+    "data/feats.json",
+    "data/items-base.json",
+];
+
 /// Whether the import reads the file at `path`, relative to the repository root: the class
-/// files, species, backgrounds, feats and base items (spec #150's record kinds).
+/// files and [`CORPUS_FILES`] (spec #150's record kinds).
 pub fn is_corpus_file(path: &str) -> bool {
-    let class_file = path.strip_prefix("data/class/class-").is_some_and(|rest| {
-        !rest.contains('/') && Path::new(rest).extension().is_some_and(|e| e == "json")
-    });
-    class_file
-        || matches!(
-            path,
-            "data/races.json"
-                | "data/backgrounds.json"
-                | "data/feats.json"
-                | "data/items-base.json"
-        )
+    let class_file = (path.strip_prefix(CLASS_DIRECTORY))
+        .and_then(|rest| rest.strip_prefix("/class-"))
+        .is_some_and(|rest| {
+            !rest.contains('/') && Path::new(rest).extension().is_some_and(|e| e == "json")
+        });
+    class_file || CORPUS_FILES.contains(&path)
 }
 
 impl Lock {

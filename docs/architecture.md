@@ -486,6 +486,8 @@ Each port is owned by its lowest consumer (revision 5, ADR-0034 amendment): `Sto
 
 > *Amended 2026-12-02 (corpus importer, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/150#issuecomment-7348269697)):* `mm-cli`'s commands below gain `lock`, which writes a lock of a folder's Corpus files; the tests and `cargo xtask bump` build their locks with it ([spec #150's amendment](https://github.com/SamSilmarilData/MinMax5e/issues/150#issuecomment-7348269697)).
 
+> *Amended 2026-12-02 (the real Corpus, [#161](https://github.com/SamSilmarilData/MinMax5e/issues/161#issuecomment-7353217473)):* without `--from`, `lock` and `fetch` read the release over HTTP (`mm-cli`'s `http` module), and `cargo xtask corpus-check` runs `fetch`, `import` and `validate-packs` on the committed lock, printing counts only.
+
 > *Amended 2026-11-30 ([#91](https://github.com/SamSilmarilData/MinMax5e/issues/91)):* `mm-engine`'s `trace ★` and `algebra ★` below are one public module, `tape`, with each algebra a submodule of it (ADR-0034's amendment of that date).
 
 This is ADR-0034's workspace with module boundaries filled in. New items are marked ★.

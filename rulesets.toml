@@ -1,0 +1,29 @@
+# Which 5e.tools sources the import reads, and into which Ruleset (ADR-0030); the form is
+# `mm-import`'s `rulesets` module doc. Keys and source codes only, no upstream content
+# (ADR-0028).
+
+# The class scope: the six MVP classes, each bringing its subclasses.
+classes = [
+  "Barbarian|XPHB",
+  "Fighter|XPHB",
+  "Monk|XPHB",
+  "Paladin|XPHB",
+  "Ranger|XPHB",
+  "Rogue|XPHB",
+]
+
+# 2014 records entered into the 2024 pack (ADR-0009); empty until the owner approves one.
+legacy_compatible = []
+
+[sources]
+XPHB = "2024"
+# The 2014 sources of the MVP classes' subclasses (research 08 §3.1): read for the
+# Legacy-compatible candidates, never written (no 2014 pack yet).
+PHB = "2014"
+DMG = "2014"
+XGE = "2014"
+TCE = "2014"
+SCAG = "2014"
+FTD = "2014"
+EGW = "2014"
+BGG = "2014"

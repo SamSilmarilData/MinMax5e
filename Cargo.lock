@@ -535,6 +535,7 @@ dependencies = [
  "mm-testkit",
  "ron",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

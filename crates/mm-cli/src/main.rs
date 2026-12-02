@@ -9,8 +9,8 @@
 //!   [--nova-rounds <N>] [--mode nova|sustained|both] [--rulings <file.ron>]
 //!   [--pack-dir <dir>]… [--format text|ron]`
 //! - `mm-cli validate-packs [--pack-dir <dir>]…`
-//! - `mm-cli lock --from <folder> --tag <tag> --commit <sha> [--repository <owner/repo>]
-//!   --out <file>`, `mm-cli fetch [--lock <file>] --from <folder>` and `mm-cli import
+//! - `mm-cli lock [--from <folder>] --tag <tag> --commit <sha> [--repository <owner/repo>]
+//!   --out <file>`, `mm-cli fetch [--lock <file>] [--from <folder>]` and `mm-cli import
 //!   [--lock <file>] [--rulesets <file>] [--pack-dir <dir>]…`: the Corpus into the cache
 //!   and a Rules Pack's records, with the staleness report, as the `corpus` module's doc
 //!   describes.
@@ -35,6 +35,7 @@
 //! (ADR-0051 amendment).
 
 mod corpus;
+mod http;
 mod solve;
 
 use std::fmt::{self, Write as _};
@@ -83,10 +84,11 @@ enum Command {
     /// Load every pack and report problems, then list which in-scope records are
     /// encoded. Fails on any problem or unencoded record (ADR-0002).
     ValidatePacks(ValidatePacksArgs),
-    /// Write a lock of a folder's Corpus files: the release, and each file's sha256.
+    /// Write a lock of a release's Corpus files, read from a folder or over HTTP: the
+    /// release, and each file's sha256.
     Lock(corpus::LockArgs),
-    /// Copy the locked Corpus files from a folder into the cache, checking each against
-    /// the lock. Files already there and matching are kept.
+    /// Download the locked Corpus files, or copy them from a folder, into the cache,
+    /// checking each against the lock. Files already there and matching are kept.
     Fetch(corpus::FetchArgs),
     /// Import the cached Corpus into the 2024 Rules Pack's records in the cache, list them
     /// by Content ID and upstream key, then report the Stale encodings and the keys added
