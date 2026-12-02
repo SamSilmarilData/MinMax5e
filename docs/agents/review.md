@@ -25,6 +25,10 @@ Context: <optional>
 - **Settled lists findings, not a narrative.** A story of earlier rounds steers the reviewer toward more findings of the same kind.
 - **Context adds no standard.** Anything the orchestrator wants the reviewer to know goes there, and each agent treats it as information. From retro-18's round 3, prompts that said "try to break it" turned each new edge case into a breach.
 
+## A spec on an integration branch
+
+When `/implement-spec` builds a spec's tickets on one branch, each ticket's commits are a range, `<previous ticket's tip>..<its tip>`, starting from `main`. A full round runs one `spec-reviewer` per ticket, on its range with `Ticket: #<ticket>`, and one `standards-reviewer` on `main...<integration branch>` with `Ticket: #<spec>`. Fix commits after it are sized as below, with `Ticket: #<spec>`, and the token table gives one spec cell per ticket (#143).
+
 ## Round sizes
 
 Size each round by what the fix commit changed. A commit that does several of these gets the largest size among them.
