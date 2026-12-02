@@ -6,6 +6,7 @@
 
 mod adr;
 mod amendments;
+mod bump;
 mod check;
 mod comment_width;
 mod content_id;
@@ -190,6 +191,18 @@ enum Command {
         #[command(subcommand)]
         hook: hook::Hook,
     },
+    /// Rewrite the lockfile to pin a 5e.tools release, hashing its files from a local
+    /// `5etools-src` checkout with `mm-cli lock` (ADR-0027, local only).
+    Bump {
+        /// The release tag to pin; the checkout must have it checked out.
+        tag: String,
+        /// The `5etools-src` checkout holding the release.
+        #[arg(long)]
+        from: PathBuf,
+        /// The lockfile to rewrite; defaults to this repository's `upstream.lock.toml`.
+        #[arg(long)]
+        lock: Option<PathBuf>,
+    },
     /// Check that solve Jobs give the same bits natively and under wasmtime (ADR-0050).
     ///
     /// Builds mm-testkit's xhash-jobs for the host and for wasm32-wasip1, runs every entry
@@ -252,6 +265,12 @@ fn main() -> ExitCode {
         }
         Command::Lint { root } => lint::run(&root.unwrap_or_else(repo_root)),
         Command::MacGate { root, pr } => mac_gate::run(&root.unwrap_or_else(repo_root), pr),
+        Command::Bump { tag, from, lock } => bump::run(
+            &repo_root(),
+            &tag,
+            &from,
+            &lock.unwrap_or_else(|| repo_root().join("upstream.lock.toml")),
+        ),
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
         Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
         Command::Hook { hook } => {
@@ -292,8 +311,8 @@ mod tests {
     use clap::CommandFactory as _;
 
     use super::{
-        Cli, adr, comment_width, deps, glossary, leak, lint, mac_gate, oracle_day, proptest_seeds,
-        snapshot_header, stale, tolerance, variant_list, wasm,
+        Cli, adr, bump, comment_width, deps, glossary, leak, lint, mac_gate, oracle_day,
+        proptest_seeds, snapshot_header, stale, tolerance, variant_list, wasm,
     };
 
     #[test]
@@ -301,6 +320,7 @@ mod tests {
         let cli = Cli::command();
         for name in [
             adr::NAME,
+            bump::NAME,
             comment_width::NAME,
             deps::NAME,
             glossary::NAME,

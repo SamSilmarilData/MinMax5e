@@ -16,13 +16,16 @@
 //!   record's `_versions` is resolved first, into records of their own (the `versions`
 //!   module). Which records are kept is the `select` module's doc; what each kind reads,
 //!   the `derive` module's; the canonical form hashed, the `canonical` module's.
+//! - [`Manifest`]: every imported key with its Content ID and hash, kept beside the pack;
+//!   [`Manifest::stale`] and [`Manifest::changes`] give the staleness report (ADR-0031).
 //!
-//! Not yet: the Legacy-compatible list (#159), the manifest and staleness report (#160).
+//! Not yet: the Legacy-compatible list (#159).
 
 mod canonical;
 mod derive;
 mod fetch;
 mod lock;
+mod manifest;
 mod rulesets;
 mod select;
 mod versions;
@@ -31,6 +34,7 @@ use mm_core::records::Record;
 
 pub use fetch::{FetchError, Fetcher};
 pub use lock::{Lock, LockError, LockedFile, REPOSITORY, is_corpus_file};
+pub use manifest::{Changes, Manifest, ManifestEntry, ManifestError};
 pub use rulesets::{RULESET_2024, Rulesets, RulesetsError};
 pub use select::{OutOfScope, Report};
 

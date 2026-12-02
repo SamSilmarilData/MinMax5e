@@ -56,3 +56,5 @@ Pack: [scratch]/cache/packs/239a84795bbfe9de/2024
   2024:item/test-greatblade|tst  Test Greatblade|TST
   2024:item/test-plainblade|tst  Test Plainblade|TST
   2024:item/test-sideblade|tst  Test Sideblade|TST
+Stale encodings: 0
+Keys added or removed: no baseline, no earlier import in the cache

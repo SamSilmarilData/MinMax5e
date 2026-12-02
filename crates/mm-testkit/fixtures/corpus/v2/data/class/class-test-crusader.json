@@ -1,0 +1,190 @@
+{
+	"_fixture": "synthetic",
+	"class": [
+		{
+			"name": "Test Crusader",
+			"source": "TST",
+			"page": 3,
+			"edition": "one",
+			"hd": {
+				"number": 1,
+				"faces": 10
+			},
+			"proficiency": [
+				"wis",
+				"cha"
+			],
+			"casterProgression": "artificer",
+			"featProgression": [
+				{
+					"name": "Fighting Style",
+					"category": [
+						"FS",
+						"FS:P"
+					],
+					"progression": {
+						"2": 1
+					}
+				}
+			],
+			"classFeatures": [
+				"Spellcasting|Test Crusader|TST|1",
+				"Test Smite|Test Crusader|TST|1",
+				"Weapon Mastery|Test Crusader|TST|1",
+				"Fighting Style|Test Crusader|TST|2",
+				{
+					"classFeature": "Test Crusader Subclass|Test Crusader|TST|3",
+					"gainSubclassFeature": true
+				},
+				"Ability Score Improvement|Test Crusader|TST|4",
+				"Extra Attack|Test Crusader|TST|5",
+				"Ability Score Improvement|Test Crusader|TST|8"
+			],
+			"subclassTitle": "Test Crusader Subclass"
+		}
+	],
+	"subclass": [
+		{
+			"name": "Test Hexsworn",
+			"shortName": "Test Hexsworn",
+			"source": "TST",
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"page": 4,
+			"edition": "one",
+			"subclassFeatures": [
+				"Test Hexsworn|Test Crusader|TST|Test Hexsworn|TST|3"
+			]
+		},
+		{
+			"name": "Test Ancients",
+			"shortName": "Test Ancients",
+			"source": "TST",
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"page": 4,
+			"edition": "one",
+			"subclassFeatures": [
+				"Test Ancients|Test Crusader|TST|Test Ancients|TST|3"
+			]
+		}
+	],
+	"classFeature": [
+		{
+			"name": "Spellcasting",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 1,
+			"entries": [
+				"The crusader casts spells as a half-caster."
+			]
+		},
+		{
+			"name": "Test Smite",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 1,
+			"entries": [
+				"Once a turn, after a hit, the crusader may spend a slot and a Bonus Action for radiant dice."
+			]
+		},
+		{
+			"name": "Weapon Mastery",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 1,
+			"entries": [
+				"The crusader uses the mastery property of the weapons it trains with."
+			]
+		},
+		{
+			"name": "Fighting Style",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 2,
+			"entries": [
+				"The crusader takes a fighting style feat."
+			]
+		},
+		{
+			"name": "Test Crusader Subclass",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 3,
+			"entries": [
+				"The crusader picks a subclass."
+			]
+		},
+		{
+			"name": "Ability Score Improvement",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 4,
+			"entries": [
+				"The crusader takes a feat it qualifies for."
+			]
+		},
+		{
+			"name": "Extra Attack",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 5,
+			"entries": [
+				"The Attack action makes two attacks."
+			]
+		},
+		{
+			"name": "Ability Score Improvement",
+			"source": "TST",
+			"page": 3,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"level": 8,
+			"entries": [
+				"The crusader takes another feat it qualifies for."
+			]
+		}
+	],
+	"subclassFeature": [
+		{
+			"name": "Test Hexsworn",
+			"source": "TST",
+			"page": 4,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"subclassShortName": "Test Hexsworn",
+			"subclassSource": "TST",
+			"level": 3,
+			"entries": [
+				"Every hit deals extra damage equal to the proficiency bonus."
+			]
+		},
+		{
+			"name": "Test Ancients",
+			"source": "TST",
+			"page": 4,
+			"className": "Test Crusader",
+			"classSource": "TST",
+			"subclassShortName": "Test Ancients",
+			"subclassSource": "TST",
+			"level": 3,
+			"entries": [
+				"Vines hold a foe in place."
+			]
+		}
+	]
+}

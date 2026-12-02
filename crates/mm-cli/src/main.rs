@@ -11,8 +11,9 @@
 //! - `mm-cli validate-packs [--pack-dir <dir>]…`
 //! - `mm-cli lock --from <folder> --tag <tag> --commit <sha> [--repository <owner/repo>]
 //!   --out <file>`, `mm-cli fetch [--lock <file>] --from <folder>` and `mm-cli import
-//!   [--lock <file>] [--rulesets <file>]`: the Corpus into the cache and a Rules Pack's
-//!   records, as the `corpus` module's doc describes.
+//!   [--lock <file>] [--rulesets <file>] [--pack-dir <dir>]…`: the Corpus into the cache
+//!   and a Rules Pack's records, with the staleness report, as the `corpus` module's doc
+//!   describes.
 //!
 //! `evaluate` starts from the default Assumption Set, whose target is the Encounter
 //! Baseline for the Build's level (ADR-0024), or from the `--assumptions` file in its
@@ -87,8 +88,9 @@ enum Command {
     /// Copy the locked Corpus files from a folder into the cache, checking each against
     /// the lock. Files already there and matching are kept.
     Fetch(corpus::FetchArgs),
-    /// Import the cached Corpus into the 2024 Rules Pack's records in the cache, and list
-    /// them by Content ID and upstream key.
+    /// Import the cached Corpus into the 2024 Rules Pack's records in the cache, list them
+    /// by Content ID and upstream key, then report the Stale encodings and the keys added
+    /// and removed since the previous lock's import.
     Import(corpus::ImportArgs),
 }
 

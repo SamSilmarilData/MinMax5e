@@ -1,0 +1,181 @@
+{
+	"_fixture": "synthetic",
+	"feat": [
+		{
+			"name": "Test Steady",
+			"source": "TST",
+			"page": 7,
+			"category": "O",
+			"entries": [
+				"Calm under pressure."
+			]
+		},
+		{
+			"name": "Test Great Style",
+			"source": "TST",
+			"page": 7,
+			"category": "FS",
+			"prerequisite": [
+				{
+					"feature": [
+						"Fighting Style"
+					]
+				}
+			],
+			"entries": [
+				"Low damage dice on a two-handed weapon count as higher."
+			]
+		},
+		{
+			"name": "Test Duelist",
+			"source": "TST",
+			"page": 7,
+			"category": "FS",
+			"prerequisite": [
+				{
+					"feature": [
+						"Fighting Style"
+					]
+				}
+			],
+			"entries": [
+				"A weapon held in one hand deals extra damage."
+			]
+		},
+		{
+			"name": "Test Heavy Hitter",
+			"source": "TST",
+			"page": 8,
+			"category": "G",
+			"prerequisite": [
+				{
+					"level": 4,
+					"ability": [
+						{
+							"str": 13
+						}
+					]
+				}
+			],
+			"ability": [
+				{
+					"str": 1
+				}
+			],
+			"entries": [
+				"Heavy weapon hits add the proficiency bonus, and a crit grants a bonus attack."
+			]
+		},
+		{
+			"name": "Test Heavy Striker",
+			"source": "TST",
+			"page": 8,
+			"entries": [
+				"Heavy weapon hits add the proficiency bonus."
+			]
+		},
+		{
+			"name": "Test Athlete",
+			"source": "TST",
+			"page": 8,
+			"category": "G",
+			"prerequisite": [
+				{
+					"level": 4
+				}
+			],
+			"ability": [
+				{
+					"choose": {
+						"from": [
+							"str",
+							"dex"
+						]
+					}
+				}
+			],
+			"entries": [
+				"Climbing and standing up come easily."
+			]
+		},
+		{
+			"name": "Test Durable",
+			"source": "TST",
+			"page": 8,
+			"category": "G",
+			"prerequisite": [
+				{
+					"level": 4
+				}
+			],
+			"ability": [
+				{
+					"con": 1
+				}
+			],
+			"entries": [
+				"Hard to bring down, and quick to recover."
+			]
+		},
+		{
+			"name": "Test Magic Adept",
+			"source": "TST",
+			"page": 8,
+			"category": "O",
+			"repeatable": true,
+			"entries": [
+				"A little magic, learned from one class's spell list.",
+				{
+					"type": "entries",
+					"name": "Spell List",
+					"entries": [
+						"Choose the list of one class; the spells below come from it."
+					]
+				}
+			],
+			"_versions": [
+				{
+					"_abstract": {
+						"name": "Test Magic Adept; {{list}}",
+						"source": "TST",
+						"_mod": {
+							"entries": {
+								"mode": "replaceArr",
+								"replace": "Spell List",
+								"items": {
+									"type": "entries",
+									"name": "Spell List",
+									"entries": [
+										"The spells below come from the {{list}} list."
+									]
+								}
+							}
+						}
+					},
+					"_implementations": [
+						{
+							"_variables": {
+								"list": "Crusader"
+							},
+							"additionalSpells": [
+								{
+									"ability": "cha"
+								}
+							]
+						},
+						{
+							"_variables": {
+								"list": "Warrior"
+							},
+							"additionalSpells": [
+								{
+									"ability": "int"
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

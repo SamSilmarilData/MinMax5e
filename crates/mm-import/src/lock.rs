@@ -1,6 +1,6 @@
 //! The lock: which 5e.tools release the Corpus is, and the sha256 of each file the import
 //! reads (ADR-0027). The committed `upstream.lock.toml` is one; tests build theirs from a
-//! folder with [`Lock::build`], the function `cargo xtask bump` will use too.
+//! folder with [`Lock::build`], which `cargo xtask bump` runs too, as `mm-cli lock`.
 
 use std::path::Path;
 
