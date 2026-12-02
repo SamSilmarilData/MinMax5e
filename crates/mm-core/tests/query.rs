@@ -203,10 +203,10 @@ fn cost(scores: &AbilityScores) -> u32 {
     ]
     .iter()
     .map(|score| {
-        COST.iter()
-            .find(|(s, _)| s == score)
-            .map(|&(_, cost)| cost)
-            .unwrap_or_else(|| panic!("{score} is not a point-buy score"))
+        let Some(&(_, cost)) = COST.iter().find(|(s, _)| s == score) else {
+            panic!("{score} is not a point-buy score")
+        };
+        cost
     })
     .sum()
 }

@@ -89,8 +89,8 @@ impl BaseArrays {
         match self {
             BaseArrays::PointBuy => BaseArrays::point_buy(POINT_BUY_BUDGET),
             BaseArrays::StandardArray => {
-                let mut out = BTreeSet::new();
-                place(&mut { LOWEST }, 0, &mut STANDARD_ARRAY.to_vec(), &mut out);
+                let (mut scores, mut out) = (LOWEST, BTreeSet::new());
+                place(&mut scores, 0, &mut STANDARD_ARRAY.to_vec(), &mut out);
                 out.into_iter().collect()
             }
             BaseArrays::Given(arrays) => {
@@ -105,8 +105,8 @@ impl BaseArrays {
     /// cover.
     #[doc(hidden)]
     pub fn point_buy(budget: u32) -> Vec<AbilityScores> {
-        let mut out = Vec::new();
-        spend(&mut { LOWEST }, 0, budget, &mut out);
+        let (mut scores, mut out) = (LOWEST, Vec::new());
+        spend(&mut scores, 0, budget, &mut out);
         out.sort_unstable();
         out
     }
