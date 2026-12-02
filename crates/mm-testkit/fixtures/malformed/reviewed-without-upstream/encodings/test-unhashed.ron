@@ -1,0 +1,7 @@
+// fixture: synthetic
+// Claims a review against an upstream hash its record does not have.
+Feat((
+    id: "2024:feat/test-unhashed|tst",
+    reviewed: Some("1111111111111111111111111111111111111111111111111111111111111111"),
+    features: [],
+))

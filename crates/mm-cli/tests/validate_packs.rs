@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::fs;
+use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use common::{stderr_of_failure, stdout_of};
@@ -152,6 +154,93 @@ fn a_ruling_whose_default_is_not_an_option_is_a_diagnostic() {
         "\"third\"",
     );
     insta::assert_snapshot!("ruling-default-not-an-option", stderr);
+}
+
+#[test]
+fn an_encoding_reviewed_against_another_hash_is_a_stale_encoding() {
+    let stderr = diagnostic_for(
+        "stale-encoding",
+        "encodings/test-errata.ron",
+        "\"1111111111111111111111111111111111111111111111111111111111111111\"",
+    );
+    for named in [
+        "Stale encoding",
+        "2024:feat/test-errata|tst",
+        "2222222222222222222222222222222222222222222222222222222222222222",
+    ] {
+        assert!(stderr.contains(named), "names {named}: {stderr}");
+    }
+    insta::assert_snapshot!("stale-encoding", stderr);
+}
+
+#[test]
+fn each_hash_on_one_side_only_is_a_diagnostic() {
+    for (case, file, offending, message) in [
+        (
+            "reviewed-without-upstream",
+            "encodings/test-unhashed.ron",
+            "\"1111111111111111111111111111111111111111111111111111111111111111\"",
+            "2024:feat/test-unhashed|tst has a `reviewed` hash, but its record has no upstream hash",
+        ),
+        (
+            "upstream-without-reviewed",
+            "encodings/test-unreviewed.ron",
+            "\"2024:feat/test-unreviewed|tst\"",
+            "2024:feat/test-unreviewed|tst has an upstream hash, but its encoding has no `reviewed` hash",
+        ),
+    ] {
+        let stderr = diagnostic_for(case, file, offending);
+        assert!(stderr.contains(message), "{case}: {stderr}");
+        insta::assert_snapshot!(case, stderr);
+    }
+}
+
+/// `validate-packs` on the good pack plus a pack directory holding one records file,
+/// written under the target's temp directory: a Content ID whose source is not `tst` may
+/// not sit under `fixtures/` (`leak-scan`). Its stderr.
+fn diagnostic_for_records(case: &str, records: &str) -> String {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("validate-packs/{case}"));
+    fs::create_dir_all(dir.join("records")).expect("the temp pack directory is created");
+    fs::write(dir.join("records/records.ron"), records).expect("the records are written");
+    let dir = dir.to_str().expect("a UTF-8 temp path");
+    stderr_of_failure(&validate_packs(&["pack", dir]))
+}
+
+#[test]
+fn a_record_from_a_corpus_source_needs_an_upstream_record() {
+    let stderr = diagnostic_for_records(
+        "corpus-without-upstream",
+        r#"[Feat((id: "2024:feat/test-imported|corp", name: "Test Imported"))]"#,
+    );
+    assert!(
+        stderr.contains(
+            "2024:feat/test-imported|corp is from Corpus source `corp`, so it names its \
+             Upstream record (`upstream`"
+        ),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_project_authored_record_has_no_upstream_record() {
+    let stderr = diagnostic_for_records(
+        "project-with-upstream",
+        r#"[Feat((
+            id: "2024:feat/test-ours|mm5e",
+            name: "Test Ours",
+            upstream: Some((
+                key: "Test Ours|MM5E",
+                hash: "2222222222222222222222222222222222222222222222222222222222222222",
+            )),
+        ))]"#,
+    );
+    assert!(
+        stderr.contains(
+            "2024:feat/test-ours|mm5e is project-authored (source `mm5e`), so it has no \
+             Upstream record"
+        ),
+        "{stderr}"
+    );
 }
 
 #[test]

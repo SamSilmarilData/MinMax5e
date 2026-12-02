@@ -1,0 +1,13 @@
+// fixture: synthetic
+// A feat standing in for one imported from the Corpus, whose Upstream record has
+// changed since its encoding was reviewed (ADR-0031). Its key and hash are invented.
+[
+    Feat((
+        id: "2024:feat/test-errata|tst",
+        name: "Test Errata",
+        upstream: Some((
+            key: "Test Errata|TST",
+            hash: "2222222222222222222222222222222222222222222222222222222222222222",
+        )),
+    )),
+]

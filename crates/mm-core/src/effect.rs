@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::records::{DiceTerm, WeaponProperty};
-use crate::{Citation, ContentId, RulingId, RulingOptionId};
+use crate::{Citation, ContentHash, ContentId, RulingId, RulingOptionId};
 
 /// One encoding file: our mechanics for one record.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -31,6 +31,10 @@ pub enum Encoding {
 pub struct ClassEncoding {
     /// The class record this encodes.
     pub class: ContentId,
+    /// The hash of its record's Upstream record that it was reviewed against: present
+    /// exactly when the record has one (ADR-0031).
+    #[serde(default)]
+    pub reviewed: Option<ContentHash>,
     pub features: Vec<LevelFeature>,
     /// The class's spell slots, if it casts with them.
     #[serde(default)]
@@ -43,6 +47,10 @@ pub struct ClassEncoding {
 pub struct SubclassEncoding {
     /// The subclass record this encodes.
     pub subclass: ContentId,
+    /// The hash of its record's Upstream record that it was reviewed against: present
+    /// exactly when the record has one (ADR-0031).
+    #[serde(default)]
+    pub reviewed: Option<ContentHash>,
     /// Each feature's level is a level in the subclass's class.
     pub features: Vec<LevelFeature>,
 }
@@ -78,6 +86,10 @@ pub struct LevelFeature {
 pub struct FeaturesEncoding {
     /// The record this encodes; its kind matches the encoding's variant.
     pub id: ContentId,
+    /// The hash of its record's Upstream record that it was reviewed against: present
+    /// exactly when the record has one (ADR-0031).
+    #[serde(default)]
+    pub reviewed: Option<ContentHash>,
     pub features: Vec<Feature>,
 }
 

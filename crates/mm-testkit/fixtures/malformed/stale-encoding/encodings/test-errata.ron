@@ -1,0 +1,7 @@
+// fixture: synthetic
+// Reviewed against the Upstream record's earlier hash, so it is a Stale encoding.
+Feat((
+    id: "2024:feat/test-errata|tst",
+    reviewed: Some("1111111111111111111111111111111111111111111111111111111111111111"),
+    features: [],
+))

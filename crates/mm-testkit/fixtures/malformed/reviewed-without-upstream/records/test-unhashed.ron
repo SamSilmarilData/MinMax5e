@@ -1,0 +1,8 @@
+// fixture: synthetic
+// A feat with no Upstream record, as project-authored content has none.
+[
+    Feat((
+        id: "2024:feat/test-unhashed|tst",
+        name: "Test Unhashed",
+    )),
+]

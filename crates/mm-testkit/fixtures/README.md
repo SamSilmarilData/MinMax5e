@@ -58,7 +58,15 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   (an option id of the wrong form), `ruling-without-citation` and
   `ruling-declared-twice`; and records naming what the pack lacks:
   `subclass-of-unknown-class`, a subclass of a class no record defines, and
-  `unknown-origin-feat`, a background whose Origin feat no record defines.
+  `unknown-origin-feat`, a background whose Origin feat no record defines; and hashes
+  that disagree (ADR-0031): `stale-encoding`, an encoding reviewed against a hash its
+  record's Upstream record no longer has; `reviewed-without-upstream`, a reviewed hash
+  on an encoding whose record has no Upstream record; and `upstream-without-reviewed`,
+  the reverse. Their records stand in for Corpus records with source `tst`, which may
+  name an Upstream record or not, so every Content ID still uses `tst` and their upstream
+  keys use `TST`; the keys and hashes are invented. A record whose Content ID has a
+  Corpus source or the project-authored source (mm5e) is tested from a temp directory
+  instead (`crates/mm-cli/tests/validate_packs.rs`).
 - `assumptions/`: Assumption Set files (`mm-cli evaluate --assumptions`). `hand-count`
   is the target of the CLI tests' hand count for `warrior-1` (AC 16, 6 HP), with an
   Adventuring Day Model other than the default.

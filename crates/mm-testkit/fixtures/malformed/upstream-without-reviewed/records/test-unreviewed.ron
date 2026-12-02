@@ -1,0 +1,12 @@
+// fixture: synthetic
+// A feat standing in for one imported from the Corpus. Its key and hash are invented.
+[
+    Feat((
+        id: "2024:feat/test-unreviewed|tst",
+        name: "Test Unreviewed",
+        upstream: Some((
+            key: "Test Unreviewed|TST",
+            hash: "2222222222222222222222222222222222222222222222222222222222222222",
+        )),
+    )),
+]
