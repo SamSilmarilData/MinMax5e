@@ -12,12 +12,12 @@
 //!   against the lock.
 //! - [`Rulesets`]: `rulesets.toml`, the source allowlist and the class scope (ADR-0030).
 //! - [`import`]: the locked files through a [`Fetcher`] → the 2024 records, each with
-//!   its Upstream record's key and hash, and the [`Report`] of what was left out. Which
-//!   records are kept is the `select` module's doc; what each kind reads, the `derive`
-//!   module's; the canonical form hashed, the `canonical` module's.
+//!   its Upstream record's key and hash, and the [`Report`] of what was left out. Each
+//!   record's `_versions` is resolved first, into records of their own (the `versions`
+//!   module). Which records are kept is the `select` module's doc; what each kind reads,
+//!   the `derive` module's; the canonical form hashed, the `canonical` module's.
 //!
-//! Not yet: `_versions` (#158), the Legacy-compatible list (#159), the manifest and
-//! staleness report (#160).
+//! Not yet: the Legacy-compatible list (#159), the manifest and staleness report (#160).
 
 mod canonical;
 mod derive;
@@ -25,6 +25,7 @@ mod fetch;
 mod lock;
 mod rulesets;
 mod select;
+mod versions;
 
 use mm_core::records::Record;
 
@@ -78,7 +79,7 @@ pub fn import(
             path: file.path.clone(),
             source,
         })?;
-        gathered.add(json);
+        gathered.add(json)?;
     }
     let (selected, report) = select::select(gathered, rulesets)?;
     Ok(Import {

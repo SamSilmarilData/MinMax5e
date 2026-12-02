@@ -1,5 +1,6 @@
 //! `mm-cli lock`, `fetch` and `import` as processes on the synthetic corpus (spec #150's
-//! seam, #156): the imported corpus solves exactly as the hand-written fixture pack.
+//! seam, #156): the imported corpus, on the content the hand-written fixture pack has, solves
+//! exactly as that pack.
 //!
 //! Each test's cache is `MINMAX5E_CACHE` in its own directory under the system temp
 //! directory, outside the repository, and its lock is generated there: a `.toml` under
@@ -140,6 +141,7 @@ fn the_imported_corpus_solves_exactly_as_the_fixture_pack() {
     stdout_of(&scratch.fetch(&v1()));
     let pack = pack_dir(&stdout_of(&scratch.import()));
     let encodings = fixtures::dir().join("corpus").join("v1-encodings");
+    let (pack, encodings) = covered_by_fixture_pack(&scratch, &pack, &encodings);
 
     // The fixture pack's run is the one `solve.rs` snapshots (`solve__l8-sustained-ac17`
     // and its counters): the whole output, results and counters, must match it.
@@ -170,6 +172,16 @@ fn the_imported_records_are_the_fixture_packs_each_with_its_upstream_record() {
     scratch.lock_folder(&v1());
     stdout_of(&scratch.fetch(&v1()));
     let mut imported = records_in(&pack_dir(&stdout_of(&scratch.import())).join("records"));
+    let fixture_ids = fixture_pack_ids();
+    let (mut imported, beyond): (Vec<Record>, Vec<Record>) =
+        (imported.drain(..)).partition(|r| fixture_ids.contains(r.id().as_str()));
+    let beyond: Vec<&str> = beyond.iter().map(|r| r.id().as_str()).collect();
+    let mut versions: Vec<&str> = VERSIONS.iter().map(|(id, _)| *id).collect();
+    versions.sort_unstable();
+    assert_eq!(
+        beyond, versions,
+        "only `_versions`' records go beyond the fixture pack"
+    );
     let keys: Vec<String> = (imported.iter())
         .map(|r| r.upstream().expect("an Upstream record").key.to_string())
         .collect();
@@ -218,7 +230,7 @@ fn the_imported_records_validate_with_the_corpus_encodings() {
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 19 of 19 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 28 of 28 in-scope records encoded"),
         "{stdout}"
     );
 }
@@ -336,6 +348,253 @@ fn imported_ids(stdout: &str) -> Vec<String> {
     (records_in(&pack_dir(stdout).join("records")).iter())
         .map(|r| r.id().to_string())
         .collect()
+}
+
+// `_versions` (#158): XPHB's lineages and per-list feats, as the synthetic corpus's Test
+// Sylvan (`_mod` versions, after the Elf), Test Wyrmkin (`_abstract` with
+// `_implementations` and `_variables`, after the Dragonborn) and Test Magic Adept (after
+// Magic Initiate).
+
+/// The Content IDs and keys of the records `_versions` adds to `v1`, each after its base.
+const VERSIONS: [(&str, &str); 9] = [
+    ("2024:species/test-sylvan|tst", "Test Sylvan|TST"),
+    (
+        "2024:species/test-sylvan-dusk-lineage|tst",
+        "Test Sylvan; Dusk Lineage|TST",
+    ),
+    (
+        "2024:species/test-sylvan-grove-lineage|tst",
+        "Test Sylvan; Grove Lineage|TST",
+    ),
+    ("2024:species/test-wyrmkin|tst", "Test Wyrmkin|TST"),
+    (
+        "2024:species/test-wyrmkin-ember|tst",
+        "Test Wyrmkin; Ember|TST",
+    ),
+    (
+        "2024:species/test-wyrmkin-frost|tst",
+        "Test Wyrmkin; Frost|TST",
+    ),
+    ("2024:feat/test-magic-adept|tst", "Test Magic Adept|TST"),
+    (
+        "2024:feat/test-magic-adept-crusader|tst",
+        "Test Magic Adept; Crusader|TST",
+    ),
+    (
+        "2024:feat/test-magic-adept-warrior|tst",
+        "Test Magic Adept; Warrior|TST",
+    ),
+];
+
+#[test]
+fn each_version_is_imported_as_a_record_with_its_own_content_id_and_key() {
+    let scratch = Scratch::new("versions");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let stdout = stdout_of(&scratch.import());
+    for (id, key) in VERSIONS {
+        assert!(stdout.contains(&format!("  {id}  {key}\n")), "{stdout}");
+    }
+}
+
+/// Test Wyrmkin as `v1` resolves it, written out by hand: the base without its
+/// `_versions`, and each implementation with the `_mod` applied and its variables filled.
+const WYRMKIN_FLAT: &str = r#"{
+  "_fixture": "synthetic",
+  "race": [
+    {
+      "name": "Test Wyrmkin", "source": "TST", "page": 9, "edition": "one",
+      "size": ["M"], "speed": 30,
+      "entries": [
+        "Descendants of dragons, marked by their scales.",
+        {"type": "entries", "name": "Wyrm Ancestry",
+         "entries": ["An ancestor's kind sets the damage type of the traits below."]},
+        {"type": "entries", "name": "Breath Weapon",
+         "entries": ["Exhale a blast of the ancestry's damage type."]},
+        {"type": "entries", "name": "Damage Resistance",
+         "entries": ["Resistant to the ancestry's damage type."]}
+      ]
+    },
+    {
+      "name": "Test Wyrmkin; Ember", "source": "TST", "page": 9, "edition": "one",
+      "size": ["M"], "speed": 30, "resist": ["fire"],
+      "entries": [
+        "Descendants of dragons, marked by their scales.",
+        {"type": "entries", "name": "Breath Weapon",
+         "entries": ["Exhale a blast of fire damage."]},
+        {"type": "entries", "name": "Damage Resistance",
+         "entries": ["Resistant to fire damage."]}
+      ]
+    },
+    {
+      "name": "Test Wyrmkin; Frost", "source": "TST", "page": 9, "edition": "one",
+      "size": ["M"], "speed": 30, "resist": ["cold"],
+      "entries": [
+        "Descendants of dragons, marked by their scales.",
+        {"type": "entries", "name": "Breath Weapon",
+         "entries": ["Exhale a blast of cold damage."]},
+        {"type": "entries", "name": "Damage Resistance",
+         "entries": ["Resistant to cold damage."]}
+      ]
+    }
+  ]
+}
+"#;
+
+/// Each species `import` wrote under `pack`: its Content ID, and its Upstream record's
+/// key and hash.
+fn species_upstream(pack: &Path) -> Vec<(String, String)> {
+    (records_in(&pack.join("records")).iter())
+        .filter(|r| r.id().kind() == "species")
+        .map(|r| {
+            let upstream = r.upstream().expect("an Upstream record");
+            (
+                r.id().to_string(),
+                format!("{} {}", upstream.key, upstream.hash),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_version_is_hashed_after_resolution_as_if_written_out_flat() {
+    let scratch = Scratch::new("versions-flat");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let versioned = species_upstream(&pack_dir(&stdout_of(&scratch.import())));
+
+    let flat = Scratch::new("versions-flat-written");
+    let corpus = flat.root.join("corpus");
+    copy_tree(&v1(), &corpus);
+    fs::write(corpus.join("data").join("races.json"), WYRMKIN_FLAT).expect("races.json");
+    flat.lock_folder(&corpus);
+    stdout_of(&flat.fetch(&corpus));
+    let written = species_upstream(&pack_dir(&stdout_of(&flat.import())));
+
+    assert_eq!(written.len(), 3, "{written:?}");
+    for record in &written {
+        assert!(versioned.contains(record), "{record:?} in {versioned:?}");
+    }
+    let hashes: std::collections::BTreeSet<&str> = (versioned.iter())
+        .filter_map(|(_, upstream)| upstream.rsplit(' ').next())
+        .collect();
+    assert_eq!(hashes.len(), versioned.len(), "every species hashes apart");
+}
+
+#[test]
+fn a_solve_requiring_a_version_names_it_in_the_winning_build() {
+    let scratch = Scratch::new("versions-solve");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let pack = pack_dir(&stdout_of(&scratch.import()));
+    let encodings = fixtures::dir().join("corpus").join("v1-encodings");
+    // The headline Query's assumptions for a level-4 warrior, whose feat slot at 4 takes
+    // an Origin feat.
+    let query = scratch.root.join("query.ron");
+    fs::write(
+        &query,
+        r#"(
+    level: 4,
+    class: Some("2024:class/test-warrior|tst"),
+    require: ["2024:species/test-wyrmkin-ember|tst", "2024:feat/test-magic-adept-crusader|tst"],
+    base_arrays: Given([(str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10)]),
+    mode: Sustained,
+    assumptions: (
+        encounter_profile: (target_ac: 17, target_hp: 146),
+        adventuring_day: (encounters: 4, rounds_per_encounter: 3, short_rests_after: [2]),
+        nova_rounds: 2,
+    ),
+)
+"#,
+    )
+    .expect("a Query file");
+    let output = Command::new(env!("CARGO_BIN_EXE_mm-cli"))
+        .arg("solve")
+        .arg(&query)
+        .args(["--format", "ron", "--pack-dir"])
+        .arg(&pack)
+        .arg("--pack-dir")
+        .arg(&encodings)
+        .output()
+        .expect("mm-cli runs");
+    let stdout = stdout_of(&output);
+    // The first Build listed, before its rows of alternatives, is the winning one.
+    let winner = stdout.split("rows:").next().unwrap_or_default();
+    assert!(
+        winner.contains("species: \"2024:species/test-wyrmkin-ember|tst\""),
+        "{stdout}"
+    );
+    assert!(
+        winner.contains("\"2024:feat/test-magic-adept-crusader|tst\""),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn a_version_that_cannot_be_resolved_fails_the_import_naming_its_record() {
+    let scratch = Scratch::new("versions-unresolved");
+    let corpus = scratch.root.join("corpus");
+    copy_tree(&v1(), &corpus);
+    let races = corpus.join("data").join("races.json");
+    let text = fs::read_to_string(&races).expect("races.json");
+    // The base's entry the lineages' `replaceArr` replaces is renamed.
+    let edited = text.replace(
+        "\"name\": \"Sylvan Lineage\"",
+        "\"name\": \"Sylvan Heritage\"",
+    );
+    assert_ne!(edited, text, "the edit applies");
+    fs::write(&races, edited).expect("races.json");
+    scratch.lock_folder(&corpus);
+    stdout_of(&scratch.fetch(&corpus));
+
+    let stderr = stderr_of_failure(&scratch.import());
+    assert!(stderr.contains("Test Sylvan; Dusk Lineage|TST"), "{stderr}");
+    assert!(stderr.contains("replaceArr"), "{stderr}");
+    assert!(
+        !stderr.contains("Sylvan Lineage\""),
+        "names no Corpus text: {stderr}"
+    );
+}
+
+/// The Content IDs of the fixture pack's records.
+fn fixture_pack_ids() -> std::collections::BTreeSet<String> {
+    (records_in(&fixtures::dir().join("pack").join("records")).iter())
+        .map(|r| r.id().to_string())
+        .collect()
+}
+
+/// The content of the imported `pack` and of `encodings` that the fixture pack has too
+/// (I1's equivalence, #158), as a pack and an encodings directory in the scratch one:
+/// the records with its Content IDs, and the encodings of those records and the Rulings.
+fn covered_by_fixture_pack(scratch: &Scratch, pack: &Path, encodings: &Path) -> (PathBuf, PathBuf) {
+    let ids = fixture_pack_ids();
+    let covered = scratch.root.join("covered");
+    let records: Vec<Record> = (records_in(&pack.join("records")).into_iter())
+        .filter(|r| ids.contains(r.id().as_str()))
+        .collect();
+    let records_dir = covered.join("pack").join("records");
+    fs::create_dir_all(&records_dir).expect("a records directory");
+    let text = ron::ser::to_string_pretty(&records, ron::ser::PrettyConfig::default())
+        .expect("records serialise");
+    fs::write(records_dir.join("records.ron"), text).expect("a records file");
+
+    let covered_encodings = covered.join("encodings");
+    copy_tree(encodings, &covered_encodings);
+    for entry in fs::read_dir(&covered_encodings).expect("an encodings directory") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            continue;
+        }
+        // An encoding names its record first: its first quoted Content ID.
+        let text = fs::read_to_string(&path).expect("an encoding");
+        let id = (text.split_once("\"2024:"))
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(id, _)| format!("2024:{id}"));
+        if id.is_some_and(|id| !ids.contains(&id)) {
+            fs::remove_file(&path).expect("an encoding removed");
+        }
+    }
+    (covered.join("pack"), covered_encodings)
 }
 
 #[test]

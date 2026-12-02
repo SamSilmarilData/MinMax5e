@@ -41,6 +41,176 @@
 			"entries": [
 				"Once a turn, a hit deals radiant damage equal to the proficiency bonus."
 			]
+		},
+		{
+			"name": "Test Sylvan",
+			"source": "TST",
+			"page": 9,
+			"edition": "one",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"darkvision": 60,
+			"entries": [
+				"Long-lived people of the old forests.",
+				{
+					"type": "entries",
+					"name": "Sylvan Lineage",
+					"entries": [
+						"A lineage chosen at creation grants one more trait."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Keen Senses",
+					"entries": [
+						"Skilled at noticing what others miss."
+					]
+				}
+			],
+			"_versions": [
+				{
+					"name": "Test Sylvan; Dusk Lineage",
+					"source": "TST",
+					"darkvision": 120,
+					"_mod": {
+						"entries": {
+							"mode": "replaceArr",
+							"replace": "Sylvan Lineage",
+							"items": {
+								"type": "entries",
+								"name": "Dusk Lineage",
+								"entries": [
+									"Sight in darkness reaches twice as far."
+								]
+							}
+						}
+					}
+				},
+				{
+					"name": "Test Sylvan; Grove Lineage",
+					"source": "TST",
+					"speed": 35,
+					"_mod": {
+						"entries": [
+							{
+								"mode": "replaceArr",
+								"replace": "Sylvan Lineage",
+								"items": {
+									"type": "entries",
+									"name": "Grove Lineage",
+									"entries": [
+										"Moves faster through the trees."
+									]
+								}
+							},
+							{
+								"mode": "appendArr",
+								"items": {
+									"type": "entries",
+									"name": "Grove Step",
+									"entries": [
+										"Difficult terrain of plants costs no extra movement."
+									]
+								}
+							}
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Test Wyrmkin",
+			"source": "TST",
+			"page": 9,
+			"edition": "one",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Descendants of dragons, marked by their scales.",
+				{
+					"type": "entries",
+					"name": "Wyrm Ancestry",
+					"entries": [
+						"An ancestor's kind sets the damage type of the traits below."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Breath Weapon",
+					"entries": [
+						"Exhale a blast of the ancestry's damage type."
+					]
+				},
+				{
+					"type": "entries",
+					"name": "Damage Resistance",
+					"entries": [
+						"Resistant to the ancestry's damage type."
+					]
+				}
+			],
+			"_versions": [
+				{
+					"_abstract": {
+						"name": "Test Wyrmkin; {{color}}",
+						"source": "TST",
+						"_mod": {
+							"entries": [
+								{
+									"mode": "removeArr",
+									"names": "Wyrm Ancestry"
+								},
+								{
+									"mode": "replaceArr",
+									"replace": "Breath Weapon",
+									"items": {
+										"type": "entries",
+										"name": "Breath Weapon",
+										"entries": [
+											"Exhale a blast of {{damageType}} damage."
+										]
+									}
+								},
+								{
+									"mode": "replaceArr",
+									"replace": "Damage Resistance",
+									"items": {
+										"type": "entries",
+										"name": "Damage Resistance",
+										"entries": [
+											"Resistant to {{damageType}} damage."
+										]
+									}
+								}
+							]
+						}
+					},
+					"_implementations": [
+						{
+							"_variables": {
+								"color": "Ember",
+								"damageType": "fire"
+							},
+							"resist": [
+								"fire"
+							]
+						},
+						{
+							"_variables": {
+								"color": "Frost",
+								"damageType": "cold"
+							},
+							"resist": [
+								"cold"
+							]
+						}
+					]
+				}
+			]
 		}
 	]
 }

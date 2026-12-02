@@ -291,7 +291,6 @@ const EVERY_KIND_KEYS: &[&str] = &[
     "hasFluffImages",
     "fluff",
     "_copy",
-    "_versions",
 ];
 
 /// A class's own keys.

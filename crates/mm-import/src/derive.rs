@@ -36,6 +36,7 @@ use serde_json::{Map, Value};
 use crate::ImportError;
 use crate::canonical::record_hash;
 use crate::rulesets::{RULESET_2024, Rulesets};
+use crate::versions;
 
 /// Every record of the kinds the import reads, gathered from all the Corpus files.
 #[derive(Debug, Default)]
@@ -52,17 +53,24 @@ pub struct Gathered {
 }
 
 impl Gathered {
-    /// Adds a Corpus file's records. Keys the import does not read, such as `_meta`, the
-    /// fixtures' `_fixture` marker or `itemProperty`, are skipped.
-    pub fn add(&mut self, file: Map<String, Value>) {
+    /// Adds a Corpus file's records, each with its `_versions` resolved (the `versions`
+    /// module). Keys the import does not read, such as `_meta`, the fixtures' `_fixture`
+    /// marker or `itemProperty`, are skipped.
+    ///
+    /// # Errors
+    /// If a record's `_versions` cannot be resolved.
+    pub fn add(&mut self, file: Map<String, Value>) -> Result<(), ImportError> {
         for (key, value) in file {
             let Value::Array(records) = value else {
                 continue;
             };
             if let Some((_, list)) = self.lists_mut().into_iter().find(|(kind, _)| *kind == key) {
-                list.extend(records);
+                for record in records {
+                    list.extend(versions::resolve(record)?);
+                }
             }
         }
+        Ok(())
     }
 
     /// Each list, with the 5e.tools key its records are gathered from.

@@ -2,12 +2,12 @@
 source: crates/mm-cli/tests/import.rs
 expression: scratch.redact(&stdout)
 ---
-Imported lock 8ff6d3568eeddb88: 22 record(s) for Ruleset 2024
+Imported lock 239a84795bbfe9de: 31 record(s) for Ruleset 2024
      2 class
      4 subclass
-     3 species
+     9 species
      1 background
-     7 feat
+    10 feat
      2 mastery-property
      3 item
 Ruleset 2014, read and not written: 2 record(s)
@@ -24,7 +24,7 @@ Out of the class scope: 2 record(s)
      1 subclass
 Drift, keys not recognised: 1 record(s)
      1 class.tstDrift
-Pack: [scratch]/cache/packs/8ff6d3568eeddb88/2024
+Pack: [scratch]/cache/packs/239a84795bbfe9de/2024
   2024:class/test-crusader|tst  Test Crusader|TST
   2024:class/test-warrior|tst  Test Warrior|TST
   2024:subclass/test-crusader/test-ancients|tst  Test Ancients|Test Crusader|TST|TST
@@ -34,6 +34,12 @@ Pack: [scratch]/cache/packs/8ff6d3568eeddb88/2024
   2024:species/test-folk|tst  Test Folk|TST
   2024:species/test-kin|tst  Test Kin|TST
   2024:species/test-starborn|tst  Test Starborn|TST
+  2024:species/test-sylvan-dusk-lineage|tst  Test Sylvan; Dusk Lineage|TST
+  2024:species/test-sylvan-grove-lineage|tst  Test Sylvan; Grove Lineage|TST
+  2024:species/test-sylvan|tst  Test Sylvan|TST
+  2024:species/test-wyrmkin-ember|tst  Test Wyrmkin; Ember|TST
+  2024:species/test-wyrmkin-frost|tst  Test Wyrmkin; Frost|TST
+  2024:species/test-wyrmkin|tst  Test Wyrmkin|TST
   2024:background/test-drillhand|tst  Test Drillhand|TST
   2024:feat/test-athlete|tst  Test Athlete|TST
   2024:feat/test-duelist|tst  Test Duelist|TST
@@ -41,6 +47,9 @@ Pack: [scratch]/cache/packs/8ff6d3568eeddb88/2024
   2024:feat/test-great-style|tst  Test Great Style|TST
   2024:feat/test-heavy-hitter|tst  Test Heavy Hitter|TST
   2024:feat/test-heavy-striker|tst  Test Heavy Striker|TST
+  2024:feat/test-magic-adept-crusader|tst  Test Magic Adept; Crusader|TST
+  2024:feat/test-magic-adept-warrior|tst  Test Magic Adept; Warrior|TST
+  2024:feat/test-magic-adept|tst  Test Magic Adept|TST
   2024:feat/test-steady|tst  Test Steady|TST
   2024:mastery-property/test-graze|tst  Test Graze|TST
   2024:mastery-property/test-vex|tst  Test Vex|TST

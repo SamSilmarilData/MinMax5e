@@ -1,0 +1,10 @@
+// fixture: synthetic
+// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
+// A species after the Dragonborn, whose ancestries are `_abstract` implementations; the
+// base, which 5e.tools also lists. Its Breath Weapon is an action the DSL does not
+// model yet.
+Species((
+    id: "2024:species/test-wyrmkin|tst",
+    reviewed: Some("bd15574e65882e17ba9f587974d0218eb283543a87d95af49103f346751d7c7f"),
+    features: [],
+))
