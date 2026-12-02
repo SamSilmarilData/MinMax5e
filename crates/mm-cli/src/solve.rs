@@ -49,8 +49,8 @@ use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use mm_core::query::Mode;
 use mm_core::{
-    Ability, AbilityScores, AdvantageState, AssumptionSet, ContentId, EncounterProfile, Level,
-    Query, Resistance, RulingSet,
+    Ability, AbilityScores, AdvantageState, AssumptionSet, BaseArrays, ContentId, EncounterProfile,
+    Level, Query, Resistance, RulingSet,
 };
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::{Alternatives, OriginAndFeats, OriginChange};
@@ -317,7 +317,7 @@ fn defaults(level: Level, ac: Option<i32>, hp: Option<NonZeroU32>) -> Query {
         class: None,
         require: Vec::new(),
         forbid: Vec::new(),
-        base_arrays: DEFAULT_BASE_ARRAYS.to_vec(),
+        base_arrays: BaseArrays::Given(DEFAULT_BASE_ARRAYS.to_vec()),
         mode: Mode::Sustained,
         assumptions,
         advantage: AdvantageState::Normal,

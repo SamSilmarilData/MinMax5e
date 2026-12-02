@@ -165,8 +165,7 @@ fn starts<R: Ruleset>(
     slots: &[FeatSlot],
     feats: &[&FeatRecord],
 ) -> Table<Start, (ContentId, ContentId)> {
-    let base_arrays: BTreeSet<AbilityScores> =
-        projector.query().base_arrays.iter().copied().collect();
+    let base_arrays = projector.query().base_arrays.expand();
     let mut table = Table::new();
     for background in pack
         .features_defs::<kind::Background>()

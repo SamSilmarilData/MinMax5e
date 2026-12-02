@@ -284,10 +284,14 @@ fn a_feat_is_taken_once_and_the_origin_feat_not_again() {
 fn no_increase_takes_a_score_past_20() {
     // From Str 18, the background's +2 and two half-feats' +1s would make 22.
     let query = Query {
-        base_arrays: vec![mm_core::AbilityScores {
+        base_arrays: mm_core::BaseArrays::Given(vec![mm_core::AbilityScores {
             str: 18,
-            ..fixtures::query("l8-sustained-ac17").base_arrays[0]
-        }],
+            dex: 13,
+            con: 14,
+            int: 8,
+            wis: 12,
+            cha: 10,
+        }]),
         ..warriors_at(8)
     };
     let builds = brute_force::builds(&fixtures::pack::<Rules2024>(), &query);

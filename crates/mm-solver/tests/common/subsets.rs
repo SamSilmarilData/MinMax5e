@@ -3,7 +3,7 @@
 
 use mm_core::kind;
 use mm_core::query::Mode;
-use mm_core::{AbilityScores, ContentId, Query};
+use mm_core::{AbilityScores, BaseArrays, ContentId, Query};
 use mm_load::Pack;
 use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
@@ -75,7 +75,7 @@ pub fn queries_on_subsets() -> impl Strategy<Value = (Query, usize)> {
             query.level = crate::common::level(level);
             query.forbid = forbid;
             query.require = require;
-            query.base_arrays = base_arrays;
+            query.base_arrays = BaseArrays::Given(base_arrays);
             query.mode = mode;
             query.assumptions.encounter_profile.target_ac = ac;
             (compilable(query), top)

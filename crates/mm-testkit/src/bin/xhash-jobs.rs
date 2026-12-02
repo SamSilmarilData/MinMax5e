@@ -21,7 +21,9 @@ use std::num::NonZeroU32;
 use std::process::ExitCode;
 
 use mm_core::query::Mode;
-use mm_core::{AdvantageState, AssumptionSet, Build, Level, Query, Resistance, Ruleset, RulingSet};
+use mm_core::{
+    AdvantageState, AssumptionSet, BaseArrays, Build, Level, Query, Resistance, Ruleset, RulingSet,
+};
 use mm_dice::LANE_ACS;
 use mm_rules_2024::Rules2024;
 use mm_solver::lattice::Entry;
@@ -130,7 +132,7 @@ fn screen<R: Ruleset>(
             class: None,
             require: Vec::new(),
             forbid: Vec::new(),
-            base_arrays: vec![build.abilities],
+            base_arrays: BaseArrays::Given(vec![build.abilities]),
             mode,
             assumptions: assumptions.clone(),
             advantage: AdvantageState::Normal,

@@ -13,9 +13,10 @@
 //! - a subclass of that class if the level reaches the class's `subclass_level`, and none
 //!   otherwise;
 //! - any species, and any background with an Origin feat, taking that feat;
-//! - abilities from one of the Query's base arrays, plus the background's increases (+2 to
-//!   one of its abilities and +1 to another, or +1 to each of three), plus the increase
-//!   each half-feat taken chooses;
+//! - abilities from one of the Base arrays the Query's variant makes (point buy, the
+//!   standard array, or the arrays it gives: [`mm_core::BaseArrays::expand`]), plus the
+//!   background's increases (+2 to one of its abilities and +1 to another, or +1 to each
+//!   of three), plus the increase each half-feat taken chooses;
 //! - one feat in each of the class's feat slots up to the level, of a category the slot
 //!   takes, whose prerequisite holds when its slot is reached (character level, and an
 //!   ability score as the increases so far leave it), and not one the character already
@@ -120,13 +121,14 @@ fn picks_for<R: Ruleset>(pack: &Pack<R>, query: &Query, class: &ClassRecord) -> 
         .iter()
         .filter(|slot| slot.level <= u8::from(query.level))
         .collect();
+    let base_arrays = query.base_arrays.expand();
     let mut out = Vec::new();
     for background in pack.features_defs::<kind::Background>() {
         let background = &background.record;
         let Some(origin_feat) = &background.feat else {
             continue;
         };
-        for base in &query.base_arrays {
+        for base in &base_arrays {
             for scores in background_increases(background, *base) {
                 let mut choices = Vec::new();
                 let mut path = Path {
