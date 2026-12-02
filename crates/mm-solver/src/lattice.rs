@@ -353,10 +353,8 @@ pub fn lattice<R: Ruleset>(
     let mut arrays = query.base_arrays.expand();
     let arrays_generated = arrays.len();
     if let Some(k) = k {
-        let read = crate::base_arrays::read_abilities(pack);
         let slot_lists = classes.keys().map(|key| projector.slot_list(key.slots));
-        let headroom = crate::base_arrays::str_headroom(pack, slot_lists);
-        arrays = crate::base_arrays::skyband(arrays, &read, k, headroom);
+        arrays = crate::base_arrays::skyband(pack, arrays, slot_lists, k);
     }
     let mut origins_by_slots = BTreeMap::new();
     let mut kits = Kits::new();

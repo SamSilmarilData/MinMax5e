@@ -67,7 +67,7 @@ const BACKGROUND_MOST: i32 = 2;
 
 /// Every ability `pack` reads, sorted and each once: Str, which compile reads, and each a
 /// feat prerequisite names.
-pub(crate) fn read_abilities<R: Ruleset>(pack: &Pack<R>) -> Vec<Ability> {
+fn read_abilities<R: Ruleset>(pack: &Pack<R>) -> Vec<Ability> {
     let named = pack
         .features_defs::<kind::Feat>()
         .iter()
@@ -79,23 +79,32 @@ pub(crate) fn read_abilities<R: Ruleset>(pack: &Pack<R>) -> Vec<Ability> {
     read
 }
 
-/// The most the background and the feats of any of `slot_lists` can raise Str: the
-/// headroom over which a dominator's Str must keep the higher modifier.
-pub(crate) fn str_headroom<'s, R: Ruleset>(
+/// The Base arrays of `arrays` (sorted, each once) that the K-skyband keeps on `pack`,
+/// for Builds whose feats fill one of `slot_lists`. Sorted.
+pub(crate) fn skyband<'s, R: Ruleset>(
     pack: &Pack<R>,
+    arrays: Vec<AbilityScores>,
     slot_lists: impl IntoIterator<Item = &'s [FeatSlot]>,
-) -> i32 {
+    k: usize,
+) -> Vec<AbilityScores> {
     let feats: Vec<&FeatRecord> = pack
         .features_defs::<kind::Feat>()
         .iter()
         .map(|def| &def.record)
         .collect();
+    // The most the background and the feats can raise Str: the headroom over which a
+    // dominator's Str must keep the higher modifier.
     let feats_most = slot_lists
         .into_iter()
         .map(|slots| crate::origin::str_headroom(slots, &feats))
         .max()
         .unwrap_or(0);
-    BACKGROUND_MOST + feats_most
+    keep(
+        arrays,
+        &read_abilities(pack),
+        k,
+        BACKGROUND_MOST + feats_most,
+    )
 }
 
 /// `scores` on the abilities `read`, every other score 0.
@@ -126,7 +135,7 @@ fn at_least_besides_str(high: &AbilityScores, low: &AbilityScores) -> bool {
 /// The Base arrays of `arrays` (sorted, each once) that the K-skyband keeps on the
 /// abilities `read`, with `headroom` the most Str can still rise (the module doc says
 /// which). Sorted.
-pub(crate) fn skyband(
+fn keep(
     arrays: Vec<AbilityScores>,
     read: &[Ability],
     k: usize,
