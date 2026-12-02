@@ -1,0 +1,19 @@
+{
+	"_fixture": "synthetic",
+	"class": [
+		{
+			"name": "Test Warrior",
+			"source": "TST",
+			"page": 1,
+			"edition": "one",
+			"classFeatures": []
+		},
+		{
+			"name": "Test Warrior",
+			"source": "TSTB",
+			"page": 1,
+			"edition": "one",
+			"classFeatures": []
+		}
+	]
+}

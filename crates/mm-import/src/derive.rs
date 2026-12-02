@@ -18,8 +18,10 @@
 //! - `baseitem` with `weapon: true`: `dmg1`, the Heavy, Light and Two-Handed properties
 //!   (the others are not modelled yet, `mm_core::records::WeaponProperty`), `mastery`.
 //!
-//! Records from a source the allowlist does not map to 2024 are left out. References
-//! compare case-insensitively. Errors name the record's key, never its text.
+//! It runs on the records the `select` module kept; records from a source the allowlist
+//! does not map to 2024 are left out here too. A background's feat and a weapon's mastery
+//! resolve to the kept record whose key they name, compared case-insensitively. Errors
+//! name the record's key, never its text.
 
 use std::collections::BTreeSet;
 
@@ -38,15 +40,15 @@ use crate::rulesets::{RULESET_2024, Rulesets};
 /// Every record of the kinds the import reads, gathered from all the Corpus files.
 #[derive(Debug, Default)]
 pub struct Gathered {
-    class: Vec<Value>,
-    subclass: Vec<Value>,
-    class_feature: Vec<Value>,
-    subclass_feature: Vec<Value>,
-    race: Vec<Value>,
-    background: Vec<Value>,
-    feat: Vec<Value>,
-    baseitem: Vec<Value>,
-    item_mastery: Vec<Value>,
+    pub(crate) class: Vec<Value>,
+    pub(crate) subclass: Vec<Value>,
+    pub(crate) class_feature: Vec<Value>,
+    pub(crate) subclass_feature: Vec<Value>,
+    pub(crate) race: Vec<Value>,
+    pub(crate) background: Vec<Value>,
+    pub(crate) feat: Vec<Value>,
+    pub(crate) baseitem: Vec<Value>,
+    pub(crate) item_mastery: Vec<Value>,
 }
 
 impl Gathered {
@@ -57,25 +59,33 @@ impl Gathered {
             let Value::Array(records) = value else {
                 continue;
             };
-            let list = match key.as_str() {
-                "class" => &mut self.class,
-                "subclass" => &mut self.subclass,
-                "classFeature" => &mut self.class_feature,
-                "subclassFeature" => &mut self.subclass_feature,
-                "race" => &mut self.race,
-                "background" => &mut self.background,
-                "feat" => &mut self.feat,
-                "baseitem" => &mut self.baseitem,
-                "itemMastery" => &mut self.item_mastery,
-                _ => continue,
-            };
-            list.extend(records);
+            if let Some((_, list)) = self.lists_mut().into_iter().find(|(kind, _)| *kind == key) {
+                list.extend(records);
+            }
         }
+    }
+
+    /// Each list, with the 5e.tools key its records are gathered from.
+    pub(crate) fn lists_mut(&mut self) -> [(&'static str, &mut Vec<Value>); 9] {
+        [
+            ("class", &mut self.class),
+            ("subclass", &mut self.subclass),
+            ("classFeature", &mut self.class_feature),
+            ("subclassFeature", &mut self.subclass_feature),
+            ("race", &mut self.race),
+            ("background", &mut self.background),
+            ("feat", &mut self.feat),
+            ("baseitem", &mut self.baseitem),
+            ("itemMastery", &mut self.item_mastery),
+        ]
     }
 
     /// The 2024 records, by kind in [`Record`]'s order and by Content ID within a kind.
     pub fn derive(&self, rulesets: &Rulesets) -> Result<Vec<Record>, ImportError> {
-        let cx = Deriver { rulesets };
+        let cx = Deriver {
+            rulesets,
+            gathered: self,
+        };
         let mut records = Vec::new();
         let mut kind = |derived: Vec<Record>| {
             let mut derived = derived;
@@ -221,6 +231,8 @@ impl Upstream<'_> {
 
 struct Deriver<'a> {
     rulesets: &'a Rulesets,
+    /// The records references resolve against.
+    gathered: &'a Gathered,
 }
 
 impl Deriver<'_> {
@@ -244,24 +256,31 @@ impl Deriver<'_> {
         Ok(derived)
     }
 
-    /// The Content ID of the record a `Name|SOURCE` reference names, which must be a
-    /// 2024 one.
+    /// The Content ID of the gathered record of `kind` (`feat` or `mastery-property`)
+    /// whose key a `Name|SOURCE` reference names, compared case-insensitively as 5e.tools'
+    /// references are.
     fn reference(
         &self,
         upstream: &Upstream<'_>,
         kind: &str,
         reference: &str,
     ) -> Result<ContentId, ImportError> {
-        let (name, source) = reference
-            .split_once('|')
-            .filter(|(_, source)| !source.contains('|'))
-            .ok_or_else(|| upstream.error(format!("refers to `{reference}`, not `Name|SOURCE`")))?;
-        if self.rulesets.ruleset(source) != Some(RULESET_2024) {
-            return Err(upstream.error(format!(
-                "refers to `{reference}`, whose source is not a 2024 one"
-            )));
-        }
-        upstream.id(kind, &[name], source)
+        let records = match kind {
+            "feat" => &self.gathered.feat,
+            _ => &self.gathered.item_mastery,
+        };
+        let target = (records.iter())
+            .find(|json| key_of(json).eq_ignore_ascii_case(reference))
+            .ok_or_else(|| {
+                upstream.error(format!(
+                    "refers to `{reference}`, which is no {kind} the import keeps"
+                ))
+            })?;
+        let target = Upstream {
+            json: target,
+            key: reference.to_owned(),
+        };
+        upstream.id(kind, &[target.str("name")?], target.str("source")?)
     }
 
     fn subclass(&self, upstream: &Upstream<'_>, features: &[Value]) -> Result<Record, ImportError> {
@@ -369,7 +388,7 @@ impl Deriver<'_> {
 /// An Upstream record's key, as 5e.tools writes it: `Name|SOURCE`, and a subclass's
 /// `ShortName|ClassName|ClassSource|SOURCE` (research 08 §3.2). Missing parts are left
 /// empty, which [`UpstreamKey::parse`] then refuses, naming the record as best it can.
-fn key_of(json: &Value) -> String {
+pub(crate) fn key_of(json: &Value) -> String {
     let field = |name: &str| json.get(name).and_then(Value::as_str).unwrap_or_default();
     if json.get("shortName").is_some() && json.get("className").is_some() {
         format!(
@@ -386,7 +405,7 @@ fn key_of(json: &Value) -> String {
 
 /// A name as a Content ID slug: lower case, each run of other characters one `-`
 /// (research 08 §5.2).
-fn slug(name: &str) -> String {
+pub(crate) fn slug(name: &str) -> String {
     let mut slug = String::new();
     for c in name.chars() {
         if c.is_ascii_alphanumeric() {

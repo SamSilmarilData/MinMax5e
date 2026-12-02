@@ -10,25 +10,28 @@
 //!   cache directories.
 //! - [`Fetcher`]: the port; [`LockedFile::fetch`] reads one file through it and checks it
 //!   against the lock.
-//! - [`Rulesets`]: `rulesets.toml`, the source allowlist (ADR-0030).
+//! - [`Rulesets`]: `rulesets.toml`, the source allowlist and the class scope (ADR-0030).
 //! - [`import`]: the locked files through a [`Fetcher`] → the 2024 records, each with
-//!   its Upstream record's key and hash. What each kind reads is the `derive` module's doc;
-//!   the canonical form hashed is the `canonical` module's.
+//!   its Upstream record's key and hash, and the [`Report`] of what was left out. Which
+//!   records are kept is the `select` module's doc; what each kind reads, the `derive`
+//!   module's; the canonical form hashed, the `canonical` module's.
 //!
-//! Not yet: `_versions` (#158), the drops, class scope and drift report (#157), the
-//! Legacy-compatible list (#159), the manifest and staleness report (#160).
+//! Not yet: `_versions` (#158), the Legacy-compatible list (#159), the manifest and
+//! staleness report (#160).
 
 mod canonical;
 mod derive;
 mod fetch;
 mod lock;
 mod rulesets;
+mod select;
 
 use mm_core::records::Record;
 
 pub use fetch::{FetchError, Fetcher};
 pub use lock::{Lock, LockError, LockedFile, REPOSITORY, is_corpus_file};
 pub use rulesets::{RULESET_2024, Rulesets, RulesetsError};
+pub use select::{OutOfScope, Report};
 
 /// Why an import failed. Messages name files and Upstream record keys, never Corpus text.
 #[derive(Debug, thiserror::Error)]
@@ -43,6 +46,8 @@ pub enum ImportError {
     },
     #[error("Upstream record {key} {reason}")]
     Record { key: String, reason: String },
+    #[error("rulesets.toml's class scope lists `{key}`, which no 2024 class in the Corpus is")]
+    Scope { key: String },
 }
 
 /// The records an import derived, for the 2024 Rules Pack.
@@ -50,14 +55,17 @@ pub enum ImportError {
 pub struct Import {
     /// By kind in [`Record`]'s order, then by Content ID.
     pub records: Vec<Record>,
+    /// What was left out of the pack, as counts.
+    pub report: Report,
 }
 
 /// Every file `lock` pins, read through `corpus` and checked against the lock, derived
-/// into the 2024 records `rulesets` allows.
+/// into the 2024 records `rulesets` selects.
 ///
 /// # Errors
-/// If a file is missing, does not match the lock or is not JSON, or a record cannot be
-/// derived.
+/// If a file is missing, does not match the lock or is not JSON, the selection fails (an
+/// `edition` disagreeing with its source, a class slug collision, a class scope naming no
+/// class, a `_copy` in 2024 scope), or a record cannot be derived.
 pub fn import(
     lock: &Lock,
     corpus: &impl Fetcher,
@@ -72,8 +80,10 @@ pub fn import(
         })?;
         gathered.add(json);
     }
+    let (selected, report) = select::select(gathered, rulesets)?;
     Ok(Import {
-        records: gathered.derive(rulesets)?,
+        records: selected.derive(rulesets)?,
+        report,
     })
 }
 

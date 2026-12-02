@@ -1,0 +1,30 @@
+{
+	"_fixture": "synthetic",
+	"race": [
+		{
+			"name": "Test Folk",
+			"source": "TST",
+			"page": 5,
+			"edition": "one",
+			"size": [
+				"M"
+			],
+			"speed": 30
+		},
+		{
+			"name": "Test Hillfolk",
+			"source": "TST",
+			"page": 6,
+			"_copy": {
+				"name": "Test Folk",
+				"source": "TST",
+				"_mod": {
+					"entries": {
+						"mode": "appendArr",
+						"items": "At home in the hills."
+					}
+				}
+			}
+		}
+	]
+}

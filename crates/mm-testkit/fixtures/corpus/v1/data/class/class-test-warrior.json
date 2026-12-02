@@ -37,6 +37,27 @@
 				"Ability Score Improvement|Test Warrior|TST|8"
 			],
 			"subclassTitle": "Test Warrior Subclass"
+		},
+		{
+			"name": "Test Warrior",
+			"source": "TSTL",
+			"page": 21,
+			"edition": "classic",
+			"hd": {
+				"number": 1,
+				"faces": 10
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"classFeatures": [
+				{
+					"classFeature": "Test Warrior Archetype|Test Warrior|TSTL|3",
+					"gainSubclassFeature": true
+				}
+			],
+			"subclassTitle": "Test Warrior Archetype"
 		}
 	],
 	"subclass": [
@@ -63,6 +84,35 @@
 			"subclassFeatures": [
 				"Test Spellblade|Test Warrior|TST|Test Spellblade|TST|3"
 			]
+		},
+		{
+			"name": "Test Champion",
+			"shortName": "Test Champion",
+			"source": "TSTL",
+			"className": "Test Warrior",
+			"classSource": "TSTL",
+			"page": 22,
+			"edition": "classic",
+			"subclassFeatures": [
+				"Test Champion|Test Warrior|TSTL|Test Champion|TSTL|3"
+			]
+		},
+		{
+			"name": "Test Champion",
+			"shortName": "Test Champion",
+			"source": "TSTL",
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"_copy": {
+				"name": "Test Champion",
+				"shortName": "Test Champion",
+				"source": "TSTL",
+				"className": "Test Warrior",
+				"classSource": "TSTL",
+				"_preserve": {
+					"page": true
+				}
+			}
 		}
 	],
 	"classFeature": [

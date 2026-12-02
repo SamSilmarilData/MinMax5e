@@ -12,13 +12,14 @@
 //! Output names files, keys, Content IDs and counts, never Corpus text (spec #150, story
 //! 33).
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use mm_import::{Fetcher, Lock, REPOSITORY, RULESET_2024, Rulesets};
+use mm_import::{Fetcher, Lock, REPOSITORY, RULESET_2024, Report, Rulesets};
 
 /// The environment variable that moves the cache.
 const CACHE_VAR: &str = "MINMAX5E_CACHE";
@@ -169,12 +170,64 @@ pub fn import(args: &ImportArgs) -> Result<String> {
     for (kind, count) in kinds {
         let _ = writeln!(out, "  {count:>4} {kind}");
     }
+    write_report(&mut out, &import.report);
     let _ = writeln!(out, "Pack: {}", pack.display());
     for record in &import.records {
         let key = record.upstream().map_or("", |u| u.key.as_str());
         let _ = writeln!(out, "  {}  {key}", record.id());
     }
     Ok(out)
+}
+
+/// What the import left out of the pack (`mm_import::Report`): a heading with a total
+/// for each part, then a count per line. The drift part counts records per unrecognised
+/// key.
+fn write_report(out: &mut String, report: &Report) {
+    fn part<'a>(
+        out: &mut String,
+        heading: &str,
+        lines: impl IntoIterator<Item = (usize, &'a str)>,
+    ) {
+        let lines: Vec<(usize, &str)> = lines.into_iter().collect();
+        let total: usize = lines.iter().map(|(count, _)| count).sum();
+        let _ = writeln!(out, "{heading}: {total} record(s)");
+        for (count, what) in lines {
+            let _ = writeln!(out, "  {count:>4} {what}");
+        }
+    }
+    fn by_name(counts: &BTreeMap<String, usize>) -> impl Iterator<Item = (usize, &str)> {
+        counts.iter().map(|(name, count)| (*count, name.as_str()))
+    }
+    part(
+        out,
+        "Ruleset 2014, read and not written",
+        by_name(&report.ruleset_2014),
+    );
+    part(
+        out,
+        "Ignored, source not in rulesets.toml",
+        by_name(&report.ignored),
+    );
+    let dropped = &report.dropped;
+    part(
+        out,
+        "Dropped",
+        [
+            (
+                dropped.synthetic_copies,
+                "synthetic copy of a subclass on another class",
+            ),
+            (dropped.reskins, "reskinned class"),
+            (dropped.reskin_subclasses, "subclass of a reskinned class"),
+        ],
+    );
+    let scope = &report.out_of_scope;
+    part(
+        out,
+        "Out of the class scope",
+        [(scope.classes, "class"), (scope.subclasses, "subclass")],
+    );
+    part(out, "Drift, keys not recognised", by_name(&report.drift));
 }
 
 fn read_lock(path: &Path) -> Result<Lock> {

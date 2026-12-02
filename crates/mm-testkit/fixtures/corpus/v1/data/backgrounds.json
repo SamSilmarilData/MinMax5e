@@ -52,6 +52,30 @@
 			"entries": [
 				"Years of drill on the parade ground."
 			]
+		},
+		{
+			"name": "Test Wanderer",
+			"source": "TSTU",
+			"page": 1,
+			"ability": [
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"dex",
+								"wis"
+							],
+							"weights": [
+								2,
+								1
+							]
+						}
+					}
+				}
+			],
+			"entries": [
+				"A life on the road, from a book the allowlist does not name."
+			]
 		}
 	]
 }

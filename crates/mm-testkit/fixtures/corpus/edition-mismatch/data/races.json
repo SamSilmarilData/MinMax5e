@@ -1,0 +1,25 @@
+{
+	"_fixture": "synthetic",
+	"race": [
+		{
+			"name": "Test Folk",
+			"source": "TST",
+			"page": 5,
+			"edition": "one",
+			"size": [
+				"M"
+			],
+			"speed": 30
+		},
+		{
+			"name": "Test Elder",
+			"source": "TST",
+			"page": 5,
+			"edition": "classic",
+			"size": [
+				"M"
+			],
+			"speed": 30
+		}
+	]
+}
