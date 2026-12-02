@@ -7,6 +7,8 @@ expression: counters
         kits: 104,
         shapes: 8,
         dropped: 0,
+        arrays_generated: 720,
+        arrays_left: 6,
     ),
     work: (
         screened: 51,

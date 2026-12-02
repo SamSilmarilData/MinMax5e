@@ -150,22 +150,43 @@ fn unpruned_each_fixture_querys_lattice_holds_every_brute_force_build_once_under
     }
 }
 
+/// The headline Query as flags, with every other figure the default.
+const HEADLINE_FLAGS: [&str; 6] = ["--level", "8", "--mode", "sustained", "--ac", "17"];
+
 #[test]
-fn with_no_file_the_flags_and_defaults_make_the_headline_query() {
-    // The headline Query's target HP is the Encounter Baseline's at CR 8, and its base
-    // arrays, day and Nova horizon are the defaults.
-    let from_flags = solve(&[
-        "--level",
-        "8",
-        "--mode",
-        "sustained",
-        "--ac",
-        "17",
+fn with_no_file_the_flags_and_defaults_make_the_headline_query_under_point_buy() {
+    // The headline Query's target HP is the Encounter Baseline's at CR 8, and its day and
+    // Nova horizon are the defaults. Its file gives two arrays; the default is point buy.
+    let mut flags = HEADLINE_FLAGS.to_vec();
+    flags.extend(["--format", "ron"]);
+    let from_flags = solve(&flags);
+    let from_file = solve(&[
+        &query_path("l8-sustained-ac17"),
+        "--base-arrays",
+        "point-buy",
         "--format",
         "ron",
     ]);
-    let from_file = solve(&[&query_path("l8-sustained-ac17"), "--format", "ron"]);
     assert_eq!(stdout_of(&from_flags), stdout_of(&from_file));
+}
+
+#[test]
+fn by_default_a_solve_takes_every_point_buy_array_and_counts_the_skybands_collapse() {
+    // Point buy's 191,587 arrays fall to one for each Str score from 8 to 15: the fixture
+    // pack reads Str alone, so arrays that agree on it make the same kits.
+    let mut flags = HEADLINE_FLAGS.to_vec();
+    flags.extend(["--format", "ron"]);
+    let ron = stdout_of(&solve(&flags));
+    // The shown Builds and their E, as the standard-array test below snapshots them.
+    let shown = ron::ser::to_string_pretty(&solved(&ron).ranked, ron::ser::PrettyConfig::default())
+        .expect("serialises");
+    insta::assert_snapshot!("l8-sustained-ac17-point-buy", shown);
+    let (_, counters) = result_and_counters(&ron);
+    assert!(
+        counters.contains("arrays_generated: 191587,") && counters.contains("arrays_left: 8,"),
+        "{counters}"
+    );
+    insta::assert_snapshot!("l8-sustained-ac17-point-buy-counters", counters);
 }
 
 #[test]
@@ -224,7 +245,9 @@ fn the_text_output_names_the_scope_the_grid_point_the_alternatives_and_the_rulin
          lattice    ",
         " distinct kits, ",
         " Kit Shapes, ",
-        " origin-and-feats rows the skyline dropped\n    screened   ",
+        " origin-and-feats rows the skyline dropped\n    arrays     ",
+        // The file gives two Base arrays, which agree on no score the pack reads.
+        "    arrays     2 Base arrays generated, 2 left after the K-skyband\n    screened   ",
         // ADR-0057's prune ratio: 51 kits evaluated of the Partition's 84.
         "    screened   51 of 84 kits (prune ratio 60.7%), pruned 33, unexplored 0\n",
         "\n    slack      at the Query's grid point, least ",
