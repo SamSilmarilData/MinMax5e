@@ -136,9 +136,11 @@ pub(crate) fn skyband(
     for array in arrays {
         least.entry(on_read(array, read)).or_insert(array);
     }
-    // Step 2: a chain of dominators has as many links as distinct Str scores above the
-    // array's, so an array with fewer than K above it stays without a search.
+    // Step 2: a chain of dominators has at most as many links as there are distinct Str
+    // scores above the array's, so an array with fewer than K above it stays without a
+    // search. At the default pool of 20 that is every array point buy makes.
     let mut strs: Vec<i32> = least.keys().map(|point| point.str).collect();
+    strs.sort_unstable();
     strs.dedup();
     let mut kept: Vec<AbilityScores> = least
         .iter()
