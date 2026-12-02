@@ -167,12 +167,23 @@ pub fn run(root: &Path) -> Result<Outcome> {
 
 /// Prints a reminder when this clone's pre-commit hook is off. CI has no hooks to enable.
 fn warn_if_hook_disabled(root: &Path) -> Result<()> {
-    if std::env::var_os("CI").is_none() && hooks_path(root)?.as_deref() != Some(HOOKS_DIR) {
+    let enabled = hooks_path(root)?.is_some_and(|setting| names_hooks_dir(root, &setting));
+    if std::env::var_os("CI").is_none() && !enabled {
         eprintln!(
             "leak-scan: the pre-commit hook is not enabled in this clone, so commits are not scanned. Enable it with: git config core.hooksPath {HOOKS_DIR}"
         );
     }
     Ok(())
+}
+
+/// Whether a `core.hooksPath` setting names the repository's hooks directory, given as
+/// git takes it: relative to the working tree, or absolute (`/var` and `/private/var` are
+/// one directory on macOS, so an absolute path is compared once both are resolved).
+fn names_hooks_dir(root: &Path, setting: &str) -> bool {
+    let expected = root.join(HOOKS_DIR);
+    let named = root.join(setting);
+    named == expected
+        || matches!((named.canonicalize(), expected.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 /// Reads the staged allowlist into path → allowed checks. Malformed entries are reported
