@@ -116,6 +116,66 @@
 			"entries": [
 				"Hard to bring down, and quick to recover."
 			]
+		},
+		{
+			"name": "Test Magic Adept",
+			"source": "TST",
+			"page": 8,
+			"category": "O",
+			"repeatable": true,
+			"entries": [
+				"A little magic, learned from one class's spell list.",
+				{
+					"type": "entries",
+					"name": "Spell List",
+					"entries": [
+						"Choose the list of one class; the spells below come from it."
+					]
+				}
+			],
+			"_versions": [
+				{
+					"_abstract": {
+						"name": "Test Magic Adept; {{list}}",
+						"source": "TST",
+						"_mod": {
+							"entries": {
+								"mode": "replaceArr",
+								"replace": "Spell List",
+								"items": {
+									"type": "entries",
+									"name": "Spell List",
+									"entries": [
+										"The spells below come from the {{list}} list."
+									]
+								}
+							}
+						}
+					},
+					"_implementations": [
+						{
+							"_variables": {
+								"list": "Crusader"
+							},
+							"additionalSpells": [
+								{
+									"ability": "cha"
+								}
+							]
+						},
+						{
+							"_variables": {
+								"list": "Warrior"
+							},
+							"additionalSpells": [
+								{
+									"ability": "int"
+								}
+							]
+						}
+					]
+				}
+			]
 		}
 	]
 }

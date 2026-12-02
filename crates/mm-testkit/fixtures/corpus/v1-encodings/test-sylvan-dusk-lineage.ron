@@ -1,0 +1,8 @@
+// fixture: synthetic
+// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
+// A `_mod` version, after the Elf's Drow Lineage: longer darkvision, no combat effect.
+Species((
+    id: "2024:species/test-sylvan-dusk-lineage|tst",
+    reviewed: Some("d582cf7d75ac044c7bcb80372c120dab64409b3057d2520743d6ef9c7b5f6ac2"),
+    features: [],
+))

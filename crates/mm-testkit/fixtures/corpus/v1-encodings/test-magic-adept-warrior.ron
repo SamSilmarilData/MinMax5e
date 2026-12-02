@@ -1,0 +1,8 @@
+// fixture: synthetic
+// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
+// An implementation, after Magic Initiate's Wizard list. The DSL has no spells yet.
+Feat((
+    id: "2024:feat/test-magic-adept-warrior|tst",
+    reviewed: Some("211a6f095dcd85349505280e7ff4470af225bb8017dcdabffc97c3fc8c9e6ba1"),
+    features: [],
+))

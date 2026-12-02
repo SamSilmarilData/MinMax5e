@@ -34,6 +34,7 @@ use serde_json::{Map, Value};
 use crate::ImportError;
 use crate::canonical::record_hash;
 use crate::rulesets::{RULESET_2024, Rulesets};
+use crate::versions;
 
 /// Every record of the kinds the import reads, gathered from all the Corpus files.
 #[derive(Debug, Default)]
@@ -50,9 +51,13 @@ pub struct Gathered {
 }
 
 impl Gathered {
-    /// Adds a Corpus file's records. Keys the import does not read, such as `_meta`, the
-    /// fixtures' `_fixture` marker or `itemProperty`, are skipped.
-    pub fn add(&mut self, file: Map<String, Value>) {
+    /// Adds a Corpus file's records, each with its `_versions` resolved (the `versions`
+    /// module). Keys the import does not read, such as `_meta`, the fixtures' `_fixture`
+    /// marker or `itemProperty`, are skipped.
+    ///
+    /// # Errors
+    /// If a record's `_versions` cannot be resolved.
+    pub fn add(&mut self, file: Map<String, Value>) -> Result<(), ImportError> {
         for (key, value) in file {
             let Value::Array(records) = value else {
                 continue;
@@ -69,8 +74,11 @@ impl Gathered {
                 "itemMastery" => &mut self.item_mastery,
                 _ => continue,
             };
-            list.extend(records);
+            for record in records {
+                list.extend(versions::resolve(record)?);
+            }
         }
+        Ok(())
     }
 
     /// The 2024 records, by kind in [`Record`]'s order and by Content ID within a kind.
@@ -369,7 +377,7 @@ impl Deriver<'_> {
 /// An Upstream record's key, as 5e.tools writes it: `Name|SOURCE`, and a subclass's
 /// `ShortName|ClassName|ClassSource|SOURCE` (research 08 §3.2). Missing parts are left
 /// empty, which [`UpstreamKey::parse`] then refuses, naming the record as best it can.
-fn key_of(json: &Value) -> String {
+pub(crate) fn key_of(json: &Value) -> String {
     let field = |name: &str| json.get(name).and_then(Value::as_str).unwrap_or_default();
     if json.get("shortName").is_some() && json.get("className").is_some() {
         format!(

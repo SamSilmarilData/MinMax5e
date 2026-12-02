@@ -71,10 +71,14 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   and `mm-cli import` (spec #150). `v1/` describes `pack/`'s records: its class files, species,
   background, feats and base items carry the fields the importer reads, modelled on the
   XPHB records research 08 §4.1 describes, with `tst` names and our own paraphrase, and a
-  few it skips (a page, entries, a buckler that is not a weapon, an item property).
+  few it skips (a page, entries, a buckler that is not a weapon, an item property). It also
+  has three records with `_versions` (#158), which go beyond `pack/`: a species with `_mod`
+  lineages after the Elf, one with `_abstract` ancestries after the Dragonborn, and a feat
+  per class list after Magic Initiate.
   Every JSON file has the top-level `"_fixture": "synthetic"` marker, which the importer
   ignores. `v1-encodings/` is `pack/`'s encodings and Ruling, each encoding with the
-  reviewed hash of its `v1` record, so `mm-cli solve` on the imported pack plus this directory
+  reviewed hash of its `v1` record, plus the encodings of the records `_versions` gives, so
+  `mm-cli solve` on the imported pack's records that `pack/` has, plus their encodings here,
   ranks as on `pack/` (`crates/mm-cli/tests/import.rs`). When a `v1` record changes,
   `mm-cli validate-packs` on the new import names each Stale encoding and its new hash.
   `v2/` is `v1/` after a bump: the warrior's Extra Attack class feature and the Test

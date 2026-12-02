@@ -13,12 +13,13 @@
 //! - [`Rulesets`]: `rulesets.toml`, the source allowlist (ADR-0030).
 //! - [`import`]: the locked files through a [`Fetcher`] → the 2024 records, each with
 //!   its Upstream record's key and hash. What each kind reads is the `derive` module's doc;
-//!   the canonical form hashed is the `canonical` module's.
+//!   the canonical form hashed is the `canonical` module's. Each record's `_versions` is
+//!   resolved first, into records of their own (the `versions` module).
 //! - [`Manifest`]: every imported key with its Content ID and hash, kept beside the pack;
 //!   [`Manifest::stale`] and [`Manifest::changes`] give the staleness report (ADR-0031).
 //!
-//! Not yet: `_versions` (#158), the drops, class scope and drift report (#157), the
-//! Legacy-compatible list (#159).
+//! Not yet: the drops, class scope and drift report (#157), the Legacy-compatible list
+//! (#159).
 
 mod canonical;
 mod derive;
@@ -26,6 +27,7 @@ mod fetch;
 mod lock;
 mod manifest;
 mod rulesets;
+mod versions;
 
 use mm_core::records::Record;
 
@@ -74,7 +76,7 @@ pub fn import(
             path: file.path.clone(),
             source,
         })?;
-        gathered.add(json);
+        gathered.add(json)?;
     }
     Ok(Import {
         records: gathered.derive(rulesets)?,

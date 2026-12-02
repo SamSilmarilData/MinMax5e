@@ -1,0 +1,8 @@
+// fixture: synthetic
+// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
+// An implementation, after Magic Initiate's Cleric list. The DSL has no spells yet.
+Feat((
+    id: "2024:feat/test-magic-adept-crusader|tst",
+    reviewed: Some("32a5a37789c88a3691c24715eaf1b42984296f7c9a2a125227e37bc84e477301"),
+    features: [],
+))
