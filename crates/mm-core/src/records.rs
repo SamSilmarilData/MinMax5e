@@ -1,5 +1,5 @@
-//! Resolved records: what a piece of content *is*, in the shape `mm-import` will produce
-//! from the corpus (architecture §1). What it *does* is its encoding ([`effect`](crate::effect)).
+//! Resolved records: what a piece of content *is*, in the shape `mm-import` produces from
+//! the Corpus (architecture §1). What it *does* is its encoding ([`effect`](crate::effect)).
 //!
 //! The fixtures write records by hand; nothing here is rules text.
 

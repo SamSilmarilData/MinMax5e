@@ -1,0 +1,17 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A Graze-like mastery property: a miss still deals damage equal to the attack's
+// ability modifier.
+MasteryProperty((
+    id: "2024:mastery-property/test-graze|tst",
+    reviewed: Some("59661d937ad89731a889176c5518fae0055b02fc91086991bf5c50db3d28eb61"),
+    features: [
+        (
+            name: "Test Graze",
+            citation: (tier: Synthetic, reference: "research 03 §7.2, Graze"),
+            riders: [
+                (on: AttackMiss, effect: AbilityModifierDamage),
+            ],
+        ),
+    ],
+))

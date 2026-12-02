@@ -119,14 +119,15 @@ Snapshot tests use [insta](https://insta.rs). After a deliberate change in outpu
 | `mm-dice` | The distribution kernel: exact damage distributions, moments, d20 outcomes and AC lanes |
 | `mm-core` | The shared vocabulary: Rulesets, Content IDs, the Effect DSL, records, Builds and fingerprints |
 | `mm-load` | Loads records and RON encodings into a Rules Pack for one Ruleset |
+| `mm-import` | Verifies the pinned Corpus and imports it into a Rules Pack's records, behind its `Fetcher` port, with no I/O of its own |
 | `mm-engine` | Compiles a Build into a Combat Kit and evaluates it exactly over AC lanes |
 | `mm-solver` | Solves a Query: plans it into Jobs, runs them and merges their results |
 | `mm-rules-2024` | The 2024 Ruleset: its economy and its embedded encodings |
-| `mm-cli` | The command-line shell: `evaluate`, `solve` and `validate-packs` |
+| `mm-cli` | The command-line shell: `evaluate`, `solve`, `validate-packs`, and `lock`, `fetch` and `import` for the Corpus |
 | `mm-testkit` | Test oracles and synthetic fixtures, used only from integration tests, and `xhash-jobs`, the runner `cargo xtask xhash` hashes |
 | `xtask` | The repo guards and the cross-target hash |
 
-The rest of the crate map (`mm-import`, `mm-app-core`, `mm-gui`, `mm-worker` and others) arrives with the build-order step that needs it.
+The rest of the crate map (`mm-app-core`, `mm-gui`, `mm-worker` and others) arrives with the build-order step that needs it.
 
 ### Planned architecture
 

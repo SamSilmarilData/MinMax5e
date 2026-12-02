@@ -1,0 +1,164 @@
+{
+	"_fixture": "synthetic",
+	"class": [
+		{
+			"name": "Test Warrior",
+			"source": "TST",
+			"page": 1,
+			"edition": "one",
+			"hd": {
+				"number": 1,
+				"faces": 10
+			},
+			"proficiency": [
+				"str",
+				"con"
+			],
+			"featProgression": [
+				{
+					"name": "Fighting Style",
+					"category": [
+						"FS"
+					],
+					"progression": {
+						"1": 1
+					}
+				}
+			],
+			"classFeatures": [
+				"Fighting Style|Test Warrior|TST|1",
+				"Weapon Mastery|Test Warrior|TST|1",
+				{
+					"classFeature": "Test Warrior Subclass|Test Warrior|TST|3",
+					"gainSubclassFeature": true
+				},
+				"Ability Score Improvement|Test Warrior|TST|4",
+				"Extra Attack|Test Warrior|TST|5",
+				"Ability Score Improvement|Test Warrior|TST|8"
+			],
+			"subclassTitle": "Test Warrior Subclass"
+		}
+	],
+	"subclass": [
+		{
+			"name": "Test Vanguard",
+			"shortName": "Test Vanguard",
+			"source": "TST",
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"page": 2,
+			"edition": "one",
+			"subclassFeatures": [
+				"Test Vanguard|Test Warrior|TST|Test Vanguard|TST|3"
+			]
+		},
+		{
+			"name": "Test Spellblade",
+			"shortName": "Test Spellblade",
+			"source": "TST",
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"page": 2,
+			"edition": "one",
+			"subclassFeatures": [
+				"Test Spellblade|Test Warrior|TST|Test Spellblade|TST|3"
+			]
+		}
+	],
+	"classFeature": [
+		{
+			"name": "Fighting Style",
+			"source": "TST",
+			"page": 1,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"level": 1,
+			"entries": [
+				"The warrior takes a fighting style feat."
+			]
+		},
+		{
+			"name": "Weapon Mastery",
+			"source": "TST",
+			"page": 1,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"level": 1,
+			"entries": [
+				"The warrior uses the mastery property of the weapons it trains with."
+			]
+		},
+		{
+			"name": "Test Warrior Subclass",
+			"source": "TST",
+			"page": 1,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"level": 3,
+			"entries": [
+				"The warrior picks a subclass."
+			]
+		},
+		{
+			"name": "Ability Score Improvement",
+			"source": "TST",
+			"page": 1,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"level": 4,
+			"entries": [
+				"The warrior takes a feat it qualifies for."
+			]
+		},
+		{
+			"name": "Extra Attack",
+			"source": "TST",
+			"page": 1,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"level": 5,
+			"entries": [
+				"The Attack action makes two attacks."
+			]
+		},
+		{
+			"name": "Ability Score Improvement",
+			"source": "TST",
+			"page": 1,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"level": 8,
+			"entries": [
+				"The warrior takes another feat it qualifies for."
+			]
+		}
+	],
+	"subclassFeature": [
+		{
+			"name": "Test Vanguard",
+			"source": "TST",
+			"page": 2,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"subclassShortName": "Test Vanguard",
+			"subclassSource": "TST",
+			"level": 3,
+			"entries": [
+				"Once a turn, a hit deals extra damage."
+			]
+		},
+		{
+			"name": "Test Spellblade",
+			"source": "TST",
+			"page": 2,
+			"className": "Test Warrior",
+			"classSource": "TST",
+			"subclassShortName": "Test Spellblade",
+			"subclassSource": "TST",
+			"level": 3,
+			"entries": [
+				"The warrior bonds with one weapon."
+			]
+		}
+	]
+}

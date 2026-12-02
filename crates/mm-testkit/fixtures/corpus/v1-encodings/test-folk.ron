@@ -1,0 +1,8 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A species with no combat effect, so a Build is complete.
+Species((
+    id: "2024:species/test-folk|tst",
+    reviewed: Some("272633f62da5e01df315a534cff8697263e05c15d2acdf45497023f2d27aa8d5"),
+    features: [],
+))

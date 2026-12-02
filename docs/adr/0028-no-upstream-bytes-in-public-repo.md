@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-12-02 (the cache as built, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/156#issuecomment-7348266879)):* the cache below holds `packs/<lockhash>/2024/records/`, RON records, until ADR-0038's postcard pack replaces it at step 9 (ADR-0029's amendment of this date). The override check refuses a `MINMAX5E_CACHE` at or below any directory holding `.git`, symbolic links resolved; `mm-cli`'s `corpus` module has it.
+
 > *Amended 2026-11-27 (workspace foundation, #13): details of the leak scan.*
 >
 > - It reads **staged contents** from the git index, because that is what a commit records. The allowlist is read from the index too.

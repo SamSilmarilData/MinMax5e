@@ -1,0 +1,57 @@
+{
+	"_fixture": "synthetic",
+	"background": [
+		{
+			"name": "Test Drillhand",
+			"source": "TST",
+			"page": 6,
+			"edition": "one",
+			"ability": [
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"str",
+								"dex",
+								"con"
+							],
+							"weights": [
+								2,
+								1
+							]
+						}
+					}
+				},
+				{
+					"choose": {
+						"weighted": {
+							"from": [
+								"str",
+								"dex",
+								"con"
+							],
+							"weights": [
+								1,
+								1,
+								1
+							]
+						}
+					}
+				}
+			],
+			"feats": [
+				{
+					"test steady|tst": true
+				}
+			],
+			"skillProficiencies": [
+				{
+					"athletics": true
+				}
+			],
+			"entries": [
+				"Years of drill on the parade ground."
+			]
+		}
+	]
+}

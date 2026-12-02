@@ -1,0 +1,106 @@
+{
+	"_fixture": "synthetic",
+	"baseitem": [
+		{
+			"name": "Test Greatblade",
+			"source": "TST",
+			"page": 9,
+			"edition": "one",
+			"type": "M|TST",
+			"rarity": "none",
+			"weight": 6,
+			"weaponCategory": "martial",
+			"property": [
+				"H|TST",
+				"2H|TST"
+			],
+			"mastery": [
+				"Test Graze|TST"
+			],
+			"dmg1": "2d6",
+			"dmgType": "S",
+			"weapon": true,
+			"value": 5000
+		},
+		{
+			"name": "Test Plainblade",
+			"source": "TST",
+			"page": 9,
+			"edition": "one",
+			"type": "M|TST",
+			"rarity": "none",
+			"weight": 6,
+			"weaponCategory": "martial",
+			"property": [
+				"H|TST",
+				"2H|TST"
+			],
+			"dmg1": "2d6",
+			"dmgType": "S",
+			"weapon": true,
+			"value": 4000
+		},
+		{
+			"name": "Test Sideblade",
+			"source": "TST",
+			"page": 9,
+			"edition": "one",
+			"type": "M|TST",
+			"rarity": "none",
+			"weight": 2,
+			"weaponCategory": "martial",
+			"property": [
+				"F|TST",
+				"L|TST"
+			],
+			"mastery": [
+				"Test Vex|TST"
+			],
+			"dmg1": "1d6",
+			"dmgType": "P",
+			"weapon": true,
+			"value": 1000
+		},
+		{
+			"name": "Test Buckler",
+			"source": "TST",
+			"page": 9,
+			"edition": "one",
+			"type": "S|TST",
+			"rarity": "none",
+			"weight": 6,
+			"ac": 2,
+			"armor": true,
+			"value": 1000
+		}
+	],
+	"itemProperty": [
+		{
+			"abbreviation": "H",
+			"source": "TST",
+			"page": 9,
+			"name": "Heavy",
+			"entries": [
+				"Small wielders struggle with it."
+			]
+		}
+	],
+	"itemMastery": [
+		{
+			"name": "Test Graze",
+			"source": "TST",
+			"page": 10,
+			"entries": [
+				"A miss still deals damage equal to the attack's ability modifier."
+			]
+		},
+		{
+			"name": "Test Vex",
+			"source": "TST",
+			"page": 10,
+			"entries": [
+				"A hit grants advantage on the next attack roll against the target."
+			]
+		}
+	]
+}

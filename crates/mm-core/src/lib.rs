@@ -5,7 +5,7 @@
 //! - [`Ruleset`], [`ResourceDecl`] and [`ActionEconomy`]: an edition's prefix and economy.
 //! - [`ContentId`] (`<ruleset>:<kind>/<slug>|<source>`, ADR-0008) and the typed
 //!   [`Id<R, K>`](Id) handles a Rules Pack hands out, with the kinds in [`kind`].
-//! - [`records`]: resolved records, the shape `mm-import` will produce.
+//! - [`records`]: resolved records, the shape `mm-import` produces.
 //! - [`effect`]: the closed Effect DSL (ADR-0010, ADR-0011) that encodings are written in.
 //! - [`Build`] and [`AssumptionSet`]: what is evaluated, and against what, with the
 //!   Encounter Baseline default target ([`EncounterProfile::baseline`], ADR-0024) and the

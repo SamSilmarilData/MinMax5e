@@ -1,0 +1,16 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A warrior subclass after the Eldritch Knight, whose features up to level 8 (its
+// spellcasting and War Bond) deal no damage the engine models: DPR-neutral (#98).
+Subclass((
+    subclass: "2024:subclass/test-warrior/test-spellblade|tst",
+    reviewed: Some("d6df3b35e7ba281fcde5446cfc5d7355f9fa09f81b2f8bc65cec7c4bd92ca1ea"),
+    features: [
+        (
+            level: 3,
+            name: "Test War Bond",
+            citation: (tier: Synthetic, reference: "#98, after the Eldritch Knight"),
+            riders: [],
+        ),
+    ],
+))

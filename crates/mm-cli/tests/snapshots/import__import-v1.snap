@@ -1,0 +1,35 @@
+---
+source: crates/mm-cli/tests/import.rs
+expression: scratch.redact(&stdout)
+---
+Imported lock 6aebfbeca9cd7068: 22 record(s) for Ruleset 2024
+     2 class
+     4 subclass
+     3 species
+     1 background
+     7 feat
+     2 mastery-property
+     3 item
+Pack: [scratch]/cache/packs/6aebfbeca9cd7068/2024
+  2024:class/test-crusader|tst  Test Crusader|TST
+  2024:class/test-warrior|tst  Test Warrior|TST
+  2024:subclass/test-crusader/test-ancients|tst  Test Ancients|Test Crusader|TST|TST
+  2024:subclass/test-crusader/test-hexsworn|tst  Test Hexsworn|Test Crusader|TST|TST
+  2024:subclass/test-warrior/test-spellblade|tst  Test Spellblade|Test Warrior|TST|TST
+  2024:subclass/test-warrior/test-vanguard|tst  Test Vanguard|Test Warrior|TST|TST
+  2024:species/test-folk|tst  Test Folk|TST
+  2024:species/test-kin|tst  Test Kin|TST
+  2024:species/test-starborn|tst  Test Starborn|TST
+  2024:background/test-drillhand|tst  Test Drillhand|TST
+  2024:feat/test-athlete|tst  Test Athlete|TST
+  2024:feat/test-duelist|tst  Test Duelist|TST
+  2024:feat/test-durable|tst  Test Durable|TST
+  2024:feat/test-great-style|tst  Test Great Style|TST
+  2024:feat/test-heavy-hitter|tst  Test Heavy Hitter|TST
+  2024:feat/test-heavy-striker|tst  Test Heavy Striker|TST
+  2024:feat/test-steady|tst  Test Steady|TST
+  2024:mastery-property/test-graze|tst  Test Graze|TST
+  2024:mastery-property/test-vex|tst  Test Vex|TST
+  2024:item/test-greatblade|tst  Test Greatblade|TST
+  2024:item/test-plainblade|tst  Test Plainblade|TST
+  2024:item/test-sideblade|tst  Test Sideblade|TST

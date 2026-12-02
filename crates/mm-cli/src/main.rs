@@ -9,6 +9,10 @@
 //!   [--nova-rounds <N>] [--mode nova|sustained|both] [--rulings <file.ron>]
 //!   [--pack-dir <dir>]… [--format text|ron]`
 //! - `mm-cli validate-packs [--pack-dir <dir>]…`
+//! - `mm-cli lock --from <folder> --tag <tag> --commit <sha> [--repository <owner/repo>]
+//!   --out <file>`, `mm-cli fetch [--lock <file>] --from <folder>` and `mm-cli import
+//!   [--lock <file>] [--rulesets <file>]`: the Corpus into the cache and a Rules Pack's
+//!   records, as the `corpus` module's doc describes.
 //!
 //! `evaluate` starts from the default Assumption Set, whose target is the Encounter
 //! Baseline for the Build's level (ADR-0024), or from the `--assumptions` file in its
@@ -29,6 +33,7 @@
 //! the `mm-engine` and `mm-solver` facades directly until the Session protocol arrives
 //! (ADR-0051 amendment).
 
+mod corpus;
 mod solve;
 
 use std::fmt::{self, Write as _};
@@ -77,6 +82,14 @@ enum Command {
     /// Load every pack and report problems, then list which in-scope records are
     /// encoded. Fails on any problem or unencoded record (ADR-0002).
     ValidatePacks(ValidatePacksArgs),
+    /// Write a lock of a folder's Corpus files: the release, and each file's sha256.
+    Lock(corpus::LockArgs),
+    /// Copy the locked Corpus files from a folder into the cache, checking each against
+    /// the lock. Files already there and matching are kept.
+    Fetch(corpus::FetchArgs),
+    /// Import the cached Corpus into the 2024 Rules Pack's records in the cache, and list
+    /// them by Content ID and upstream key.
+    Import(corpus::ImportArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -172,6 +185,9 @@ fn main() -> ExitCode {
         Command::Evaluate(args) => evaluate(&args),
         Command::Solve(args) => solve::solve(&args),
         Command::ValidatePacks(args) => validate_packs::<Rules2024>(&args.pack_dirs),
+        Command::Lock(args) => corpus::lock(&args),
+        Command::Fetch(args) => corpus::fetch(&args),
+        Command::Import(args) => corpus::import(&args),
     };
     match result {
         Ok(output) => {

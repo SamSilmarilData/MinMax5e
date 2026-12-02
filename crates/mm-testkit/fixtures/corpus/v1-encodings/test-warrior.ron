@@ -1,0 +1,24 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// The synthetic warrior's mechanics: Weapon Mastery at level 1 and Extra Attack at
+// level 5. Its fighting style is a feat the Build names (`test-great-style`).
+Class((
+    class: "2024:class/test-warrior|tst",
+    reviewed: Some("3dd050d20ea054f52acadee8591dceba7edb7b64429200659ce4527606636af4"),
+    features: [
+        (
+            level: 1,
+            name: "Weapon Mastery",
+            citation: (tier: Synthetic, reference: "research 03 §7.2, Weapon Mastery"),
+            riders: [],
+            grants: [WeaponMastery],
+        ),
+        (
+            level: 5,
+            name: "Extra Attack",
+            citation: (tier: Synthetic, reference: "research 03 §7.2, Extra Attack"),
+            riders: [],
+            grants: [ExtraAttack(2)],
+        ),
+    ],
+))

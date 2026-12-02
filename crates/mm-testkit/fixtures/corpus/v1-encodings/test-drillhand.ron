@@ -1,0 +1,9 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A background with no combat effect. Its ability increases are already in the Build's
+// final ability scores.
+Background((
+    id: "2024:background/test-drillhand|tst",
+    reviewed: Some("d60f1bc48d6df4a8e78dd30e159441176054d9b48fb4d9f3ec801d46f2325eee"),
+    features: [],
+))

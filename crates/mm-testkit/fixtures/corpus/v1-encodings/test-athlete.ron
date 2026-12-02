@@ -1,0 +1,9 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A half-feat after Athlete. Its +1 to Str or Dex is in its record; its other benefits
+// deal no damage (#98).
+Feat((
+    id: "2024:feat/test-athlete|tst",
+    reviewed: Some("3b716005d7af30515e1b8dce0a66e40a0e4a3050303999fda532d7d2930bb21a"),
+    features: [],
+))
