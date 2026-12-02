@@ -39,9 +39,11 @@
 //!
 //! # The skyline
 //!
-//! With pruning on, each origin-and-feats step keeps only the rows fewer than K others
-//! dominate (the K-skyband, so the top K survive), K being the Candidate pool's size
-//! ([`Options::pool_size`]), so the top K survive at every grid point. Dominance is by Str
+//! With pruning on, the Base arrays the Query's variant makes are first cut to their
+//! K-skyband on the abilities the pack reads (the `base_arrays` module doc), and each
+//! origin-and-feats step keeps only the rows fewer than K others dominate (the K-skyband,
+//! so the top K survive), K being the Candidate pool's size ([`Options::pool_size`]), so
+//! the top K survive at every grid point. Dominance is by Str
 //! alone, between rows equal in every other column: then each Build of the lower row has a
 //! counterpart in the higher one, with the same choices elsewhere and the same feats and
 //! increases, which is legal (prerequisites are minimum scores) and has a higher Str
