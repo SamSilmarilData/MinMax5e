@@ -177,7 +177,8 @@ enum Command {
     /// Refuses to run unless the commit is pushed and the head of an open pull request, the
     /// host is aarch64 macOS, and wasmtime is the version `ci.yml` pins.
     MacGate {
-        /// The repository whose HEAD to test; defaults to this one.
+        /// The repository to gate from, which holds the gate's worktree: its HEAD is tested
+        /// unless `--pr` names a pull request. Defaults to this one.
         #[arg(long)]
         root: Option<PathBuf>,
         /// Test this open pull request's head instead of HEAD, wherever HEAD is.

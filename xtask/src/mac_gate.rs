@@ -20,8 +20,8 @@
 //!    worktree's path never changes, so a run rebuilds only what changed since the last.
 //!    `CARGO_TARGET_DIR` is unset for them, as in CI: the workspace tests build throwaway
 //!    workspaces, which must not share one build directory.
-//! 4. It posts a commit status, context [`CONTEXT`], to the commit it tested, which may no
-//!    longer be HEAD by then: `success` when every step passed, `failure` otherwise. Branch
+//! 4. It posts a commit status, context [`CONTEXT`], to the commit it tested, whatever HEAD is
+//!    by then: `success` when every step passed, `failure` otherwise. Branch
 //!    protection on `main` requires that status, and the merge guard
 //!    ([`crate::hook`]) refuses a merge without it.
 //!
