@@ -1,0 +1,17 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A Vex-like mastery property: a hit grants advantage on the next attack roll, which
+// lasts into the next turn if no attack uses it first.
+MasteryProperty((
+    id: "2024:mastery-property/test-vex|tst",
+    reviewed: Some("611c6f8489c5aea7ef20f8a45dd0fc7d6f404f16579c0df3107da08a10738d27"),
+    features: [
+        (
+            name: "Test Vex",
+            citation: (tier: Synthetic, reference: "research 13, the spike's vex flag"),
+            riders: [
+                (on: AttackHit, effect: AdvantageOnNextAttack),
+            ],
+        ),
+    ],
+))

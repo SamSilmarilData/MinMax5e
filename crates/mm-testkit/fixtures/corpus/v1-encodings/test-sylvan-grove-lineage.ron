@@ -1,0 +1,8 @@
+// fixture: synthetic
+// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
+// A `_mod` version, after the Elf's Wood Elf Lineage: more speed, no combat effect.
+Species((
+    id: "2024:species/test-sylvan-grove-lineage|tst",
+    reviewed: Some("3e69bb7c0fe972f94aead83291c549831670442b6fc1afa1e2b6c24633ba41d7"),
+    features: [],
+))

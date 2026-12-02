@@ -1,0 +1,20 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A crusader subclass after the Hexblade's Curse: every hit deals extra damage equal to
+// the proficiency bonus. The curse's Bonus Action and once-a-rest use are dropped, so the
+// rider folds into each row's damage: the subclass changes the Kit Params, not the Kit
+// Shape (#98).
+Subclass((
+    subclass: "2024:subclass/test-crusader/test-hexsworn|tst",
+    reviewed: Some("e81dc5253ea91a9cbfbddb5b5412b888bbcc66d7adeb0b5a13841a08546d542a"),
+    features: [
+        (
+            level: 3,
+            name: "Test Hex Curse",
+            citation: (tier: Synthetic, reference: "#98, after the Hexblade's Curse"),
+            riders: [
+                (on: AttackHit, effect: ProficiencyBonusDamage),
+            ],
+        ),
+    ],
+))

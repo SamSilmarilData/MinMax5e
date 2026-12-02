@@ -1,0 +1,8 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// An Origin feat with no combat effect, so a Build is complete.
+Feat((
+    id: "2024:feat/test-steady|tst",
+    reviewed: Some("5a7ef187e09f319bc7a8222fd869130d19e7b71481c087c359964983b3eb0758"),
+    features: [],
+))

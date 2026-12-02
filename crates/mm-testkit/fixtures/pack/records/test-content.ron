@@ -1,5 +1,5 @@
 // fixture: synthetic
-// Resolved records in the shape mm-import will produce (architecture §8): what an item
+// Resolved records in the shape mm-import produces (architecture §8): what an item
 // or class *is*. Mechanics live in ../encodings/.
 //
 // The classes' feat slots, the feats' categories, prerequisites and increases, and the

@@ -1,8 +1,12 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # A source allowlist decides the ruleset; 5e.tools' synthetic cross-edition copies are dropped
+
+> *Accepted 2026-12-02 (spec [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150), gate I2, [#157](https://github.com/SamSilmarilData/MinMax5e/issues/157)).*
+
+> *Amended 2026-12-02 (as built, [#157](https://github.com/SamSilmarilData/MinMax5e/issues/157#issuecomment-7348937585)):* `rulesets.toml` also holds the class scope, a `classes` list of class keys, each bringing its subclasses; species, backgrounds, feats, weapons and mastery properties of a 2024 source are all imported. `edition` `one` belongs to 2024 and `classic` to 2014. A subclass of a dropped `reskinOf` class is dropped with it, two 2024 classes with one slug fail the import, and a `_copy` left in 2024 scope after the drops fails it, as copies aren't resolved yet. The import reports what it ignored, dropped and left out of scope, and the record keys it doesn't recognise (the drift report), as counts. `mm-import`'s `select` module doc has the order and the reasons.
 
 A committed `rulesets.toml` maps each allowed source code (`XPHB`, `XDMG`, `PHB`, `TCE`, …) to a ruleset, following 5e.tools' own rule that anything published before XPHB belongs to 2014. A source that isn't listed is ignored, so new books never enter silently. Where a record has an `edition` field it must agree with the mapping, or the import fails. The importer drops:
 

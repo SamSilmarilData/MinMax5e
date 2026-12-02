@@ -1,0 +1,63 @@
+---
+source: crates/mm-cli/tests/import.rs
+expression: scratch.redact(&stdout)
+---
+Imported lock 3d111a0188fbacbf: 32 record(s) for Ruleset 2024
+     2 class
+     4 subclass
+     9 species
+     2 background
+    10 feat
+     2 mastery-property
+     3 item
+Ruleset 2014, read and not written: 3 record(s)
+     1 class
+     2 subclass
+Ignored, source not in rulesets.toml: 1 record(s)
+     1 TSTU
+Dropped: 3 record(s)
+     1 synthetic copy of a subclass on another class
+     1 reskinned class
+     1 subclass of a reskinned class
+Out of the class scope: 2 record(s)
+     1 class
+     1 subclass
+Drift, keys not recognised: 1 record(s)
+     1 class.tstDrift
+Legacy-compatible candidates, 2014 subclasses: 1
+  Test Champion|Test Warrior|TSTL|TSTL
+Pack: [scratch]/cache/packs/3d111a0188fbacbf/2024
+  2024:class/test-crusader|tst  Test Crusader|TST
+  2024:class/test-warrior|tst  Test Warrior|TST
+  2024:subclass/test-crusader/test-ancients|tst  Test Ancients|Test Crusader|TST|TST
+  2024:subclass/test-crusader/test-hexsworn|tst  Test Hexsworn|Test Crusader|TST|TST
+  2024:subclass/test-warrior/test-spellblade|tst  Test Spellblade|Test Warrior|TST|TST
+  2024:subclass/test-warrior/test-vanguard|tst  Test Vanguard|Test Warrior|TST|TST
+  2024:species/test-folk|tst  Test Folk|TST
+  2024:species/test-kin|tst  Test Kin|TST
+  2024:species/test-starborn|tst  Test Starborn|TST
+  2024:species/test-sylvan-dusk-lineage|tst  Test Sylvan; Dusk Lineage|TST
+  2024:species/test-sylvan-grove-lineage|tst  Test Sylvan; Grove Lineage|TST
+  2024:species/test-sylvan|tst  Test Sylvan|TST
+  2024:species/test-wyrmkin-ember|tst  Test Wyrmkin; Ember|TST
+  2024:species/test-wyrmkin-frost|tst  Test Wyrmkin; Frost|TST
+  2024:species/test-wyrmkin|tst  Test Wyrmkin|TST
+  2024:background/test-drillhand|tst  Test Drillhand|TST
+  2024:background/test-initiate|tst  Test Initiate|TST
+  2024:feat/test-athlete|tst  Test Athlete|TST
+  2024:feat/test-duelist|tst  Test Duelist|TST
+  2024:feat/test-durable|tst  Test Durable|TST
+  2024:feat/test-great-style|tst  Test Great Style|TST
+  2024:feat/test-heavy-hitter|tst  Test Heavy Hitter|TST
+  2024:feat/test-heavy-striker|tst  Test Heavy Striker|TST
+  2024:feat/test-magic-adept-crusader|tst  Test Magic Adept; Crusader|TST
+  2024:feat/test-magic-adept-warrior|tst  Test Magic Adept; Warrior|TST
+  2024:feat/test-magic-adept|tst  Test Magic Adept|TST
+  2024:feat/test-steady|tst  Test Steady|TST
+  2024:mastery-property/test-graze|tst  Test Graze|TST
+  2024:mastery-property/test-vex|tst  Test Vex|TST
+  2024:item/test-greatblade|tst  Test Greatblade|TST
+  2024:item/test-plainblade|tst  Test Plainblade|TST
+  2024:item/test-sideblade|tst  Test Sideblade|TST
+Stale encodings: 0
+Keys added or removed: no baseline, no earlier import in the cache

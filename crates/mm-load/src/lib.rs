@@ -16,6 +16,13 @@
 //!
 //! Every Content ID must carry the Ruleset's prefix, so an ID from another edition can
 //! never load (ADR-0008).
+//!
+//! A record from a Corpus source names its Upstream record and that record's hash; a
+//! project-authored (`mm5e`) record names none; a synthetic `tst` one may do either, as it
+//! stands in for both. An encoding's `reviewed` hash is present exactly when its record
+//! names an Upstream record, and must equal that record's hash, or the encoding is a Stale
+//! encoding (ADR-0031). Each of these is a load diagnostic, so `validate-packs` fails on it
+//! and no pack with a Stale encoding reaches the engine.
 
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
@@ -28,8 +35,8 @@ use mm_core::records::{
     BackgroundRecord, ClassRecord, FeatRecord, NamedRecord, Record, SubclassRecord, WeaponRecord,
 };
 use mm_core::{
-    ContentId, Id, Ruleset, Ruling, RulingError, RulingId, RulingOptionId, Source, SourceRole,
-    Sources,
+    ContentHash, ContentId, Id, Ruleset, Ruling, RulingError, RulingId, RulingOptionId, Source,
+    SourceRole, Sources, UpstreamRecord,
 };
 use rustc_hash::FxHashMap;
 
@@ -74,7 +81,7 @@ pub struct FeaturesDef<T> {
 /// properties, each with its record type.
 pub trait FeaturesKind: Kind + private::Sealed {
     /// The record type of this kind.
-    type Record: HasId;
+    type Record: RecordIdentity;
 
     /// The pack's items of this kind, in load order.
     #[doc(hidden)]
@@ -84,27 +91,42 @@ pub trait FeaturesKind: Kind + private::Sealed {
     fn defs_mut<R>(pack: &mut Pack<R>) -> &mut [FeaturesDef<Self::Record>];
 }
 
-/// A record that knows its Content ID. Its three impls are written out, as a macro would
-/// hide more than it saves (#143).
-pub trait HasId {
+/// What identifies a record: its Content ID, and its Upstream record (key and hash) when it
+/// was imported. Its three impls are written out, as a macro would hide more than it saves
+/// (#143).
+pub trait RecordIdentity {
     fn id(&self) -> &ContentId;
+
+    fn upstream(&self) -> Option<&UpstreamRecord>;
 }
 
-impl HasId for NamedRecord {
+impl RecordIdentity for NamedRecord {
     fn id(&self) -> &ContentId {
         &self.id
     }
-}
 
-impl HasId for BackgroundRecord {
-    fn id(&self) -> &ContentId {
-        &self.id
+    fn upstream(&self) -> Option<&UpstreamRecord> {
+        self.upstream.as_ref()
     }
 }
 
-impl HasId for FeatRecord {
+impl RecordIdentity for BackgroundRecord {
     fn id(&self) -> &ContentId {
         &self.id
+    }
+
+    fn upstream(&self) -> Option<&UpstreamRecord> {
+        self.upstream.as_ref()
+    }
+}
+
+impl RecordIdentity for FeatRecord {
+    fn id(&self) -> &ContentId {
+        &self.id
+    }
+
+    fn upstream(&self) -> Option<&UpstreamRecord> {
+        self.upstream.as_ref()
     }
 }
 
@@ -183,9 +205,10 @@ pub struct Diagnostic {
 /// If any source fails to parse, any Content ID lacks `R`'s prefix or names the wrong
 /// kind, an ID is defined twice, an encoding names no loaded record, or a record names an
 /// item the pack lacks (a weapon's mastery property, a subclass's class, a background's
-/// Origin feat); if a Ruling is declared twice or is malformed, or an
-/// encoding reads a Ruling or option the pack lacks. Every problem found is reported, not
-/// just the first.
+/// Origin feat); if a record's Upstream record disagrees with its source, or an
+/// encoding's `reviewed` hash disagrees with its record's (one side only, or stale); if a
+/// Ruling is declared twice or is malformed, or an encoding reads a Ruling or option the
+/// pack lacks. Every problem found is reported, not just the first.
 pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
     let mut loader = Loader::<'_, R> {
         pack: Pack {
@@ -302,7 +325,9 @@ impl<R> Pack<R> {
 
     /// Which in-scope records have an encoding and which do not.
     pub fn coverage(&self) -> Coverage {
-        fn of<T: HasId>(defs: &[FeaturesDef<T>]) -> impl Iterator<Item = (&ContentId, bool)> {
+        fn of<T: RecordIdentity>(
+            defs: &[FeaturesDef<T>],
+        ) -> impl Iterator<Item = (&ContentId, bool)> {
             defs.iter()
                 .map(|def| (def.record.id(), def.encoding.is_some()))
         }
@@ -549,6 +574,7 @@ impl<'s, R: Ruleset> Loader<'s, R> {
             self.report_id(source, &id, format!("{id} is defined twice"));
             return;
         }
+        self.check_upstream(source, &id, record.upstream().is_some());
         self.pack.by_id.insert(id, entry);
         match record {
             Record::Class(record) => self.pack.classes.push(ClassDef {
@@ -586,6 +612,7 @@ impl<'s, R: Ruleset> Loader<'s, R> {
         match encoding {
             Encoding::Class(encoding) => {
                 let id = encoding.class.clone();
+                let reviewed = encoding.reviewed;
                 if !self.check_id(source, &id, kind::Class::NAME) {
                     return;
                 }
@@ -598,10 +625,13 @@ impl<'s, R: Ruleset> Loader<'s, R> {
                     self.report_id(source, &id, format!("{id} is encoded twice"));
                     return;
                 }
+                let upstream = def.record.upstream.as_ref().map(|u| u.hash);
                 def.encoding = Some(encoding);
+                self.check_reviewed(source, &id, upstream, reviewed);
             }
             Encoding::Subclass(encoding) => {
                 let id = encoding.subclass.clone();
+                let reviewed = encoding.reviewed;
                 if !self.check_id(source, &id, kind::Subclass::NAME) {
                     return;
                 }
@@ -618,7 +648,9 @@ impl<'s, R: Ruleset> Loader<'s, R> {
                     self.report_id(source, &id, format!("{id} is encoded twice"));
                     return;
                 }
+                let upstream = def.record.upstream.as_ref().map(|u| u.hash);
                 def.encoding = Some(encoding);
+                self.check_reviewed(source, &id, upstream, reviewed);
             }
             Encoding::Species(encoding) => self.attach_features::<kind::Species>(source, encoding),
             Encoding::Background(encoding) => {
@@ -634,6 +666,7 @@ impl<'s, R: Ruleset> Loader<'s, R> {
     /// Attaches the encoding of a species, background, feat or mastery property to its record.
     fn attach_features<K: FeaturesKind>(&mut self, source: &Source, encoding: FeaturesEncoding) {
         let id = encoding.id.clone();
+        let reviewed = encoding.reviewed;
         if !self.check_id(source, &id, K::NAME) {
             return;
         }
@@ -650,7 +683,75 @@ impl<'s, R: Ruleset> Loader<'s, R> {
             self.report_id(source, &id, format!("{id} is encoded twice"));
             return;
         }
+        let upstream = def.record.upstream().map(|u| u.hash);
         def.encoding = Some(encoding);
+        self.check_reviewed(source, &id, upstream, reviewed);
+    }
+
+    /// Reports record `id`, in `source`, if whether it names an Upstream record disagrees
+    /// with its Content ID's source: a Corpus source needs one, project-authored content
+    /// (`mm5e`, ADR-0008) has none, and synthetic `tst` content may stand in for either.
+    fn check_upstream(&mut self, source: &Source, id: &ContentId, has_upstream: bool) {
+        match (id.source(), has_upstream) {
+            (PROJECT_SOURCE, true) => self.report_id(
+                source,
+                id,
+                format!(
+                    "{id} is project-authored (source `{PROJECT_SOURCE}`), so it has no \
+                     Upstream record (ADR-0031)"
+                ),
+            ),
+            (SYNTHETIC_SOURCE | PROJECT_SOURCE, _) | (_, true) => {}
+            (corpus, false) => self.report_id(
+                source,
+                id,
+                format!(
+                    "{id} is from Corpus source `{corpus}`, so it names its Upstream record \
+                     (`upstream`, ADR-0031)"
+                ),
+            ),
+        }
+    }
+
+    /// Reports an encoding of `id`, in `source`, whose `reviewed` hash does not match
+    /// `upstream`, its record's Upstream record's hash: a hash on one side only, or a Stale
+    /// encoding (ADR-0031). Only Content IDs and hashes are named, never record text
+    /// (ADR-0028).
+    fn check_reviewed(
+        &mut self,
+        source: &Source,
+        id: &ContentId,
+        upstream: Option<ContentHash>,
+        reviewed: Option<ContentHash>,
+    ) {
+        match (upstream, reviewed) {
+            (None, None) => {}
+            (Some(upstream), Some(reviewed)) if upstream == reviewed => {}
+            (Some(upstream), Some(reviewed)) => self.report_quoted(
+                source,
+                &reviewed.to_string(),
+                format!(
+                    "Stale encoding: {id} was reviewed against {reviewed}, but its Upstream \
+                     record's hash is now {upstream} (ADR-0031)"
+                ),
+            ),
+            (Some(_), None) => self.report_id(
+                source,
+                id,
+                format!(
+                    "{id} has an upstream hash, but its encoding has no `reviewed` hash \
+                     (ADR-0031)"
+                ),
+            ),
+            (None, Some(reviewed)) => self.report_quoted(
+                source,
+                &reviewed.to_string(),
+                format!(
+                    "{id} has a `reviewed` hash, but its record has no upstream hash \
+                     (ADR-0031)"
+                ),
+            ),
+        }
     }
 
     /// Notes that record `from`, in `source`, names `to` as a `kind`, for [`Self::check_refs`].
@@ -739,6 +840,13 @@ impl<'s, R: Ruleset> Loader<'s, R> {
         });
     }
 }
+
+/// The source of project-authored content (ADR-0008), which has no Upstream record.
+const PROJECT_SOURCE: &str = "mm5e";
+
+/// The source of synthetic fixtures (ADR-0028), which stand in for project-authored and
+/// Corpus content alike, so may name an Upstream record or not.
+const SYNTHETIC_SOURCE: &str = "tst";
 
 /// Every `(Ruling, option)` that `pred` can read, in order.
 fn ruling_reads<'p>(pred: &'p Pred, reads: &mut Vec<(&'p RulingId, &'p RulingOptionId)>) {

@@ -1,8 +1,12 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # 5e.tools is the local rules corpus, pinned to an exact commit
+
+> *Accepted 2026-12-02 ([#161](https://github.com/SamSilmarilData/MinMax5e/issues/161#issuecomment-7353217473)), with the amendment below.* The committed `upstream.lock.toml` pins `5etools-src` `v2.41.4`; `mm-cli fetch` downloads and verifies it into the cache, and `cargo xtask corpus-check` imports it locally, printing counts only.
+
+> *Amended 2026-12-02 (as built, [#161](https://github.com/SamSilmarilData/MinMax5e/issues/161#issuecomment-7353217473)):* `mm-cli fetch` replaces `cargo xtask fetch`, for development too: it downloads from jsDelivr by full commit SHA, then raw GitHub (ADR-0041's amendment), or copies from a local checkout with `--from`. `cargo xtask bump <tag>` rewrites the lock, hashing the files through `mm-cli lock`. The `5etools-utils` schema pin and `jsonschema` validation are deferred (spec [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150)'s Deferred list): typed derivation and the drift report of unrecognised keys stand in for them until then.
 
 All rules data, for both rulesets, comes from the `data/` directory of `5etools-mirror-3/5etools-src`. The pinned version is recorded in a committed `upstream.lock.toml`: repository URL, tag, commit SHA, and a sha256 for each file. The roughly 13 MB the MVP needs is downloaded into a local cache outside the repo, file by file, and checked against the per-file hashes. The download runs from the app (ADR-0041) or from `mm-cli fetch` / `cargo xtask fetch`, all using the same library code. The 5e.tools JSON schema (`TheGiddyLimit/5etools-utils`) is pinned by tag the same way.
 

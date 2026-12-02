@@ -10,11 +10,14 @@ publish.workspace = true
 [dependencies]
 mm-core = { path = "../mm-core" }
 mm-load = { path = "../mm-load" }
+mm-import = { path = "../mm-import" }
 mm-engine = { path = "../mm-engine" }
 mm-solver = { path = "../mm-solver" }
 mm-rules-2024 = { path = "../mm-rules-2024" }
 anyhow.workspace = true
 clap.workspace = true
+directories.workspace = true
+serde_json.workspace = true
 miette.workspace = true
 ron.workspace = true
 serde.workspace = true

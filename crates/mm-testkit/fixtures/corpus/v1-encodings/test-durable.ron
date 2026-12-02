@@ -1,0 +1,9 @@
+// fixture: synthetic
+// The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
+// A half-feat after Durable. Its +1 to Con is in its record; its other benefits deal no
+// damage (#98).
+Feat((
+    id: "2024:feat/test-durable|tst",
+    reviewed: Some("68e843347bc9c57bf7d8c6fc6dca8fb1d7855fca26d1d3f4a8ba33bddd5f4020"),
+    features: [],
+))

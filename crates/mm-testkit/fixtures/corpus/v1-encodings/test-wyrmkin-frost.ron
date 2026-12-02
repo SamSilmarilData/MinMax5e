@@ -1,0 +1,9 @@
+// fixture: synthetic
+// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
+// An implementation, after a Dragonborn's cold ancestry. Its Breath Weapon is an action
+// the DSL does not model yet.
+Species((
+    id: "2024:species/test-wyrmkin-frost|tst",
+    reviewed: Some("fd3f6688a67d3fb612350d20565993e7f5eb77445074b16d483bf08e5524a7e7"),
+    features: [],
+))

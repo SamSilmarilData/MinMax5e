@@ -1,0 +1,6 @@
+// fixture: synthetic
+// Encodes a Corpus record but records no hash it was reviewed against.
+Feat((
+    id: "2024:feat/test-unreviewed|tst",
+    features: [],
+))

@@ -476,11 +476,17 @@ The UI thread never runs solver work on either target (ADR-0043). Grid sliders r
 
 ### 7.3 Ports and adapters
 
+> *Amended 2026-12-02 (corpus importer, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/156)):* until `mm-host` exists at step 8, `mm-cli` holds the native `Fetcher` adapters itself: the folder adapter now, the HTTP one with #161 (spec [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150)'s Adapters decision). They move to `mm-host::native` with step 8.
+
 Each port is owned by its lowest consumer (revision 5, ADR-0034 amendment): `Storage` by `mm-cache`, `Fetcher` by `mm-import`, `Clock` by `mm-app-core`. `mm-host` implements them for `native` (`directories` + `std::fs`, a blocking HTTP client, `Instant`) and `web` (OPFS via `FileSystemSyncAccessHandle`, `fetch` with jsDelivr first, `performance.now()`), keeping `cfg` out of the core. The executor is picked by the shell, not by a port.
 
 ---
 
 ## 8. Crate map
+
+> *Amended 2026-12-02 (corpus importer, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/156#issuecomment-7348266879)):* `mm-cli`'s commands below gain `lock`, which writes a lock of a folder's Corpus files; the tests and `cargo xtask bump` build their locks with it ([spec #150's amendment](https://github.com/SamSilmarilData/MinMax5e/issues/150#issuecomment-7348269697)).
+
+> *Amended 2026-12-02 (the real Corpus, [#161](https://github.com/SamSilmarilData/MinMax5e/issues/161#issuecomment-7353217473)):* without `--from`, `lock` and `fetch` read the release over HTTP (`mm-cli`'s `http` module), and `cargo xtask corpus-check` runs `fetch`, `import` and `validate-packs` on the committed lock, printing counts only.
 
 > *Amended 2026-11-30 ([#91](https://github.com/SamSilmarilData/MinMax5e/issues/91)):* `mm-engine`'s `trace ★` and `algebra ★` below are one public module, `tape`, with each algebra a submodule of it (ADR-0034's amendment of that date).
 
@@ -573,6 +579,8 @@ Differential checks, and the spike's result for each one it ran. What each fast 
 
 ## 10. Decisions recorded
 
+> *Amended 2026-12-02 (step 6 split, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/156)):* **ADR-0009, ADR-0027, ADR-0030 and ADR-0031 are accepted in step 6a**, spec [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150), each by the ticket that implements it, not by 6b or 6c. The table's "accept at step 6" row reads that way.
+
 > *Amended 2026-11-30 (solve spec, [#89](https://github.com/SamSilmarilData/MinMax5e/issues/89)):* **ADR-0054 and ADR-0055 stay Proposed past step 4, until the Occupancy spec.** Step 4 no longer builds Occupancy or the Combat Script (§11's amendment), so nothing exercises them yet. The table's "accept at step 4" row no longer holds: both are accepted by the later spec that builds them. The step 5 row stands, each ADR accepted by the #89 ticket that implements it.
 
 **Status after the walking-skeleton lock (2026-11-27):**
@@ -624,6 +632,8 @@ Differential checks, and the spike's result for each one it ran. What each fast 
 Research 05 §3.3 is contradicted by measurement. That is recorded in the ADR-0020 amendment, and the research note is left unedited.
 
 ## 11. Build order (walking skeleton first)
+
+> *Amended 2026-12-02 (step 6 split, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/156)):* **Step 6 splits into three specs.** 6a, [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150): the Corpus and `mm-import` (fetch, verify, import, the staleness report), on a synthetic corpus in CI and the real one locally. 6b, [#152](https://github.com/SamSilmarilData/MinMax5e/issues/152): the first real Encodings, and reading S2′ on real content, the gate step 5's amendment moved here. 6c, [#151](https://github.com/SamSilmarilData/MinMax5e/issues/151): point buy and the standard array as Base array generators.
 
 > *Amended 2026-11-30 (solve spec, [#89](https://github.com/SamSilmarilData/MinMax5e/issues/89)):* Spec #89 builds steps 4 and 5, and changes both.
 >

@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::records::{DiceTerm, WeaponProperty};
-use crate::{Citation, ContentId, RulingId, RulingOptionId};
+use crate::{Citation, ContentHash, ContentId, RulingId, RulingOptionId};
 
 /// One encoding file: our mechanics for one record.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,12 +25,42 @@ pub enum Encoding {
     MasteryProperty(FeaturesEncoding),
 }
 
+impl Encoding {
+    /// The Content ID of the record this encodes.
+    pub fn id(&self) -> &ContentId {
+        match self {
+            Encoding::Class(e) => &e.class,
+            Encoding::Subclass(e) => &e.subclass,
+            Encoding::Species(e)
+            | Encoding::Background(e)
+            | Encoding::Feat(e)
+            | Encoding::MasteryProperty(e) => &e.id,
+        }
+    }
+
+    /// The hash of its record's Upstream record that it was reviewed against (ADR-0031).
+    pub fn reviewed(&self) -> Option<ContentHash> {
+        match self {
+            Encoding::Class(e) => e.reviewed,
+            Encoding::Subclass(e) => e.reviewed,
+            Encoding::Species(e)
+            | Encoding::Background(e)
+            | Encoding::Feat(e)
+            | Encoding::MasteryProperty(e) => e.reviewed,
+        }
+    }
+}
+
 /// What a class grants at each level.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClassEncoding {
     /// The class record this encodes.
     pub class: ContentId,
+    /// The hash of its record's Upstream record that it was reviewed against: present
+    /// exactly when the record has one (ADR-0031).
+    #[serde(default)]
+    pub reviewed: Option<ContentHash>,
     pub features: Vec<LevelFeature>,
     /// The class's spell slots, if it casts with them.
     #[serde(default)]
@@ -43,6 +73,10 @@ pub struct ClassEncoding {
 pub struct SubclassEncoding {
     /// The subclass record this encodes.
     pub subclass: ContentId,
+    /// The hash of its record's Upstream record that it was reviewed against: present
+    /// exactly when the record has one (ADR-0031).
+    #[serde(default)]
+    pub reviewed: Option<ContentHash>,
     /// Each feature's level is a level in the subclass's class.
     pub features: Vec<LevelFeature>,
 }
@@ -78,6 +112,10 @@ pub struct LevelFeature {
 pub struct FeaturesEncoding {
     /// The record this encodes; its kind matches the encoding's variant.
     pub id: ContentId,
+    /// The hash of its record's Upstream record that it was reviewed against: present
+    /// exactly when the record has one (ADR-0031).
+    #[serde(default)]
+    pub reviewed: Option<ContentHash>,
     pub features: Vec<Feature>,
 }
 

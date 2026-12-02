@@ -5,7 +5,7 @@
 //! - [`Ruleset`], [`ResourceDecl`] and [`ActionEconomy`]: an edition's prefix and economy.
 //! - [`ContentId`] (`<ruleset>:<kind>/<slug>|<source>`, ADR-0008) and the typed
 //!   [`Id<R, K>`](Id) handles a Rules Pack hands out, with the kinds in [`kind`].
-//! - [`records`]: resolved records, the shape `mm-import` will produce.
+//! - [`records`]: resolved records, the shape `mm-import` produces.
 //! - [`effect`]: the closed Effect DSL (ADR-0010, ADR-0011) that encodings are written in.
 //! - [`Build`] and [`AssumptionSet`]: what is evaluated, and against what, with the
 //!   Encounter Baseline default target ([`EncounterProfile::baseline`], ADR-0024) and the
@@ -18,6 +18,8 @@
 //!   (ADR-0006).
 //! - [`Fp`]: the 128-bit fingerprint (ADR-0052).
 //! - [`Sources`]: named RON texts, the input to loading a pack.
+//! - [`UpstreamRecord`], [`UpstreamKey`] and [`ContentHash`]: which Upstream record a
+//!   Corpus record came from, and the sha256 an Encoding was reviewed against (ADR-0031).
 //!
 //! Dependencies are serde, thiserror and blake3 only, and not `mm-dice` (ADR-0034).
 
@@ -35,6 +37,7 @@ pub mod records;
 mod ruleset;
 mod ruling;
 mod sources;
+mod upstream;
 
 pub use assumptions::{
     AdventuringDayModel, AssumptionError, AssumptionSet, DEFAULT_NOVA_ROUNDS, EncounterProfile,
@@ -52,3 +55,4 @@ pub use ruling::{
     RulingOptionIdError, RulingSet,
 };
 pub use sources::{Source, SourceRole, Sources};
+pub use upstream::{ContentHash, ContentHashError, UpstreamKey, UpstreamKeyError, UpstreamRecord};

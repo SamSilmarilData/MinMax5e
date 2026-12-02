@@ -1,11 +1,11 @@
-//! Resolved records: what a piece of content *is*, in the shape `mm-import` will produce
-//! from the corpus (architecture §1). What it *does* is its encoding ([`effect`](crate::effect)).
+//! Resolved records: what a piece of content *is*, in the shape `mm-import` produces from
+//! the Corpus (architecture §1). What it *does* is its encoding ([`effect`](crate::effect)).
 //!
 //! The fixtures write records by hand; nothing here is rules text.
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Ability, ContentId};
+use crate::{Ability, ContentId, UpstreamRecord};
 
 /// One record in a records file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +31,18 @@ impl Record {
             Record::Weapon(r) => &r.id,
         }
     }
+
+    /// The Upstream record it was imported from, if it has one.
+    pub fn upstream(&self) -> Option<&UpstreamRecord> {
+        match self {
+            Record::Class(r) => r.upstream.as_ref(),
+            Record::Subclass(r) => r.upstream.as_ref(),
+            Record::Species(r) | Record::MasteryProperty(r) => r.upstream.as_ref(),
+            Record::Background(r) => r.upstream.as_ref(),
+            Record::Feat(r) => r.upstream.as_ref(),
+            Record::Weapon(r) => r.upstream.as_ref(),
+        }
+    }
 }
 
 /// A record whose only fields are its identity: all its mechanics are in its encoding. A
@@ -40,6 +52,9 @@ impl Record {
 pub struct NamedRecord {
     pub id: ContentId,
     pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +62,9 @@ pub struct NamedRecord {
 pub struct ClassRecord {
     pub id: ContentId,
     pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
     /// The class level at which a subclass is chosen, if the class has subclasses.
     #[serde(default)]
     pub subclass_level: Option<u8>,
@@ -73,6 +91,9 @@ pub struct FeatSlot {
 pub struct SubclassRecord {
     pub id: ContentId,
     pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
     /// The class it is a subclass of.
     pub class: ContentId,
 }
@@ -83,6 +104,9 @@ pub struct SubclassRecord {
 pub struct BackgroundRecord {
     pub id: ContentId,
     pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
     /// The abilities its increases go to: +2 to one and +1 to another, or +1 to each.
     #[serde(default)]
     pub abilities: Vec<Ability>,
@@ -98,6 +122,9 @@ pub struct BackgroundRecord {
 pub struct FeatRecord {
     pub id: ContentId,
     pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
     /// Its category. A feat without one fits no [`FeatSlot`]: only a Build file names it.
     #[serde(default)]
     pub category: Option<FeatCategory>,
@@ -152,6 +179,9 @@ pub struct AbilityIncrease {
 pub struct WeaponRecord {
     pub id: ContentId,
     pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
     /// The weapon's damage dice; the wielder's ability modifier is added on a hit.
     pub damage: DiceTerm,
     pub properties: Vec<WeaponProperty>,

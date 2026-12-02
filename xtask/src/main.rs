@@ -6,9 +6,11 @@
 
 mod adr;
 mod amendments;
+mod bump;
 mod check;
 mod comment_width;
 mod content_id;
+mod corpus_check;
 mod deps;
 mod git;
 mod glossary;
@@ -190,6 +192,21 @@ enum Command {
         #[command(subcommand)]
         hook: hook::Hook,
     },
+    /// Rewrite the lockfile to pin a 5e.tools release, hashing its files over the network,
+    /// or from a local `5etools-src` checkout, with `mm-cli lock` (ADR-0027, local only).
+    Bump {
+        /// The release tag to pin; a `--from` checkout must have it checked out.
+        tag: String,
+        /// A `5etools-src` checkout holding the release, read in place of the network.
+        #[arg(long)]
+        from: Option<PathBuf>,
+        /// The lockfile to rewrite; defaults to this repository's `upstream.lock.toml`.
+        #[arg(long)]
+        lock: Option<PathBuf>,
+    },
+    /// Fetch the pinned Corpus, import it and validate the pack, printing counts only
+    /// (spec #150, local only). Fails while any in-scope record has no encoding.
+    CorpusCheck,
     /// Check that solve Jobs give the same bits natively and under wasmtime (ADR-0050).
     ///
     /// Builds mm-testkit's xhash-jobs for the host and for wasm32-wasip1, runs every entry
@@ -252,6 +269,13 @@ fn main() -> ExitCode {
         }
         Command::Lint { root } => lint::run(&root.unwrap_or_else(repo_root)),
         Command::MacGate { root, pr } => mac_gate::run(&root.unwrap_or_else(repo_root), pr),
+        Command::Bump { tag, from, lock } => bump::run(
+            &repo_root(),
+            &tag,
+            from.as_deref(),
+            &lock.unwrap_or_else(|| repo_root().join(bump::LOCK_FILE)),
+        ),
+        Command::CorpusCheck => corpus_check::run(&repo_root()),
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
         Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
         Command::Hook { hook } => {
@@ -292,8 +316,8 @@ mod tests {
     use clap::CommandFactory as _;
 
     use super::{
-        Cli, adr, comment_width, deps, glossary, leak, lint, mac_gate, oracle_day, proptest_seeds,
-        snapshot_header, stale, tolerance, variant_list, wasm,
+        Cli, adr, bump, comment_width, corpus_check, deps, glossary, leak, lint, mac_gate,
+        oracle_day, proptest_seeds, snapshot_header, stale, tolerance, variant_list, wasm,
     };
 
     #[test]
@@ -301,7 +325,9 @@ mod tests {
         let cli = Cli::command();
         for name in [
             adr::NAME,
+            bump::NAME,
             comment_width::NAME,
+            corpus_check::NAME,
             deps::NAME,
             glossary::NAME,
             leak::NAME,

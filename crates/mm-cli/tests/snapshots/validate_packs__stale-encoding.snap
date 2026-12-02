@@ -1,0 +1,16 @@
+---
+source: crates/mm-cli/tests/validate_packs.rs
+expression: stderr
+---
+error: the pack has 1 problem(s)
+    Diagnostic severity: error
+
+Error: Stale encoding: 2024:feat/test-errata|tst was reviewed against 1111111111111111111111111111111111111111111111111111111111111111, but its Upstream record's hash is now 2222222222222222222222222222222222222222222222222222222222222222 (ADR-0031)
+    Diagnostic severity: error
+
+Begin snippet for malformed/stale-encoding/encodings/test-errata.ron starting at line 4, column 1
+
+snippet line 4:     id: "2024:feat/test-errata|tst",
+snippet line 5:     reviewed: Some("1111111111111111111111111111111111111111111111111111111111111111"),
+    label at line 5, columns 20 to 85: here
+snippet line 6:     features: [],

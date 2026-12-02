@@ -1,0 +1,9 @@
+// fixture: synthetic
+// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
+// An implementation, after a Dragonborn's fire ancestry. Its Breath Weapon is an action
+// the DSL does not model yet.
+Species((
+    id: "2024:species/test-wyrmkin-ember|tst",
+    reviewed: Some("0d46539b4423e1bc6a64df8f406809b96563ace34c3ee959963c649e67a40f31"),
+    features: [],
+))

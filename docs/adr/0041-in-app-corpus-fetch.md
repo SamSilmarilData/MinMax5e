@@ -4,6 +4,8 @@ status: proposed
 
 # The app downloads and updates its own copy of the corpus
 
+> *Amended 2026-12-02 (development fetch, [#161](https://github.com/SamSilmarilData/MinMax5e/issues/161#issuecomment-7353217473)):* the developer-only fetch command in Considered Options is `mm-cli fetch`, not `cargo xtask fetch`; ADR-0027's amendment describes it.
+
 > *Amended 2026-11-27 (web delivery, ADR-0043). Verified 2026-11-27 unless marked.*
 >
 > - **Source order: jsDelivr first, raw GitHub second.**

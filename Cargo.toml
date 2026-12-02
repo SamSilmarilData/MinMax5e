@@ -32,6 +32,8 @@ regex = "1"
 serde_json = "1"
 syn = { version = "2", features = ["full", "visit"] }
 proc-macro2 = "1"
+sha2 = "0.10"
+directories = "6"
 
 # The dependency list is fixed by the walking-skeleton spec before the crates that use
 # it exist. Drop this once every entry has a user.

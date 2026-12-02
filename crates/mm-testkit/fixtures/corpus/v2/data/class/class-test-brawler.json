@@ -1,0 +1,34 @@
+{
+	"_fixture": "synthetic",
+	"class": [
+		{
+			"name": "Test Brawler",
+			"source": "TST",
+			"page": 13,
+			"reskinOf": {
+				"name": "Test Warrior",
+				"source": "TST"
+			},
+			"_copy": {
+				"name": "Test Warrior",
+				"source": "TST"
+			}
+		}
+	],
+	"subclass": [
+		{
+			"name": "Test Bruiser",
+			"shortName": "Test Bruiser",
+			"source": "TST",
+			"className": "Test Brawler",
+			"classSource": "TST",
+			"_copy": {
+				"name": "Test Vanguard",
+				"shortName": "Test Vanguard",
+				"source": "TST",
+				"className": "Test Warrior",
+				"classSource": "TST"
+			}
+		}
+	]
+}

@@ -28,6 +28,13 @@ confidence-threshold = 0.9
 # Allowances for licences new crates will bring in (blake3, miette, num-*).
 unused-allowed-license = "allow"
 
+# One exception, by crate: `option-ext` (MPL-2.0, file-level copyleft), which
+# `directories` needs for the cache directory ADR-0028 names (#156). It is used unmodified,
+# so the MIT binary owes only its licence notice.
+exceptions = [
+  { name = "option-ext", allow = ["MPL-2.0"] },
+]
+
 [licenses.private]
 # Workspace crates are `publish = false`; they are checked by `xtask deps` instead.
 ignore = true

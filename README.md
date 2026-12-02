@@ -97,6 +97,8 @@ The repo guards. This table is the one list of them; a test in `xtask/tests/guar
 | `cargo xtask lint` | local only | Clippy for CI's lint target, `x86_64-unknown-linux-gnu`, from any host, so `#[cfg]`-gated code is linted as CI lints it, then rustdoc's check that every doc link resolves and none goes from a public doc to a private item; run before the first push (CLAUDE.md). Its module doc, `xtask/src/lint.rs`, says why |
 | `cargo xtask stale` | local only | Not a guard: finds each phrase given in the tracked text files, even where a line or comment wraps it, and fails if any is found; with `--issues`, in the open issues' bodies and comments too, through `gh`. For the old wording of a concept a diff changed (CLAUDE.md's "Before review"). Reads the working tree |
 | `cargo xtask amendments` | local only | Each dated amendment on the branch's ticket (the number its name starts with, or `--issue`) is linked from a commit message since the merge base with `main`, as [`CODING_STANDARDS.md`](CODING_STANDARDS.md)'s "Deviations travel with their record" asks; reads the ticket through `gh`, so CI does not run it (CLAUDE.md's "Before review"). With `--list`, it checks nothing and prints each amendment's URL and reason, for the first commit to link |
+| `cargo xtask bump` | local only | Not a guard: `cargo xtask bump <tag> [--from <folder>]` rewrites `upstream.lock.toml` to pin a 5e.tools release ([ADR-0027](docs/adr/0027-5etools-local-corpus.md)), hashing that tag's files with `mm-cli lock`, over the network or from a local `5etools-src` checkout of the tag. Its module doc, `xtask/src/bump.rs`, says what it checks |
+| `cargo xtask corpus-check` | local only | The real Corpus through the pipeline: `mm-cli fetch`, `import` and `validate-packs` on the committed `upstream.lock.toml` and `rulesets.toml`, printing counts only, for a pull request's local-only criteria (spec [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150)). Fails while an in-scope record has no encoding. CI never fetches the Corpus, and it posts no commit status. Its module doc, `xtask/src/corpus_check.rs`, lists what it prints |
 | `cargo xtask mac-gate` | owner's Mac; local only | A pull request's macOS gate, run on its head at close-out as `--pr <n>` (without it, on HEAD): the commands of CI's macOS test job (its `STEPS`: the workspace tests, `xhash` and its ignored tests) on aarch64 macOS, in a clean worktree of the commit, with the wasmtime `ci.yml` pins. Posts the `mac-gate` commit status, which branch protection on `main` requires, to the commit it tested. Its module doc, `xtask/src/mac_gate.rs`, holds its scope and when it refuses to run |
 | `cargo xtask xhash` | local (`mac-gate`) + CI on main | Solve Jobs give the same bits natively and in WebAssembly ([ADR-0050](docs/adr/0050-solve-as-deterministic-job-plan.md)). Needs [wasmtime](https://wasmtime.dev) on PATH. The fixed job set, every fixture Build and the fixture Queries' plans, is listed in `xtask/xhash.toml`, which says how to add to it |
 | `cargo run -p mm-cli -- validate-packs` | CI | The 2024 Ruleset's embedded encodings load cleanly |
@@ -119,14 +121,15 @@ Snapshot tests use [insta](https://insta.rs). After a deliberate change in outpu
 | `mm-dice` | The distribution kernel: exact damage distributions, moments, d20 outcomes and AC lanes |
 | `mm-core` | The shared vocabulary: Rulesets, Content IDs, the Effect DSL, records, Builds and fingerprints |
 | `mm-load` | Loads records and RON encodings into a Rules Pack for one Ruleset |
+| `mm-import` | Verifies the pinned Corpus and imports it into a Rules Pack's records, behind its `Fetcher` port, with no I/O of its own |
 | `mm-engine` | Compiles a Build into a Combat Kit and evaluates it exactly over AC lanes |
 | `mm-solver` | Solves a Query: plans it into Jobs, runs them and merges their results |
 | `mm-rules-2024` | The 2024 Ruleset: its economy and its embedded encodings |
-| `mm-cli` | The command-line shell: `evaluate`, `solve` and `validate-packs` |
+| `mm-cli` | The command-line shell: `evaluate`, `solve`, `validate-packs`, and `lock`, `fetch` and `import` for the Corpus |
 | `mm-testkit` | Test oracles and synthetic fixtures, used only from integration tests, and `xhash-jobs`, the runner `cargo xtask xhash` hashes |
 | `xtask` | The repo guards and the cross-target hash |
 
-The rest of the crate map (`mm-import`, `mm-app-core`, `mm-gui`, `mm-worker` and others) arrives with the build-order step that needs it.
+The rest of the crate map (`mm-app-core`, `mm-gui`, `mm-worker` and others) arrives with the build-order step that needs it.
 
 ### Planned architecture
 

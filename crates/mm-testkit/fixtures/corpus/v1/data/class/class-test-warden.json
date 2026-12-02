@@ -1,0 +1,81 @@
+{
+	"_fixture": "synthetic",
+	"class": [
+		{
+			"name": "Test Warden",
+			"source": "TST",
+			"page": 11,
+			"edition": "one",
+			"tstDrift": true,
+			"hd": {
+				"number": 1,
+				"faces": 8
+			},
+			"proficiency": [
+				"dex",
+				"wis"
+			],
+			"classFeatures": [
+				"Weapon Mastery|Test Warden|TST|1",
+				{
+					"classFeature": "Test Warden Subclass|Test Warden|TST|3",
+					"gainSubclassFeature": true
+				}
+			],
+			"subclassTitle": "Test Warden Subclass"
+		}
+	],
+	"subclass": [
+		{
+			"name": "Test Pathfinder",
+			"shortName": "Test Pathfinder",
+			"source": "TST",
+			"className": "Test Warden",
+			"classSource": "TST",
+			"page": 12,
+			"edition": "one",
+			"subclassFeatures": [
+				"Test Pathfinder|Test Warden|TST|Test Pathfinder|TST|3"
+			]
+		}
+	],
+	"classFeature": [
+		{
+			"name": "Weapon Mastery",
+			"source": "TST",
+			"page": 11,
+			"className": "Test Warden",
+			"classSource": "TST",
+			"level": 1,
+			"entries": [
+				"The warden uses the mastery property of the weapons it trains with."
+			]
+		},
+		{
+			"name": "Test Warden Subclass",
+			"source": "TST",
+			"page": 11,
+			"className": "Test Warden",
+			"classSource": "TST",
+			"level": 3,
+			"entries": [
+				"The warden picks a subclass."
+			]
+		}
+	],
+	"subclassFeature": [
+		{
+			"name": "Test Pathfinder",
+			"source": "TST",
+			"page": 12,
+			"className": "Test Warden",
+			"classSource": "TST",
+			"subclassShortName": "Test Pathfinder",
+			"subclassSource": "TST",
+			"level": 3,
+			"entries": [
+				"The warden never loses its way."
+			]
+		}
+	]
+}
