@@ -371,6 +371,25 @@ fn it_is_quiet_about_the_hook_when_enabled_by_its_absolute_path() {
     assert!(!run.stderr().contains("core.hooksPath"), "{}", run.stderr());
 }
 
+/// The path names `.githooks` through a symlink, as macOS's `/var` names `/private/var`.
+#[cfg(unix)]
+#[test]
+fn it_is_quiet_about_the_hook_when_its_path_runs_through_a_symlink() {
+    let tree = TempTree::git();
+    tree.track("README.md", "hi\n");
+    tree.write(".githooks/pre-commit", "#!/bin/sh\n");
+    let link = tree.path().join("hooks-link");
+    std::os::unix::fs::symlink(tree.path().join(".githooks"), &link).expect("a symlink");
+    tree.run_git(&[
+        "config",
+        "core.hooksPath",
+        link.to_str().expect("a UTF-8 temp path"),
+    ]);
+    let run = scan(&tree);
+    run.assert_ok();
+    assert!(!run.stderr().contains("core.hooksPath"), "{}", run.stderr());
+}
+
 #[test]
 fn it_warns_when_the_hooks_path_names_another_directory() {
     let tree = TempTree::git();
