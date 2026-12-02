@@ -170,15 +170,20 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
-    /// Run the macOS gate on HEAD, on the owner's Mac, and post its `mac-gate` commit status
-    /// (#129): the tests, `xhash` and its ignored tests, in a clean worktree of the commit.
+    /// Run the macOS gate on a pull request's head, on the owner's Mac, and post its `mac-gate`
+    /// commit status (#129): the tests, `xhash` and its ignored tests, in a clean worktree of
+    /// the commit.
     ///
-    /// Refuses to run unless HEAD is pushed and the head of an open pull request, the host is
-    /// aarch64 macOS, and wasmtime is the version `ci.yml` pins.
+    /// Refuses to run unless the commit is pushed and the head of an open pull request, the
+    /// host is aarch64 macOS, and wasmtime is the version `ci.yml` pins.
     MacGate {
-        /// The repository whose HEAD to test; defaults to this one.
+        /// The repository to gate from, which holds the gate's worktree: its HEAD is tested
+        /// unless `--pr` names a pull request. Defaults to this one.
         #[arg(long)]
         root: Option<PathBuf>,
+        /// Test this open pull request's head instead of HEAD, wherever HEAD is.
+        #[arg(long)]
+        pr: Option<u64>,
     },
     /// Run a Claude Code hook: read its JSON on stdin and answer on stdout (local only).
     Hook {
@@ -246,7 +251,7 @@ fn main() -> ExitCode {
             wasm::run(&manifest_path.unwrap_or_else(|| repo_root().join("Cargo.toml")))
         }
         Command::Lint { root } => lint::run(&root.unwrap_or_else(repo_root)),
-        Command::MacGate { root } => mac_gate::run(&root.unwrap_or_else(repo_root)),
+        Command::MacGate { root, pr } => mac_gate::run(&root.unwrap_or_else(repo_root), pr),
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
         Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
         Command::Hook { hook } => {

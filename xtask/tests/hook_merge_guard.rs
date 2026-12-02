@@ -326,7 +326,7 @@ fn a_merge_whose_head_has_no_mac_gate_status_is_denied_naming_the_commit() {
     let reason = denial(&gh.run(close_out)).unwrap();
     assert!(reason.contains("no `mac-gate` status"), "{reason}");
     assert!(reason.contains(HEAD), "{reason}");
-    assert!(reason.contains("cargo xtask mac-gate"), "{reason}");
+    assert!(reason.contains("cargo xtask mac-gate --pr 44"), "{reason}");
 }
 
 #[test]

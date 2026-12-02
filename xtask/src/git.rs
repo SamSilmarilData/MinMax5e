@@ -1,7 +1,7 @@
 //! Reading tracked files from the git index.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, bail};
@@ -203,6 +203,29 @@ fn nul_separated(stdout: &[u8]) -> Vec<String> {
         .filter(|entry| !entry.is_empty())
         .map(|entry| String::from_utf8_lossy(entry).into_owned())
         .collect()
+}
+
+/// The main working tree of the repository at `root`: `root` itself, or, when `root` is a
+/// linked worktree, the tree whose `.git` directory it shares. `None` when that directory
+/// has no working tree around it.
+pub fn main_worktree(root: &Path) -> Result<Option<PathBuf>> {
+    let output = Command::new("git")
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .current_dir(root)
+        .output()
+        .context("running git rev-parse")?;
+    if !output.status.success() {
+        bail!(
+            "git rev-parse --git-common-dir failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    let common = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+    if common.file_name() == Some(".git".as_ref()) {
+        Ok(common.parent().map(Path::to_path_buf))
+    } else {
+        Ok(None)
+    }
 }
 
 /// The repository's `core.hooksPath` setting, if any.

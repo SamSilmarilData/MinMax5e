@@ -2,7 +2,8 @@
 //!
 //! CI runs the tests and the cross-target hash (ADR-0050) on macOS only on `main`. A pull
 //! request gets them here instead: on the owner's aarch64 Mac, the native target the hash is
-//! about. `mac-gate` tests the commit at HEAD of the repository at its root:
+//! about. `mac-gate` tests the head commit of the open pull request `--pr` names, or else
+//! the commit at HEAD of the repository at its root:
 //!
 //! 1. It refuses to run, naming each reason, when the commit is not on `origin` (after a
 //!    fetch), when no open pull request has it as its head, when a CI check on it has
@@ -19,8 +20,8 @@
 //!    worktree's path never changes, so a run rebuilds only what changed since the last.
 //!    `CARGO_TARGET_DIR` is unset for them, as in CI: the workspace tests build throwaway
 //!    workspaces, which must not share one build directory.
-//! 4. It posts a commit status, context [`CONTEXT`], to the commit it tested, which may no
-//!    longer be HEAD by then: `success` when every step passed, `failure` otherwise. Branch
+//! 4. It posts a commit status, context [`CONTEXT`], to the commit it tested, whatever HEAD is
+//!    by then: `success` when every step passed, `failure` otherwise. Branch
 //!    protection on `main` requires that status, and the merge guard
 //!    ([`crate::hook`]) refuses a merge without it.
 //!
@@ -131,10 +132,21 @@ fn refusals(commit: &str, facts: &Facts) -> Vec<String> {
     reasons
 }
 
-/// Runs the gate on HEAD of the repository at `root`.
-pub fn run(root: &Path) -> Result<Outcome> {
-    let commit = git_stdout(root, &["rev-parse", "--verify", "HEAD^{commit}"])?;
-    let pull_request = pull_request(root, &commit)?;
+/// Runs the gate on the head of open pull request `pr`, or on HEAD of the repository at
+/// `root` when `pr` is `None`.
+pub fn run(root: &Path, pr: Option<u64>) -> Result<Outcome> {
+    let pulls = open_pull_requests(root)?;
+    let commit = match pr {
+        Some(number) => match pulls.iter().find(|pull| pull.number == number) {
+            Some(pull) => pull.head_ref_oid.clone(),
+            None => bail!("{NAME} refuses to run: there is no open pull request #{number}"),
+        },
+        None => git_stdout(root, &["rev-parse", "--verify", "HEAD^{commit}"])?,
+    };
+    let pull_request = pulls
+        .iter()
+        .find(|pull| pull.head_ref_oid == commit)
+        .map(|pull| pull.number);
     let facts = Facts {
         pushed: pushed(root, &commit)?,
         pull_request,
@@ -218,8 +230,8 @@ struct PullRequest {
     head_ref_oid: String,
 }
 
-/// The open pull request whose head is `commit`, through `gh`.
-fn pull_request(root: &Path, commit: &str) -> Result<Option<u64>> {
+/// The open pull requests, through `gh`.
+fn open_pull_requests(root: &Path) -> Result<Vec<PullRequest>> {
     let output = Command::new("gh")
         .args(["pr", "list", "--state", "open", "--limit", "200"])
         .args(["--json", "number,headRefOid"])
@@ -232,12 +244,7 @@ fn pull_request(root: &Path, commit: &str) -> Result<Option<u64>> {
             String::from_utf8_lossy(&output.stderr).trim()
         );
     }
-    let pulls: Vec<PullRequest> =
-        serde_json::from_slice(&output.stdout).context("parsing gh pr list's output")?;
-    Ok(pulls
-        .into_iter()
-        .find(|pull| pull.head_ref_oid == commit)
-        .map(|pull| pull.number))
+    serde_json::from_slice(&output.stdout).context("parsing gh pr list's output")
 }
 
 /// One check of a pull request, as `gh pr checks --json name,bucket,link` reports it.

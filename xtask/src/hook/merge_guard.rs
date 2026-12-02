@@ -256,10 +256,13 @@ fn refuse_head(merge: &Target<'_>) -> Option<String> {
         .status_check_rollup
         .iter()
         .find(|entry| entry.typename == "StatusContext" && entry.context == mac_gate::CONTEXT);
-    let run = format!(
-        "Run `cargo xtask mac-gate` on {} (CLAUDE.md, close-out).",
-        head.head_ref_oid
-    );
+    let run = match merge.pr {
+        Some(pr) => format!("Run `cargo xtask mac-gate --pr {pr}` (CLAUDE.md, close-out)."),
+        None => format!(
+            "Run `cargo xtask mac-gate` on {} (CLAUDE.md, close-out).",
+            head.head_ref_oid
+        ),
+    };
     match status {
         None => Some(format!(
             "head commit {} has no `{}` status. {run}",

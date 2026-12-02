@@ -99,11 +99,18 @@ impl Fakes {
     }
 
     fn run(&self, repo: &Repo) -> XtaskRun {
+        self.run_with(repo, &[])
+    }
+
+    /// Runs the gate with `args` after `--root`.
+    fn run_with(&self, repo: &Repo, args: &[&str]) -> XtaskRun {
         let mut path = OsString::from(self.dir.path());
         path.push(":");
         path.push(std::env::var_os("PATH").unwrap_or_default());
         let root = repo.tree.path().to_str().unwrap();
-        xtask_with(&["mac-gate", "--root", root], "", &[("PATH", &path)])
+        let mut all = vec!["mac-gate", "--root", root];
+        all.extend_from_slice(args);
+        xtask_with(&all, "", &[("PATH", &path)])
     }
 
     /// Each call of `tool`, as its arguments.
@@ -197,6 +204,56 @@ const STEPS: [&str; 3] = [
     "xtask xhash",
     "test --locked --package xtask --test xhash -- --ignored",
 ];
+
+#[test]
+fn a_pull_request_that_is_not_open_is_refused_and_nothing_runs() {
+    let repo = Repo::new();
+    repo.push();
+    let fakes = Fakes::new(&pulls(&[&repo.head()]), "51.0.0", "exit 0");
+    let run = fakes.run_with(&repo, &["--pr", "41"]);
+    run.assert_fails_with(&["no open pull request #41"]);
+    assert!(
+        fakes.calls("cargo").is_empty(),
+        "{:?}",
+        fakes.calls("cargo")
+    );
+}
+
+/// `--pr` gates that pull request's head, wherever the repository's HEAD is: a spec's
+/// integration branch is built in worktrees, not checked out at the root.
+#[test]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn a_named_pull_request_is_gated_at_its_head_wherever_head_is() {
+    let repo = Repo::new();
+    repo.push();
+    let tested = repo.head();
+    // The root moves on to a commit no pull request has, as its own branch can.
+    repo.tree.run_git(&[
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "commit",
+        "--quiet",
+        "--no-verify",
+        "--allow-empty",
+        "-m",
+        "unpushed",
+    ]);
+    let fakes = Fakes::new(&pulls(&[&tested]), "51.0.0", "exit 0");
+    fakes.run_with(&repo, &["--pr", "40"]).assert_ok();
+    assert_eq!(fakes.calls("cargo"), STEPS);
+    let posts: Vec<String> = fakes
+        .calls("gh")
+        .into_iter()
+        .filter(|call| call.starts_with("api"))
+        .collect();
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    assert!(
+        posts[0].contains(&format!("statuses/{tested} ")),
+        "{posts:?}"
+    );
+}
 
 #[test]
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
