@@ -354,3 +354,39 @@ fn it_is_quiet_about_the_hook_once_it_is_enabled() {
     run.assert_ok();
     assert!(!run.stderr().contains("core.hooksPath"), "{}", run.stderr());
 }
+
+#[test]
+fn it_is_quiet_about_the_hook_when_enabled_by_its_absolute_path() {
+    let tree = TempTree::git();
+    tree.track("README.md", "hi\n");
+    tree.write(".githooks/pre-commit", "#!/bin/sh\n");
+    let hooks = tree.path().join(".githooks");
+    tree.run_git(&[
+        "config",
+        "core.hooksPath",
+        hooks.to_str().expect("a UTF-8 temp path"),
+    ]);
+    let run = scan(&tree);
+    run.assert_ok();
+    assert!(!run.stderr().contains("core.hooksPath"), "{}", run.stderr());
+}
+
+#[test]
+fn it_warns_when_the_hooks_path_names_another_directory() {
+    let tree = TempTree::git();
+    tree.track("README.md", "hi\n");
+    tree.write("elsewhere/pre-commit", "#!/bin/sh\n");
+    let elsewhere = tree.path().join("elsewhere");
+    tree.run_git(&[
+        "config",
+        "core.hooksPath",
+        elsewhere.to_str().expect("a UTF-8 temp path"),
+    ]);
+    let run = scan(&tree);
+    run.assert_ok();
+    assert!(
+        run.stderr().contains("git config core.hooksPath .githooks"),
+        "{}",
+        run.stderr()
+    );
+}
