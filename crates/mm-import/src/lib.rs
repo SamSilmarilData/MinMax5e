@@ -34,10 +34,11 @@ use mm_core::records::Record;
 
 pub use fetch::{FetchError, Fetcher};
 pub use lock::{
-    CLASS_DIRECTORY, CORPUS_FILES, Lock, LockError, LockedFile, REPOSITORY, is_corpus_file,
+    CLASS_DIRECTORY, CORPUS_FILES, LOCK_FILE, Lock, LockError, LockHash, LockHashError, LockedFile,
+    REPOSITORY, is_corpus_file,
 };
 pub use manifest::{Changes, Manifest, ManifestEntry, ManifestError};
-pub use rulesets::{RULESET_2024, Rulesets, RulesetsError};
+pub use rulesets::{RULESET_2024, RULESETS_FILE, Rulesets, RulesetsError};
 pub use select::{OutOfScope, Report};
 
 /// Why an import failed. Messages name files and Upstream record keys, never Corpus text.
@@ -98,6 +99,14 @@ pub fn import(
 }
 
 impl Import {
+    /// The records in runs of one kind, in [`Import::records`]'s order, each with its
+    /// kind's Content ID word (`class`, `mastery-property`, …).
+    pub fn by_kind(&self) -> Vec<(&str, &[Record])> {
+        (self.records.chunk_by(|a, b| a.id().kind() == b.id().kind()))
+            .filter_map(|run| Some((run.first()?.id().kind(), run)))
+            .collect()
+    }
+
     /// The records as RON files for a pack's `records/` directory: one per kind, named
     /// after the kind's Content ID word (`class.ron`, `mastery-property.ron`, …), each a
     /// list `mm-load` reads.
@@ -105,15 +114,7 @@ impl Import {
     /// # Panics
     /// Never: records serialise to RON.
     pub fn files(&self) -> Vec<(String, String)> {
-        let mut files: Vec<(String, Vec<&Record>)> = Vec::new();
-        for record in &self.records {
-            let kind = record.id().kind();
-            match files.last_mut() {
-                Some((last, records)) if last == kind => records.push(record),
-                _ => files.push((kind.to_owned(), vec![record])),
-            }
-        }
-        files
+        self.by_kind()
             .into_iter()
             .map(|(kind, records)| {
                 let mut text =

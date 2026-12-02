@@ -2,6 +2,7 @@
 //! reads (ADR-0027). The committed `upstream.lock.toml` is one; tests build theirs from a
 //! folder with [`Lock::build`], which `cargo xtask bump` runs too, as `mm-cli lock`.
 
+use std::fmt;
 use std::path::Path;
 
 use mm_core::ContentHash;
@@ -10,6 +11,10 @@ use serde::{Deserialize, Serialize};
 use crate::canonical::{canonical, sha256};
 use crate::fetch;
 use crate::{FetchError, Fetcher};
+
+/// The committed lock's file name, at the repository root, and the one `mm-cli` reads by
+/// default.
+pub const LOCK_FILE: &str = "upstream.lock.toml";
 
 /// The repository the Corpus comes from (research 08 §1.1).
 pub const REPOSITORY: &str = "5etools-mirror-3/5etools-src";
@@ -114,16 +119,88 @@ impl Lock {
     }
 
     /// The lock's hash, naming its `corpus/` and `packs/` directories in the cache: the
-    /// first 16 hex digits of the sha256 of its canonical form, so two locks share a
-    /// directory only if they pin the same release and the same files.
+    /// first [`LockHash::LEN`] hex digits of the sha256 of its canonical form, so two locks
+    /// share a directory only if they pin the same release and the same files.
+    ///
+    /// Why 16 digits (64 bits), weighed against the alternatives:
+    /// - **The full 64-digit digest** makes a collision impossible in practice, but it
+    ///   lengthens every cache path by 48 characters, and the deepest ones
+    ///   (`corpus/<lockhash>/data/class/class-<name>.json` under a platform cache directory)
+    ///   are those a Windows build would bring nearest the 260-character `MAX_PATH`.
+    /// - **8 digits** (32 bits), git's short form, would serve too: a cache holds a lock per
+    ///   5e.tools release imported, a handful, and by the birthday bound n locks collide
+    ///   with odds about n²/2³³, some 1 in 10⁶ for a hundred locks.
+    /// - **16 digits** puts those odds at n²/2⁶⁵, about 1 in 10¹⁵ for a hundred locks, for
+    ///   8 characters more than the short form. And a collision would cost a fetch, not
+    ///   correctness: every cached file is checked against its lock's sha256 before it is
+    ///   used, so the second lock's fetch would replace the first's files.
     ///
     /// # Panics
     /// Never: a lock is strings only.
-    pub fn hash(&self) -> String {
+    pub fn hash(&self) -> LockHash {
         let value = serde_json::to_value(self).expect("a lock is plain strings");
         let mut hash = sha256(canonical(&value).as_bytes()).to_string();
-        hash.truncate(16);
-        hash
+        hash.truncate(LockHash::LEN);
+        LockHash(hash)
+    }
+}
+
+/// A lock's hash ([`Lock::hash`]): [`LockHash::LEN`] lower-case hex digits, which name the
+/// lock's directories in the cache.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct LockHash(String);
+
+/// Why a string is not a [`LockHash`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("`{0}` is not a lock hash ({len} lower-case hex digits)", len = LockHash::LEN)]
+pub struct LockHashError(pub String);
+
+impl LockHash {
+    /// The number of hex digits kept of the sha256; [`Lock::hash`] says why.
+    pub const LEN: usize = 16;
+
+    /// Parses [`LockHash::LEN`] lower-case hex digits.
+    ///
+    /// # Errors
+    /// If `text` is not of that form.
+    pub fn parse(text: &str) -> Result<LockHash, LockHashError> {
+        let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+        if text.len() == LockHash::LEN && text.chars().all(hex) {
+            Ok(LockHash(text.to_owned()))
+        } else {
+            Err(LockHashError(text.to_owned()))
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for LockHash {
+    type Error = LockHashError;
+
+    fn try_from(text: String) -> Result<LockHash, LockHashError> {
+        LockHash::parse(&text)
+    }
+}
+
+impl From<LockHash> for String {
+    fn from(hash: LockHash) -> String {
+        hash.0
+    }
+}
+
+impl fmt::Display for LockHash {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl AsRef<Path> for LockHash {
+    fn as_ref(&self) -> &Path {
+        Path::new(&self.0)
     }
 }
 
@@ -151,5 +228,20 @@ mod tests {
         ] {
             assert!(!is_corpus_file(path), "{path}");
         }
+    }
+
+    #[test]
+    fn a_lock_hash_is_sixteen_lower_case_hex_digits() {
+        assert!(LockHash::parse("0123456789abcdef").is_ok());
+        for text in [
+            "0123456789ABCDEF",
+            "0123456789abcde",
+            "0123456789abcdef0",
+            "../x",
+        ] {
+            assert!(LockHash::parse(text).is_err(), "{text}");
+        }
+        let lock = Lock::parse("repository = \"r\"\ntag = \"v1\"\ncommit = \"c\"\n").unwrap();
+        assert_eq!(LockHash::parse(lock.hash().as_str()), Ok(lock.hash()));
     }
 }

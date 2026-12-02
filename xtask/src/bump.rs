@@ -22,6 +22,10 @@ use crate::Outcome;
 /// The subcommand's name.
 pub const NAME: &str = "bump";
 
+/// The committed lock, `mm_import::LOCK_FILE`; `corpus_check`'s `the_files_are_committed`
+/// ties the two.
+pub const LOCK_FILE: &str = "upstream.lock.toml";
+
 /// The repository the Corpus comes from: `mm_import::REPOSITORY`, `mm-cli lock`'s default.
 /// xtask cannot depend on `mm-import`, so a test ties the two through the committed lock.
 pub const REPOSITORY: &str = "5etools-mirror-3/5etools-src";

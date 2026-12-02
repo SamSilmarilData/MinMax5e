@@ -17,6 +17,10 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+/// The committed `rulesets.toml`'s file name, at the repository root, and the one `mm-cli`
+/// reads by default.
+pub const RULESETS_FILE: &str = "rulesets.toml";
+
 /// The Ruleset whose pack the import writes. A source mapped to `2014` is read but not
 /// written (spec #150: no 2014 pack yet). It is `mm_rules_2024::Rules2024::PREFIX`, which
 /// this crate cannot depend on; a test in `mm-cli` ties the two.

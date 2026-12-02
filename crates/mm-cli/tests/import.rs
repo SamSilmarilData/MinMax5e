@@ -17,7 +17,7 @@ use scratch::{RULESETS, Scratch, pack_dir, path_str};
 
 impl Scratch {
     fn lock(&self) -> PathBuf {
-        self.root.join("upstream.lock.toml")
+        self.root.join(mm_import::LOCK_FILE)
     }
 
     /// `mm-cli lock` on `folder`, written to the scratch lock.
@@ -267,7 +267,7 @@ fn copy_tree(from: &Path, to: &Path) {
 impl Scratch {
     /// Replaces the scratch `rulesets.toml` with `text`.
     fn rulesets(&self, text: &str) {
-        fs::write(self.root.join("rulesets.toml"), text).expect("rulesets.toml");
+        fs::write(self.root.join(mm_import::RULESETS_FILE), text).expect("rulesets.toml");
     }
 
     /// `lock`, `fetch` and `import` on `folder`: the import's output.

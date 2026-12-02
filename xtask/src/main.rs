@@ -273,7 +273,7 @@ fn main() -> ExitCode {
             &repo_root(),
             &tag,
             from.as_deref(),
-            &lock.unwrap_or_else(|| repo_root().join("upstream.lock.toml")),
+            &lock.unwrap_or_else(|| repo_root().join(bump::LOCK_FILE)),
         ),
         Command::CorpusCheck => corpus_check::run(&repo_root()),
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),

@@ -32,7 +32,8 @@ use anyhow::{Context, Result, bail};
 use mm_core::effect::Encoding;
 use mm_core::{ContentHash, ContentId, Ruleset as _, SourceRole};
 use mm_import::{
-    Fetcher, Lock, Manifest, ManifestEntry, REPOSITORY, RULESET_2024, Report, Rulesets,
+    Fetcher, LOCK_FILE, Lock, LockHash, Manifest, ManifestEntry, REPOSITORY, RULESET_2024,
+    RULESETS_FILE, Report, Rulesets,
 };
 use mm_rules_2024::Rules2024;
 
@@ -70,7 +71,7 @@ pub struct LockArgs {
 #[derive(Debug, clap::Args)]
 pub struct FetchArgs {
     /// The lock naming the files and their sha256.
-    #[arg(long, default_value = "upstream.lock.toml")]
+    #[arg(long, default_value = LOCK_FILE)]
     lock: PathBuf,
     /// A local `5etools-src` checkout (or a corpus in its layout) to copy the files from;
     /// without it, they are downloaded at the lock's commit.
@@ -81,10 +82,10 @@ pub struct FetchArgs {
 #[derive(Debug, clap::Args)]
 pub struct ImportArgs {
     /// The lock whose fetched Corpus to import.
-    #[arg(long, default_value = "upstream.lock.toml")]
+    #[arg(long, default_value = LOCK_FILE)]
     lock: PathBuf,
     /// The source allowlist (ADR-0030).
-    #[arg(long, default_value = "rulesets.toml")]
+    #[arg(long, default_value = RULESETS_FILE)]
     rulesets: PathBuf,
     /// A directory of encodings to check for staleness, beside the Ruleset's embedded
     /// ones. Repeatable.
@@ -192,15 +193,8 @@ pub fn import(args: &ImportArgs) -> Result<String> {
         "Imported lock {lock_hash}: {} record(s) for Ruleset {RULESET_2024}",
         import.records.len()
     );
-    let mut kinds: Vec<(&str, usize)> = Vec::new();
-    for record in &import.records {
-        match kinds.last_mut() {
-            Some((kind, count)) if *kind == record.id().kind() => *count += 1,
-            _ => kinds.push((record.id().kind(), 1)),
-        }
-    }
-    for (kind, count) in kinds {
-        let _ = writeln!(out, "  {count:>4} {kind}");
+    for (kind, records) in import.by_kind() {
+        let _ = writeln!(out, "  {:>4} {kind}", records.len());
     }
     write_report(&mut out, &import.report);
     let _ = writeln!(out, "Pack: {}", pack.display());
@@ -341,10 +335,11 @@ fn reviewed_hashes(pack_dirs: &[PathBuf]) -> Result<BTreeMap<ContentId, ContentH
 /// The manifest to compare an import of lock `current` with: that of the lock imported
 /// last, if another; else the one `current`'s own manifest names as its baseline. None if
 /// there is neither.
-fn baseline(packs: &Path, current: &str) -> Result<Option<Manifest>> {
-    let latest = fs::read_to_string(packs.join(LATEST)).ok();
-    let lock = match latest.as_deref().map(str::trim) {
-        Some(latest) if latest != current => Some(latest.to_owned()),
+fn baseline(packs: &Path, current: &LockHash) -> Result<Option<Manifest>> {
+    let latest = (fs::read_to_string(packs.join(LATEST)).ok())
+        .and_then(|text| LockHash::parse(text.trim()).ok());
+    let lock = match latest {
+        Some(latest) if latest != *current => Some(latest),
         _ => read_manifest(packs, current)?.and_then(|own| own.baseline),
     };
     match lock {
@@ -354,7 +349,7 @@ fn baseline(packs: &Path, current: &str) -> Result<Option<Manifest>> {
 }
 
 /// The manifest of lock `lock`'s import, if the cache has one.
-fn read_manifest(packs: &Path, lock: &str) -> Result<Option<Manifest>> {
+fn read_manifest(packs: &Path, lock: &LockHash) -> Result<Option<Manifest>> {
     let path = packs.join(lock).join(MANIFEST);
     if !path.exists() {
         return Ok(None);

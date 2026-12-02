@@ -9,15 +9,17 @@ use mm_core::records::Record;
 use mm_core::{ContentHash, ContentId, UpstreamKey};
 use serde::{Deserialize, Serialize};
 
+use crate::LockHash;
+
 /// What one import wrote: its lock, the lock it was compared with, and every record's key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     /// The hash of the lock imported ([`Lock::hash`](crate::Lock::hash)).
-    pub lock: String,
+    pub lock: LockHash,
     /// The hash of the lock whose manifest this import was compared with, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub baseline: Option<String>,
+    pub baseline: Option<LockHash>,
     /// In key order.
     #[serde(default, rename = "record")]
     pub records: Vec<ManifestEntry>,
@@ -47,7 +49,7 @@ pub struct ManifestError(#[from] toml::de::Error);
 impl Manifest {
     /// The manifest of `records`, imported from lock `lock` and compared with `baseline`.
     /// A record with no Upstream record has no key, so it is left out.
-    pub fn new(lock: &str, baseline: Option<String>, records: &[Record]) -> Manifest {
+    pub fn new(lock: &LockHash, baseline: Option<LockHash>, records: &[Record]) -> Manifest {
         let mut records: Vec<ManifestEntry> = (records.iter())
             .filter_map(|record| {
                 record.upstream().map(|upstream| ManifestEntry {
@@ -59,7 +61,7 @@ impl Manifest {
             .collect();
         records.sort_by(|a, b| a.key.cmp(&b.key));
         Manifest {
-            lock: lock.to_owned(),
+            lock: lock.clone(),
             baseline,
             records,
         }

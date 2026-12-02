@@ -36,7 +36,7 @@ impl Scratch {
         ));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("a scratch directory");
-        fs::write(root.join("rulesets.toml"), RULESETS).expect("rulesets.toml");
+        fs::write(root.join(mm_import::RULESETS_FILE), RULESETS).expect("rulesets.toml");
         Scratch { root }
     }
 

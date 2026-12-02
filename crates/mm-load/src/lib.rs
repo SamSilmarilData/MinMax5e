@@ -81,7 +81,7 @@ pub struct FeaturesDef<T> {
 /// properties, each with its record type.
 pub trait FeaturesKind: Kind + private::Sealed {
     /// The record type of this kind.
-    type Record: HasId;
+    type Record: RecordIdentity;
 
     /// The pack's items of this kind, in load order.
     #[doc(hidden)]
@@ -91,15 +91,16 @@ pub trait FeaturesKind: Kind + private::Sealed {
     fn defs_mut<R>(pack: &mut Pack<R>) -> &mut [FeaturesDef<Self::Record>];
 }
 
-/// A record that knows its Content ID and its Upstream record. Its three impls are written
-/// out, as a macro would hide more than it saves (#143).
-pub trait HasId {
+/// What identifies a record: its Content ID, and its Upstream record (key and hash) when it
+/// was imported. Its three impls are written out, as a macro would hide more than it saves
+/// (#143).
+pub trait RecordIdentity {
     fn id(&self) -> &ContentId;
 
     fn upstream(&self) -> Option<&UpstreamRecord>;
 }
 
-impl HasId for NamedRecord {
+impl RecordIdentity for NamedRecord {
     fn id(&self) -> &ContentId {
         &self.id
     }
@@ -109,7 +110,7 @@ impl HasId for NamedRecord {
     }
 }
 
-impl HasId for BackgroundRecord {
+impl RecordIdentity for BackgroundRecord {
     fn id(&self) -> &ContentId {
         &self.id
     }
@@ -119,7 +120,7 @@ impl HasId for BackgroundRecord {
     }
 }
 
-impl HasId for FeatRecord {
+impl RecordIdentity for FeatRecord {
     fn id(&self) -> &ContentId {
         &self.id
     }
@@ -324,7 +325,9 @@ impl<R> Pack<R> {
 
     /// Which in-scope records have an encoding and which do not.
     pub fn coverage(&self) -> Coverage {
-        fn of<T: HasId>(defs: &[FeaturesDef<T>]) -> impl Iterator<Item = (&ContentId, bool)> {
+        fn of<T: RecordIdentity>(
+            defs: &[FeaturesDef<T>],
+        ) -> impl Iterator<Item = (&ContentId, bool)> {
             defs.iter()
                 .map(|def| (def.record.id(), def.encoding.is_some()))
         }
