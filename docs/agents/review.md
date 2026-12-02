@@ -29,6 +29,8 @@ Context: <optional>
 
 When `/implement-spec` builds a spec's tickets on one branch, each ticket's commits are a range, `<previous ticket's tip>..<its tip>`, starting from `main`. A full round runs one `spec-reviewer` per ticket, on its range with `Ticket: #<ticket>`, and one `standards-reviewer` on `main...<integration branch>` with `Ticket: #<spec>`. Fix commits after it are sized as below, with `Ticket: #<spec>`, and the token table gives one spec cell per ticket (#143).
 
+Each implementer posts its own ticket's amendments and heads-ups, as [`issue-tracker.md`](issue-tracker.md) shows, before the commit that links them, and reports their URLs. #151's implementers drafted theirs for the orchestrator to post, and each ticket then needed a commit to relink its in-repo amendments.
+
 ## Round sizes
 
 Size each round by what the fix commit changed. A commit that does several of these gets the largest size among them.
