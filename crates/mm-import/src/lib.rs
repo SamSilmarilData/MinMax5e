@@ -6,8 +6,8 @@
 //!
 //! The public seam:
 //! - [`Lock`] and [`LockedFile`]: the pinned release and each file's sha256; [`Lock::build`]
-//!   hashes a folder's Corpus files ([`is_corpus_file`]), and [`Lock::hash`] names the
-//!   cache directories.
+//!   hashes the Corpus files ([`is_corpus_file`]) a [`Fetcher`] reads, from a folder or
+//!   the network, and [`Lock::hash`] names the cache directories.
 //! - [`Fetcher`]: the port; [`LockedFile::fetch`] reads one file through it and checks it
 //!   against the lock.
 //! - [`Rulesets`]: `rulesets.toml`, the source allowlist and the class scope (ADR-0030),
