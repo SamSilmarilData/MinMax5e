@@ -46,7 +46,9 @@
 //!    ranked above every Build from B, and none of B's Builds reaches the top K anywhere.
 //!
 //! Point buy's 191,587 arrays fall to one per Str score on the fixture pack, which reads
-//! Str alone. Real content reads more abilities; #152 reads the collapse there.
+//! Str alone, as `crates/mm-cli/tests/solve.rs`'s
+//! `by_default_a_solve_takes_every_point_buy_array_and_counts_the_skybands_collapse`
+//! pins. Real content reads more abilities; #152 reads the collapse there.
 
 use std::collections::BTreeMap;
 
