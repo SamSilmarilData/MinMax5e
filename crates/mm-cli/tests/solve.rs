@@ -10,7 +10,7 @@ use mm_rules_2024::Rules2024;
 use mm_solver::{Lens, Options};
 use mm_testkit::keys::Keys;
 use mm_testkit::{brute_force, fixtures};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Runs `mm-cli solve <args>… --pack-dir <the fixture pack>`.
 fn solve(args: &[&str]) -> Output {
@@ -35,13 +35,14 @@ struct Solved {
     ranked: Vec<Shown>,
 }
 
-#[derive(Debug, Deserialize)]
+/// A shown Build and its E, which a snapshot may hold without its alternatives.
+#[derive(Debug, Serialize, Deserialize)]
 struct Shown {
     entry: ShownEntry,
     dpr: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 struct ShownEntry {
     canonical: Build,
 }
@@ -460,4 +461,30 @@ fn each_alternative_origin_reads_as_its_difference_from_the_shown_build() {
          \x20     origin   Str 19 Dex 14 Con 14\n",
         "{text}"
     );
+}
+
+#[test]
+fn base_arrays_overrides_the_query_files_with_the_standard_arrays_720_placements() {
+    // The near-duplicate Query gives the standard array's Str-first and Dex-first
+    // placements; `--base-arrays standard-array` widens it to all 720.
+    let ron = stdout_of(&solve(&[
+        &query_path("l5-nova-ac15-warrior"),
+        "--base-arrays",
+        "standard-array",
+        "--format",
+        "ron",
+    ]));
+    // The shown Builds and their E: in full, the result lists about 700 DPR-neutral
+    // origins, the same scores placed elsewhere among the abilities no Build reads.
+    let shown = ron::ser::to_string_pretty(&solved(&ron).ranked, ron::ser::PrettyConfig::default())
+        .expect("serialises");
+    insta::assert_snapshot!("l5-nova-ac15-warrior-standard-array", shown);
+    let (_, counters) = result_and_counters(&ron);
+    insta::assert_snapshot!("l5-nova-ac15-warrior-standard-array-counters", counters);
+    let given = stdout_of(&solve(&[
+        &query_path("l5-nova-ac15-warrior"),
+        "--format",
+        "ron",
+    ]));
+    assert_ne!(ron, given);
 }

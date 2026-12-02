@@ -9,8 +9,8 @@
 //! - `--ac` and `--hp`: the Encounter Baseline's at CR = the level (ADR-0024);
 //! - `--adv`: `none`; `--resist`: `off` (`--resist` alone means `on`);
 //! - `--require` and `--forbid`: none; given, they replace the file's lists;
-//! - the base arrays, which no flag sets: the standard array placed for Str first and for
-//!   Dex first;
+//! - `--base-arrays`: the file's, or else the standard array placed for Str first and for
+//!   Dex first, given as two arrays;
 //! - the Adventuring Day Model and the Nova horizon: the defaults `evaluate` uses;
 //! - `--top`: 3; `--budget`: none, so the Solve is exhaustive; `--rulings`: every Ruling
 //!   at the pack's default;
@@ -94,6 +94,11 @@ pub struct SolveArgs {
     /// A Content ID no Build may name. Repeatable; replaces the file's list.
     #[arg(long, value_parser = ContentId::parse)]
     forbid: Vec<ContentId>,
+    /// How the Base arrays are made: every array 27-point buy allows, or every placement
+    /// of the standard array. Replaces the file's. Defaults to the standard array placed
+    /// for Str first and for Dex first; other arrays are given in a Query file.
+    #[arg(long, value_enum)]
+    base_arrays: Option<BaseArraysArg>,
     /// How many Builds to show.
     #[arg(long, default_value_t = Options::default().top)]
     top: NonZeroUsize,
@@ -133,6 +138,12 @@ enum AdvArg {
     Adv,
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum BaseArraysArg {
+    PointBuy,
+    StandardArray,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum LensArg {
     Expected,
@@ -161,8 +172,8 @@ enum ResistArg {
 /// The level a Query without a file or `--level` asks for.
 const DEFAULT_LEVEL: Level = Level::MIN;
 
-/// The base arrays a Query without a file starts from: the standard array (15, 14, 13,
-/// 12, 10, 8) placed for Str first and for Dex first.
+/// The Base arrays a Query without a file or `--base-arrays` gives: the standard array
+/// (15, 14, 13, 12, 10, 8) placed for Str first and for Dex first.
 const DEFAULT_BASE_ARRAYS: [AbilityScores; 2] = [
     AbilityScores {
         str: 15,
@@ -295,6 +306,12 @@ fn resolve(args: &SolveArgs) -> Result<Query> {
     }
     if !args.forbid.is_empty() {
         query.forbid.clone_from(&args.forbid);
+    }
+    if let Some(arrays) = args.base_arrays {
+        query.base_arrays = match arrays {
+            BaseArraysArg::PointBuy => BaseArrays::PointBuy,
+            BaseArraysArg::StandardArray => BaseArrays::StandardArray,
+        };
     }
     Ok(query)
 }
