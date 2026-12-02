@@ -135,6 +135,9 @@ impl Lock {
     ///   correctness: every cached file is checked against its lock's sha256 before it is
     ///   used, so the second lock's fetch would replace the first's files.
     ///
+    /// These figures are unpinned arithmetic: no test checks the path lengths, the collision
+    /// odds or how many locks a cache holds.
+    ///
     /// # Panics
     /// Never: a lock is strings only.
     pub fn hash(&self) -> LockHash {

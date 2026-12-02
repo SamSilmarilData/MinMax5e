@@ -20,8 +20,9 @@ use anyhow::{Context as _, Result, bail};
 use crate::Outcome;
 use crate::bump::{LOCK_FILE, mm_cli};
 
-/// The committed source allowlist, `mm_import::RULESETS_FILE`; `the_files_are_committed`
-/// ties the two.
+/// The committed source allowlist, `mm_import::RULESETS_FILE`;
+/// `the_parsing_reads_mm_clis_own_output` ties the two, by leaving `mm-cli`'s `--rulesets`
+/// to its default.
 pub const RULESETS_FILE: &str = "rulesets.toml";
 
 /// The subcommand's name.
@@ -195,6 +196,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("xtask-corpus-check-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("a scratch directory");
+        // The same allowlist as `mm-cli`'s `tests/common/scratch.rs` `RULESETS`: xtask can't use
+        // `mm-cli`'s test helpers, and a `.toml` under `fixtures/` fails `leak-scan`.
         std::fs::write(
             dir.join(RULESETS_FILE),
             "classes = [\"Test Warrior|TST\", \"Test Crusader|TST\"]\n\n[sources]\nTST = \"2024\"\nTSTL = \"2014\"\n",
