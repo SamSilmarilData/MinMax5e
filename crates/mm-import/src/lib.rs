@@ -14,20 +14,24 @@
 //! - [`import`]: the locked files through a [`Fetcher`] → the 2024 records, each with
 //!   its Upstream record's key and hash. What each kind reads is the `derive` module's doc;
 //!   the canonical form hashed is the `canonical` module's.
+//! - [`Manifest`]: every imported key with its Content ID and hash, kept beside the pack;
+//!   [`Manifest::stale`] and [`Manifest::changes`] give the staleness report (ADR-0031).
 //!
 //! Not yet: `_versions` (#158), the drops, class scope and drift report (#157), the
-//! Legacy-compatible list (#159), the manifest and staleness report (#160).
+//! Legacy-compatible list (#159).
 
 mod canonical;
 mod derive;
 mod fetch;
 mod lock;
+mod manifest;
 mod rulesets;
 
 use mm_core::records::Record;
 
 pub use fetch::{FetchError, Fetcher};
 pub use lock::{Lock, LockError, LockedFile, REPOSITORY, is_corpus_file};
+pub use manifest::{Changes, Manifest, ManifestEntry, ManifestError};
 pub use rulesets::{RULESET_2024, Rulesets, RulesetsError};
 
 /// Why an import failed. Messages name files and Upstream record keys, never Corpus text.

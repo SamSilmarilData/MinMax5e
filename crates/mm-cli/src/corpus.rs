@@ -7,21 +7,39 @@
 //! place, which is refused when it lies inside a git working tree (ADR-0028's amendment).
 //! It holds `corpus/<lockhash>/`, the locked files at their repository paths, and
 //! `packs/<lockhash>/2024/records/`, the records `import` writes, which `--pack-dir`
-//! reads.
+//! reads. Beside each pack, `packs/<lockhash>/manifest.toml` holds every imported key with
+//! its Content ID and hash ([`Manifest`]), and `packs/latest` names the lock imported last.
+//!
+//! `import` ends with the staleness report (ADR-0031): the Stale encodings, those among the
+//! Ruleset's embedded encodings and `--pack-dir`'s whose `reviewed` hash is not their
+//! record's new hash, then the keys added and removed since the baseline. The baseline is
+//! the manifest of the lock imported last, if that was another lock; re-importing a lock
+//! keeps the baseline its manifest names, so the report repeats. With neither, the report
+//! says "no baseline" rather than list every key as added.
 //!
 //! Output names files, keys, Content IDs and counts, never Corpus text (spec #150, story
 //! 33).
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use mm_import::{Fetcher, Lock, REPOSITORY, RULESET_2024, Rulesets};
+use mm_core::effect::Encoding;
+use mm_core::{ContentHash, ContentId, Ruleset as _, SourceRole};
+use mm_import::{Fetcher, Lock, Manifest, ManifestEntry, REPOSITORY, RULESET_2024, Rulesets};
+use mm_rules_2024::Rules2024;
 
 /// The environment variable that moves the cache.
 const CACHE_VAR: &str = "MINMAX5E_CACHE";
+
+/// The file under `packs/` naming the lock imported last.
+const LATEST: &str = "latest";
+
+/// The manifest's file name, in `packs/<lockhash>/`.
+const MANIFEST: &str = "manifest.toml";
 
 #[derive(Debug, clap::Args)]
 pub struct LockArgs {
@@ -60,6 +78,10 @@ pub struct ImportArgs {
     /// The source allowlist (ADR-0030).
     #[arg(long, default_value = "rulesets.toml")]
     rulesets: PathBuf,
+    /// A directory of encodings to check for staleness, beside the Ruleset's embedded
+    /// ones. Repeatable.
+    #[arg(long = "pack-dir")]
+    pack_dirs: Vec<PathBuf>,
 }
 
 /// The folder adapter: Corpus files read from a directory in the repository's layout.
@@ -125,7 +147,8 @@ pub fn fetch(args: &FetchArgs) -> Result<String> {
 }
 
 /// Imports the cache's `corpus/<lockhash>/` into `packs/<lockhash>/2024/records/`,
-/// replacing what an earlier import wrote there.
+/// replacing what an earlier import wrote there, writes its manifest, and reports what
+/// went stale and which keys changed since the baseline.
 pub fn import(args: &ImportArgs) -> Result<String> {
     let lock = read_lock(&args.lock)?;
     let rulesets_text = fs::read_to_string(&args.rulesets)
@@ -140,6 +163,7 @@ pub fn import(args: &ImportArgs) -> Result<String> {
         );
     }
     let import = mm_import::import(&lock, &Folder(&corpus), &rulesets)?;
+    let reviewed = reviewed_hashes(&args.pack_dirs)?;
 
     let pack = cache.join("packs").join(lock.hash()).join(RULESET_2024);
     let records = pack.join("records");
@@ -174,7 +198,119 @@ pub fn import(args: &ImportArgs) -> Result<String> {
         let key = record.upstream().map_or("", |u| u.key.as_str());
         let _ = writeln!(out, "  {}  {key}", record.id());
     }
+
+    let packs = cache.join("packs");
+    let baseline = baseline(&packs, &lock.hash())?;
+    let manifest = Manifest::new(
+        &lock.hash(),
+        baseline.as_ref().map(|b| b.lock.clone()),
+        &import.records,
+    );
+    write_manifest(&packs, &manifest)?;
+    report_staleness(&mut out, &manifest, baseline.as_ref(), &reviewed);
     Ok(out)
+}
+
+/// Appends the staleness report to `out`: Content IDs, keys and counts only.
+fn report_staleness(
+    out: &mut String,
+    manifest: &Manifest,
+    baseline: Option<&Manifest>,
+    reviewed: &BTreeMap<ContentId, ContentHash>,
+) {
+    let line = |out: &mut String, label: &str, entry: &ManifestEntry| {
+        let _ = writeln!(out, "  {label}{}  {}", entry.id, entry.key);
+    };
+    let stale = manifest.stale(reviewed);
+    let _ = writeln!(out, "Stale encodings: {}", stale.len());
+    for entry in stale {
+        line(out, "", entry);
+    }
+    let Some(baseline) = baseline else {
+        let _ = writeln!(
+            out,
+            "Keys added or removed: no baseline, no earlier import in the cache"
+        );
+        return;
+    };
+    let changes = manifest.changes(baseline);
+    let _ = writeln!(
+        out,
+        "Keys added or removed since lock {}: {} added, {} removed",
+        baseline.lock,
+        changes.added.len(),
+        changes.removed.len()
+    );
+    for entry in changes.added {
+        line(out, "added    ", entry);
+    }
+    for entry in changes.removed {
+        line(out, "removed  ", entry);
+    }
+}
+
+/// The hash each encoding was reviewed against, by the Content ID it encodes: the
+/// Ruleset's embedded encodings and those under each of `pack_dirs`. Encodings with no
+/// `reviewed` hash are left out.
+fn reviewed_hashes(pack_dirs: &[PathBuf]) -> Result<BTreeMap<ContentId, ContentHash>> {
+    let mut sources = Rules2024::encodings();
+    for dir in pack_dirs {
+        sources = sources.chain(crate::read_pack_dir(dir)?);
+    }
+    let mut reviewed = BTreeMap::new();
+    for source in (sources.files.iter()).filter(|s| s.role == SourceRole::Encoding) {
+        let encoding: Encoding = ron::Options::default()
+            .from_str(&source.text)
+            .with_context(|| format!("parsing the encoding {}", source.name))?;
+        let (id, hash) = match encoding {
+            Encoding::Class(e) => (e.class, e.reviewed),
+            Encoding::Subclass(e) => (e.subclass, e.reviewed),
+            Encoding::Species(e)
+            | Encoding::Background(e)
+            | Encoding::Feat(e)
+            | Encoding::MasteryProperty(e) => (e.id, e.reviewed),
+        };
+        if let Some(hash) = hash {
+            reviewed.insert(id, hash);
+        }
+    }
+    Ok(reviewed)
+}
+
+/// The manifest to compare an import of lock `current` with: that of the lock imported
+/// last, if another; else the one `current`'s own manifest names as its baseline. None if
+/// there is neither.
+fn baseline(packs: &Path, current: &str) -> Result<Option<Manifest>> {
+    let latest = fs::read_to_string(packs.join(LATEST)).ok();
+    let lock = match latest.as_deref().map(str::trim) {
+        Some(latest) if latest != current => Some(latest.to_owned()),
+        _ => read_manifest(packs, current)?.and_then(|own| own.baseline),
+    };
+    match lock {
+        Some(lock) => read_manifest(packs, &lock),
+        None => Ok(None),
+    }
+}
+
+/// The manifest of lock `lock`'s import, if the cache has one.
+fn read_manifest(packs: &Path, lock: &str) -> Result<Option<Manifest>> {
+    let path = packs.join(lock).join(MANIFEST);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    Manifest::parse(&text)
+        .map(Some)
+        .with_context(|| format!("reading {}", path.display()))
+}
+
+/// Writes `manifest` beside its pack and names its lock as the one imported last.
+fn write_manifest(packs: &Path, manifest: &Manifest) -> Result<()> {
+    let path = packs.join(&manifest.lock).join(MANIFEST);
+    fs::write(&path, manifest.to_toml()).with_context(|| format!("writing {}", path.display()))?;
+    let latest = packs.join(LATEST);
+    fs::write(&latest, format!("{}\n", manifest.lock))
+        .with_context(|| format!("writing {}", latest.display()))
 }
 
 fn read_lock(path: &Path) -> Result<Lock> {

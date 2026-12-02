@@ -1,0 +1,46 @@
+{
+	"_fixture": "synthetic",
+	"race": [
+		{
+			"name": "Test Folk",
+			"source": "TST",
+			"page": 5,
+			"edition": "one",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Adaptable people found everywhere."
+			]
+		},
+		{
+			"name": "Test Kin",
+			"source": "TST",
+			"page": 5,
+			"edition": "one",
+			"size": [
+				"S",
+				"M"
+			],
+			"speed": 30,
+			"entries": [
+				"Close cousins of the folk."
+			]
+		},
+		{
+			"name": "Test Starborn",
+			"source": "TST",
+			"page": 5,
+			"edition": "one",
+			"size": [
+				"M"
+			],
+			"speed": 30,
+			"darkvision": 60,
+			"entries": [
+				"Once a turn, a hit deals radiant damage equal to the proficiency bonus."
+			]
+		}
+	]
+}
