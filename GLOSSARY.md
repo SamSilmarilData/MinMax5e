@@ -152,7 +152,7 @@ The combat-relevant projection of a Build state (attack bonuses, damage, riders,
 _Avoid_: stat block, compiled character
 
 **Kit Labels**:
-The names a Combat Kit's attack rows and riders are shown by in a Turn Plan. They change no result, so no fingerprint covers them.
+The names a Combat Kit's attack rows and riders are shown by in a Turn Plan, and the Partial encodings named beside a result. They change no result, so no fingerprint covers them.
 _Avoid_: display names
 
 **Loadout**:

@@ -107,10 +107,14 @@ fn dpr_at_ac_16(ron: &str) -> f64 {
 
 #[test]
 fn the_dueling_style_reaches_a_melee_weapon_held_in_one_hand_and_no_ranged_one() {
-    // The sideblade's Vex-like mastery changes the odds from the second attack on, so the
-    // gain is not a hand count's 1.0, as the darts' is below.
+    // +5 to hit against AC 16, over the default two Nova rounds: the style adds 2 to a hit
+    // or a crit. Round 1's attack lands on 11 or more, 1/2. The sideblade's Vex-like
+    // mastery gives round 2's attack advantage after a landed one (1/2), and then it misses
+    // only when both dice do, (1/2)², so it lands 3/4; otherwise 1/2. Expected landed
+    // attacks: 1/2 + 1/2 · 3/4 + 1/2 · 1/2 = 9/8, so 2 · 9/8 = 9/4 more over two rounds,
+    // 9/8 a round.
     let melee = |feats: &[&str]| dpr_at_ac_16(&evaluate(&warrior_1(feats, SIDEBLADE)));
-    assert!(melee(&[DUELIST]) > melee(&[]) + 0.5);
+    assert_close(melee(&[DUELIST]) - melee(&[]), 1.125);
     assert_eq!(
         evaluate(&warrior_1(&[DUELIST], HANDBOW)),
         evaluate(&warrior_1(&[], HANDBOW)),

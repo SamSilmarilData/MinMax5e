@@ -1,6 +1,6 @@
-// Tiefling, Chthonic legacy: Chill Touch deals damage in place of the Attack action,
-// which deals more for a Fighter or Paladin; False Life (level 3), Ray of Enfeeblement
-// (level 5) and the resistance change no damage dealt. So the Encoding is empty.
+// Tiefling, Chthonic legacy: Chill Touch is a damage cantrip cast in place of an attack.
+// False Life (level 3), Ray of Enfeeblement (level 5) and the resistance change no damage
+// dealt.
 Species((
     id: "2024:species/tiefling-chthonic-legacy|xphb",
     reviewed: Some("cac00b4139b084b2a7f9897de9f5daef14da3a5e364d6cc40647707d5027c063"),
@@ -9,4 +9,10 @@ Species((
         reference: "XPHB, chapter 4, Species Descriptions: Tiefling, Chthonic legacy (p. 197)",
     )),
     features: [],
+    unmodelled: [
+        (
+            feature: "Chill Touch, a damage cantrip cast in place of an attack",
+            reason: "a melee spell attack with the spellcasting ability, its Necrotic dice growing with character level: the turn state attacks only by the Attack action, with the weapon's own ability, and casts no cantrip",
+        ),
+    ],
 ))

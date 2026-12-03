@@ -639,6 +639,8 @@ Research 05 §3.3 is contradicted by measurement. That is recorded in the ADR-00
 
 ## 11. Build order (walking skeleton first)
 
+> *Amended 2026-12-03 ([#166](https://github.com/SamSilmarilData/MinMax5e/issues/166#issuecomment-7364005653)):* **CI no longer runs `validate-packs`,** so step 2's gate below records what passed when the step landed, not a check CI still makes. With no `xphb` record in CI the command loaded nothing; `crates/mm-rules-2024/tests/encodings.rs` checks the committed Encodings in its place, and `cargo xtask corpus-check` runs `validate-packs` on the real Corpus locally.
+
 > *Amended 2026-12-03 ([#174](https://github.com/SamSilmarilData/MinMax5e/issues/174#issuecomment-7387311654)):* **6b's gate is met.** The S2′ reading ran on real content (`cargo xtask corpus-check`, [research 16](research/16-s2-prime-on-real-content.md)), and §12's two S2′ rows are decided by its dated amendment of this date.
 
 > *Amended 2026-12-02 (step 6 split, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/156)):* **Step 6 splits into three specs.** 6a, [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150): the Corpus and `mm-import` (fetch, verify, import, the staleness report), on a synthetic corpus in CI and the real one locally. 6b, [#152](https://github.com/SamSilmarilData/MinMax5e/issues/152): the first real Encodings, and reading S2′ on real content, the gate step 5's amendment moved here. 6c, [#151](https://github.com/SamSilmarilData/MinMax5e/issues/151): point buy and the standard array as Base array generators.

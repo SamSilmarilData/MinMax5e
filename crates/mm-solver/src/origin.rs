@@ -811,11 +811,7 @@ impl Clamp {
     fn new(feats: &[Feat], slots: &[FeatSlot]) -> Clamp {
         let records: Vec<&FeatRecord> = feats.iter().map(|feat| &feat.record).collect();
         // A lowered score would break the argument: then every ability is kept exactly.
-        let lowers = records.iter().any(|feat| {
-            (feat.ability_increase.iter())
-                .flat_map(|increase| &increase.alternatives)
-                .any(|alternative| alternative.amount < 0)
-        });
+        let lowers = an_increase_lowers(records.iter().copied());
         let steps = (0..=slots.len())
             .map(|step| {
                 Ability::ALL.map(|ability| {
@@ -854,6 +850,15 @@ impl Clamp {
         }
         clamped
     }
+}
+
+/// Whether an increase of `feats` can lower a score, which breaks the clamp ("Scores
+/// clamped", above): then a walk, and the Base array skyline, clamp nothing.
+pub(crate) fn an_increase_lowers<'f>(feats: impl IntoIterator<Item = &'f FeatRecord>) -> bool {
+    (feats.into_iter())
+        .filter_map(|feat| feat.ability_increase.as_ref())
+        .flat_map(|increase| &increase.alternatives)
+        .any(|alternative| alternative.amount < 0)
 }
 
 /// How the slots `to_come` read `ability`, given `feats`.

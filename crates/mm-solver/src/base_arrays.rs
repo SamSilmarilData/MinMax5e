@@ -70,7 +70,7 @@ use mm_core::records::{FeatRecord, FeatSlot};
 use mm_core::{Ability, AbilityScores, Ruleset};
 use mm_load::Pack;
 
-use crate::skyline;
+use crate::{origin, skyline};
 
 /// The abilities compile reads from a Build's scores: Str, every attack's ability.
 /// Copied from `mm_engine`'s kit compile, not read from it: when compile reads another
@@ -84,10 +84,7 @@ const COMPILE_READS: [Ability; 1] = [Ability::Str];
 fn read_abilities<R: Ruleset>(pack: &Pack<R>) -> Vec<(Ability, i32)> {
     let feats = pack.features_defs::<kind::Feat>();
     // An increase that lowers a score would break the clamp: then nothing is clamped.
-    let lowers = (feats.iter())
-        .filter_map(|def| def.record.ability_increase.as_ref())
-        .flat_map(|increase| &increase.alternatives)
-        .any(|alternative| alternative.amount < 0);
+    let lowers = origin::an_increase_lowers(feats.iter().map(|def| &def.record));
     let named = feats
         .iter()
         .filter_map(|def| def.record.prerequisite.ability.as_ref())

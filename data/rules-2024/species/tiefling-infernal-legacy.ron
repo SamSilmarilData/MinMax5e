@@ -1,7 +1,7 @@
-// Tiefling, Infernal legacy: Hellish Rebuke (character level 3) deals damage as a
-// Reaction to being damaged. Fire Bolt deals damage in place of the Attack action,
-// which deals more for a Fighter or Paladin; Darkness (level 5) hinders both sides
-// alike, and the resistance changes no damage dealt.
+// Tiefling, Infernal legacy: Fire Bolt is a damage cantrip cast in place of an attack,
+// and Hellish Rebuke (character level 3) deals damage as a Reaction to being damaged.
+// Darkness (level 5) hinders both sides alike, and the resistance changes no damage
+// dealt.
 Species((
     id: "2024:species/tiefling-infernal-legacy|xphb",
     reviewed: Some("977cb94374175f98b9febc6eff528d93f56e30cd733979825d3f0f65eb5bee23"),
@@ -11,6 +11,10 @@ Species((
     )),
     features: [],
     unmodelled: [
+        (
+            feature: "Fire Bolt, a damage cantrip cast in place of an attack",
+            reason: "a ranged spell attack with the spellcasting ability, its Fire dice growing with character level: the turn state attacks only by the Attack action, with the weapon's own ability, and casts no cantrip",
+        ),
         (
             feature: "Hellish Rebuke (character level 3): damage as a Reaction",
             reason: "cast free once per Long Rest or with a slot: the turn state has no Reaction, and models no attack made against the character, and casts no spell but a rider's smite",

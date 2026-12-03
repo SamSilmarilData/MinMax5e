@@ -222,7 +222,7 @@ enum Command {
         #[arg(long, default_value_t = ceiling::DEFAULT_CEILING_GIB)]
         ceiling_gib: u64,
         /// The time limit, in seconds.
-        #[arg(long, default_value_t = 600)]
+        #[arg(long, default_value_t = ceiling::DEFAULT_LIMIT.as_secs())]
         limit_secs: u64,
         /// The command and its arguments, after `--`.
         #[arg(required = true, last = true)]

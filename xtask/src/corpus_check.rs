@@ -14,9 +14,9 @@
 //! optimised build's, and prints each one's work counters and wall time, which name no
 //! Content ID ([`work_counters`]); the shown Builds are left out. Each Query runs under
 //! [`ceiling::watch`] (#176): one whose memory passes the ceiling (8 GiB unless
-//! `--ceiling-gib` says otherwise), or still running after [`QUERY_LIMIT`], is killed and
-//! said to be, which is a reading too, and the next Query runs. Each Query's line ends with
-//! the largest footprint the guard read ([`report`]).
+//! `--ceiling-gib` says otherwise), or still running after [`ceiling::DEFAULT_LIMIT`], is
+//! killed and said to be, which is a reading too, and the next Query runs. Each Query's
+//! line ends with the largest footprint the guard read ([`report`]).
 //!
 //! It fails (exit 1) while any in-scope record has no encoding or one is stale, and errors
 //! (exit 2) if a step fails. Not a guard CI runs: CI never fetches the Corpus,
@@ -56,10 +56,6 @@ const STALE: &str = "Stale encodings: ";
 /// The S2′ Queries, each a level and a `--mode`: any class in scope, point buy, and the
 /// Encounter Baseline's target at the level, as `mm-cli solve` defaults to.
 pub const QUERIES: [(u8, &str); 4] = [(5, "nova"), (5, "sustained"), (8, "nova"), (8, "sustained")];
-
-/// How long an S2′ Query may run before it is stopped. ADR-0020 puts a single-class
-/// Query at one level in the live class, under a second; ten minutes is far past it.
-pub const QUERY_LIMIT: Duration = Duration::from_mins(10);
 
 /// The heading of `mm-cli solve`'s work counters, the first line [`work_counters`] keeps.
 const COUNTERS: &str = "S2′ counters";
@@ -121,7 +117,7 @@ pub fn run(root: &Path, ceiling: u64) -> Result<Outcome> {
     let solver = release_mm_cli(root)?;
     let limits = Limits {
         memory: ceiling,
-        time: QUERY_LIMIT,
+        time: ceiling::DEFAULT_LIMIT,
     };
     for (level, mode) in QUERIES {
         println!("S2′ Query: level {level}, {mode}, any class in scope, point buy");
@@ -140,9 +136,9 @@ pub fn run(root: &Path, ceiling: u64) -> Result<Outcome> {
 /// guard's stop and when, then the largest footprint read.
 fn report(watched: &Watched, limits: Limits) -> Result<String> {
     let ended = match &watched.ended {
-        Ended::Finished(output) => work_counters(output)
+        QueryEnded::Finished(output) => work_counters(output)
             .with_context(|| format!("{NAME}: mm-cli solve printed no work counters"))?,
-        Ended::Stopped(stop) => format!(
+        QueryEnded::Stopped(stop) => format!(
             "    {} after {:.1} s\n",
             ceiling::said(*stop, limits),
             watched.wall.as_secs_f64()
@@ -172,7 +168,7 @@ fn release_mm_cli(root: &Path) -> Result<PathBuf> {
 
 /// How a command [`within`] ran ended.
 #[derive(Debug, PartialEq, Eq)]
-enum Ended {
+enum QueryEnded {
     /// It succeeded, and printed this.
     Finished(String),
     /// [`ceiling::watch`] killed it, for this.
@@ -182,7 +178,7 @@ enum Ended {
 /// A command [`within`] ran: how it ended, its wall time and the largest footprint read.
 #[derive(Debug)]
 struct Watched {
-    ended: Ended,
+    ended: QueryEnded,
     wall: Duration,
     peak: u64,
 }
@@ -206,9 +202,9 @@ fn within(command: &mut Command, limits: Limits) -> Result<Watched> {
     let text =
         (reader.join()).map_err(|_| anyhow!("{NAME}: reading {command:?}'s output panicked"))??;
     let ended = match run.ended {
-        ceiling::Ended::Exited(status) if status.success() => Ended::Finished(text),
+        ceiling::Ended::Exited(status) if status.success() => QueryEnded::Finished(text),
         ceiling::Ended::Exited(_) => bail!("{NAME}: {command:?} failed; its error is above"),
-        ceiling::Ended::Stopped(stop) => Ended::Stopped(stop),
+        ceiling::Ended::Stopped(stop) => QueryEnded::Stopped(stop),
     };
     Ok(Watched {
         ended,
@@ -393,7 +389,7 @@ mod tests {
         let mut echo = Command::new("echo");
         echo.arg("done");
         let done = within(&mut echo, LIMITS).expect("echo runs");
-        assert_eq!(done.ended, Ended::Finished("done\n".to_owned()));
+        assert_eq!(done.ended, QueryEnded::Finished("done\n".to_owned()));
 
         let mut sleep = Command::new("sleep");
         sleep.arg("60");
@@ -402,7 +398,7 @@ mod tests {
             ..LIMITS
         };
         let stopped = within(&mut sleep, limits).expect("sleep runs");
-        assert_eq!(stopped.ended, Ended::Stopped(Stop::OverTime));
+        assert_eq!(stopped.ended, QueryEnded::Stopped(Stop::OverTime));
         assert!(stopped.wall < Duration::from_secs(30), "{stopped:?}");
 
         let mut sleep = Command::new("sleep");
@@ -412,7 +408,7 @@ mod tests {
             ..LIMITS
         };
         let stopped = within(&mut sleep, limits).expect("sleep runs");
-        assert_eq!(stopped.ended, Ended::Stopped(Stop::OverCeiling));
+        assert_eq!(stopped.ended, QueryEnded::Stopped(Stop::OverCeiling));
         assert!(stopped.peak > 1, "its footprint was read: {stopped:?}");
 
         let mut fails = Command::new("false");
@@ -424,7 +420,7 @@ mod tests {
         let counters = "S2′ counters for the Partition (Inline executor):\n\
                         Wall-clock: 1.0 ms (advisory: timings vary by machine and run)\n";
         let finished = Watched {
-            ended: Ended::Finished(format!("Optimality: proven\n{counters}QueryFp 01\n")),
+            ended: QueryEnded::Finished(format!("Optimality: proven\n{counters}QueryFp 01\n")),
             wall: Duration::from_millis(5),
             peak: ceiling::GIB / 4,
         };
@@ -433,7 +429,7 @@ mod tests {
             format!("{counters}    largest footprint read 0.25 GiB\n")
         );
         let stopped = Watched {
-            ended: Ended::Stopped(Stop::OverCeiling),
+            ended: QueryEnded::Stopped(Stop::OverCeiling),
             wall: Duration::from_millis(12_340),
             peak: 9 * ceiling::GIB,
         };
@@ -443,7 +439,7 @@ mod tests {
              \x20   largest footprint read 9.00 GiB\n"
         );
         let silent = Watched {
-            ended: Ended::Finished("Optimality: proven\n".to_owned()),
+            ended: QueryEnded::Finished("Optimality: proven\n".to_owned()),
             ..finished
         };
         assert!(report(&silent, LIMITS).is_err());

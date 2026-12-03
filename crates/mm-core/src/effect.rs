@@ -58,23 +58,45 @@ impl Encoding {
     /// An encoding that declares any is a Partial encoding.
     pub fn unmodelled(&self) -> Vec<(&str, &str)> {
         match self {
-            Encoding::Class(e) => level_unmodelled(&e.unmodelled),
-            Encoding::Subclass(e) => level_unmodelled(&e.unmodelled),
+            Encoding::Class(e) => pairs(&e.unmodelled),
+            Encoding::Subclass(e) => pairs(&e.unmodelled),
             Encoding::Species(e)
             | Encoding::Background(e)
             | Encoding::Feat(e)
             | Encoding::MasteryProperty(e)
-            | Encoding::Spell(e) => (e.unmodelled.iter())
-                .map(|u| (u.feature.as_str(), u.reason.as_str()))
-                .collect(),
+            | Encoding::Spell(e) => pairs(&e.unmodelled),
         }
     }
 }
 
+/// A feature an encoding declares unmodelled, with or without a level.
+trait Declared {
+    fn feature(&self) -> &str;
+    fn reason(&self) -> &str;
+}
+
+impl Declared for Unmodelled {
+    fn feature(&self) -> &str {
+        &self.feature
+    }
+    fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
+impl Declared for LevelUnmodelled {
+    fn feature(&self) -> &str {
+        &self.feature
+    }
+    fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
 /// Each of `unmodelled` as `(feature, reason)`.
-fn level_unmodelled(unmodelled: &[LevelUnmodelled]) -> Vec<(&str, &str)> {
+fn pairs<U: Declared>(unmodelled: &[U]) -> Vec<(&str, &str)> {
     (unmodelled.iter())
-        .map(|u| (u.feature.as_str(), u.reason.as_str()))
+        .map(|u| (u.feature(), u.reason()))
         .collect()
 }
 

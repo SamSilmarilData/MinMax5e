@@ -32,6 +32,11 @@ pub const GIB: u64 = 1 << 30;
 /// The default ceiling: half the owner's 16 GB machine.
 pub const DEFAULT_CEILING_GIB: u64 = 8;
 
+/// The default time limit, which each of `corpus-check`'s S2′ Queries runs under too.
+/// ADR-0020 puts a single-class Query at one level in the live class, under a second; ten
+/// minutes is far past it.
+pub const DEFAULT_LIMIT: Duration = Duration::from_mins(10);
+
 /// How much a child may use: memory in bytes, and wall time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -189,7 +194,7 @@ mod tests {
 
     const LIMITS: Limits = Limits {
         memory: 8 * GIB,
-        time: Duration::from_secs(600),
+        time: DEFAULT_LIMIT,
     };
 
     #[test]
