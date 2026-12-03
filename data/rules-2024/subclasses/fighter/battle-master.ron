@@ -1,0 +1,51 @@
+// The Battle Master. Its maneuvers spend Superiority Dice, a resource kind the engine
+// does not have, so Combat Superiority and each feature that grows it is declared
+// unmodelled. Features that change no damage are encoded with no riders.
+Subclass((
+    subclass: "2024:subclass/fighter/battle-master|xphb",
+    reviewed: Some("7b6280130f9f45dcfde570c6b12f7535191a4d424c36f2bd967d001c93aa5fbe"),
+    features: [
+        (
+            level: 3,
+            name: "Student of War",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Battle Master: Student of War (p. 94)"),
+            riders: [],
+        ),
+        // Learning a creature's resistances and the like changes no damage the engine
+        // works out.
+        (
+            level: 7,
+            name: "Know Your Enemy",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Battle Master: Know Your Enemy (p. 94)"),
+            riders: [],
+        ),
+    ],
+    // Each cites its section in a comment, as an unmodelled feature has no citation field.
+    unmodelled: [
+        // XPHB, chapter 3, Fighter Subclasses: Battle Master: Combat Superiority (p. 93)
+        // and Maneuver Options (p. 94).
+        (
+            level: 3,
+            feature: "Combat Superiority: maneuvers fuelled by d8 Superiority Dice, more dice and maneuvers at levels 7 and 15",
+            reason: "Superiority Dice are not a resource kind",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Battle Master: Improved Combat Superiority (p. 94).
+        (
+            level: 10,
+            feature: "Improved Combat Superiority: Superiority Dice become d10s",
+            reason: "Superiority Dice are not a resource kind",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Battle Master: Relentless (p. 94).
+        (
+            level: 15,
+            feature: "Relentless: once a turn, a maneuver rolls a d8 instead of spending a die",
+            reason: "Superiority Dice are not a resource kind",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Battle Master: Ultimate Combat Superiority (p. 94).
+        (
+            level: 18,
+            feature: "Ultimate Combat Superiority: Superiority Dice become d12s",
+            reason: "Superiority Dice are not a resource kind",
+        ),
+    ],
+))

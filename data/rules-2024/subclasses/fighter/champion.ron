@@ -1,0 +1,50 @@
+// The Champion. Its wider crit ranges need d20 tables that crit below 20, its extra
+// Fighting Style feat a subclass feat slot the import does not carry, and its Heroic
+// Inspiration a reroll the engine does not model: each is declared unmodelled. Features
+// that change no damage are encoded with no riders.
+Subclass((
+    subclass: "2024:subclass/fighter/champion|xphb",
+    reviewed: Some("490c6802ac2172d9fa399f6567b3b3a0d8afb601251a9c90064622f7ddf200ef"),
+    features: [
+        // Advantage on Initiative and Athletics, and a move after a crit: no damage.
+        (
+            level: 3,
+            name: "Remarkable Athlete",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Champion: Remarkable Athlete (p. 96)"),
+            riders: [],
+        ),
+        (
+            level: 18,
+            name: "Survivor",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Champion: Survivor (p. 96)"),
+            riders: [],
+        ),
+    ],
+    // Each cites its section in a comment, as an unmodelled feature has no citation field.
+    unmodelled: [
+        // XPHB, chapter 3, Fighter Subclasses: Champion: Improved Critical (p. 96).
+        (
+            level: 3,
+            feature: "Improved Critical: weapon and unarmed attacks crit on a 19 or 20",
+            reason: "the d20 tables crit on a natural 20 only",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Champion: Additional Fighting Style (p. 96).
+        (
+            level: 7,
+            feature: "Additional Fighting Style: a second Fighting Style feat",
+            reason: "a subclass record carries no feat slot",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Champion: Heroic Warrior (p. 96).
+        (
+            level: 10,
+            feature: "Heroic Warrior: Heroic Inspiration at the start of each turn without it",
+            reason: "Heroic Inspiration, a reroll, is not a resource kind",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Champion: Superior Critical (p. 96).
+        (
+            level: 15,
+            feature: "Superior Critical: weapon and unarmed attacks crit on an 18 to 20",
+            reason: "the d20 tables crit on a natural 20 only",
+        ),
+    ],
+))
