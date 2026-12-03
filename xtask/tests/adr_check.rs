@@ -1,9 +1,9 @@
 //! `cargo xtask adr-check` as a process against seeded git repositories.
 //!
 //! CLAUDE.md: decision changes are recorded "as an amendment or a superseding ADR, never as
-//! a silent edit". So against a base commit, an accepted ADR may gain dated amendment blocks
-//! and change its `status:`, and nothing else. And `docs/adr/README.md` indexes every ADR
-//! under its own title.
+//! a silent edit". So against a base commit, an accepted ADR, or a proposed one already
+//! amended, may gain dated amendment blocks and change its `status:`, and nothing else. And
+//! `docs/adr/README.md` indexes every ADR under its own title.
 
 #![allow(
     clippy::unwrap_used,
@@ -119,7 +119,7 @@ fn editing_an_existing_amendment_fails() {
 }
 
 #[test]
-fn a_proposed_adr_may_be_edited_freely() {
+fn a_proposed_adr_never_amended_may_be_edited_freely() {
     let proposed = ACCEPTED.replace("status: accepted", "status: proposed");
     let tree = repo_with(&proposed);
     tree.write(
@@ -127,6 +127,27 @@ fn a_proposed_adr_may_be_edited_freely() {
         proposed.replace("because it is simple", "because it is fast"),
     );
     check(&tree).assert_ok();
+}
+
+/// #161 amended ADR-0041, then proposed and already amended, by appending to a Considered
+/// Options bullet; review caught it in spec #150's round 1.
+#[test]
+fn an_amended_proposed_adr_changes_only_by_amendment() {
+    let amended = ACCEPTED
+        .replace("status: accepted", "status: proposed")
+        .replace(
+            "> *Accepted 2026-11-27.*\n",
+            "> *Accepted 2026-11-27.*\n\n> *Amended 2026-12-01:* the example is kept.\n",
+        );
+    let tree = repo_with(&amended);
+    tree.write(
+        ADR,
+        amended.replace(
+            "- another rule.",
+            "- another rule. *(Amended 2026-12-02: a third.)*",
+        ),
+    );
+    check(&tree).assert_fails_with(&["docs/adr/0042-example.md:14: [adr-silent-edit]"]);
 }
 
 #[test]

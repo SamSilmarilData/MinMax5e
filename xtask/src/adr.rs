@@ -1,11 +1,14 @@
-//! `adr-check`: accepted ADRs change only by dated amendment (CLAUDE.md: "never as a silent
-//! edit").
+//! `adr-check`: accepted or amended ADRs change only by dated amendment (CLAUDE.md: "never
+//! as a silent edit").
 //!
-//! Each ADR whose `status:` is `accepted` at the base commit is compared with the working
-//! tree. It may gain lines inside dated amendment blocks (a blockquote whose first line starts
+//! Each ADR whose `status:` is `accepted` at the base commit, or that already holds a dated
+//! amendment block there, is compared with the working tree. It may gain lines inside dated
+//! amendment blocks (a blockquote whose first line starts
 //! `> *Amended YYYY-MM-DD`) and blank lines, and its `status:` line may change (for example to
 //! `superseded by ADR-…`). Any other added, changed or removed line fails, and so does
-//! deleting the file. ADRs that are new, or not accepted at the base, are not checked.
+//! deleting the file. ADRs that are new, or proposed and never amended at the base, are not
+//! checked: a draft may still be edited. Once amended, a proposed ADR is a record too (#161
+//! amended ADR-0041 inline, found only in spec #150's review).
 //!
 //! Every ADR in the working tree, new or old, also lists its amendment blocks newest first:
 //! each block's date is on or before the date of the block above it.
@@ -77,14 +80,16 @@ pub fn run(root: &Path, base: &str) -> Result<Outcome> {
             continue;
         }
         let old = git::stdout(root, &["show", &format!("{base}:{path}")])?;
-        if status(&old) != Some("accepted") {
+        let recorded = status(&old) == Some("accepted")
+            || old.lines().any(|line| amendment_start.is_match(line));
+        if !recorded {
             continue;
         }
         checked += 1;
         let Ok(new) = std::fs::read_to_string(root.join(path)) else {
             report.push(Check::SilentEdit.problem(
                 path,
-                "an accepted ADR was deleted; supersede it with a new ADR instead",
+                "an accepted or amended ADR was deleted; supersede it with a new ADR instead",
             ));
             continue;
         };
@@ -98,7 +103,7 @@ pub fn run(root: &Path, base: &str) -> Result<Outcome> {
             if !is_status_line(old_lines[index]) {
                 report.push(Check::SilentEdit.problem(
                     at_line(path, index),
-                    "changes or removes accepted text; record the change in a dated amendment instead",
+                    "changes or removes recorded text; record the change in a dated amendment instead",
                 ));
             }
         }
@@ -117,8 +122,8 @@ pub fn run(root: &Path, base: &str) -> Result<Outcome> {
     check_index(root, &mut report)?;
 
     Ok(report.finish(
-        &format!("{checked} accepted ADR(s) changed only by amendment since {base:.12}"),
-        "Accepted ADRs change by dated amendment or a superseding ADR (CLAUDE.md), and amendments are listed newest first.",
+        &format!("{checked} accepted or amended ADR(s) changed only by amendment since {base:.12}"),
+        "Accepted or amended ADRs change by dated amendment or a superseding ADR (CLAUDE.md), and amendments are listed newest first.",
     ))
 }
 
