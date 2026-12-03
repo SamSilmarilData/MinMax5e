@@ -89,7 +89,9 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   background, feats, base items and spell file carry the fields the importer reads, modelled on the
   XPHB records research 08 §4.1 describes, with `tst` names and our own paraphrase, and a
   few it skips (a page, entries, a buckler that is not a weapon, an item property). It also
-  has three records with `_versions` (#158), which go beyond `pack/`: a species with `_mod`
+  has a staff, a spellcasting focus with a weapon category and no weapon flag, as XPHB's
+  Staff and Wooden Staff are, which it imports as a weapon beyond `pack/` (#168), and
+  three records with `_versions` (#158), which go beyond `pack/`: a species with `_mod`
   lineages after the Elf, one with `_abstract` ancestries after the Dragonborn, and a feat
   per class list after Magic Initiate, with a background, Test Initiate, naming one of
   those feats by its lower-cased key, as XPHB's backgrounds name a Magic Initiate list.

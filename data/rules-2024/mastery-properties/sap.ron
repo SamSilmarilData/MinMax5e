@@ -1,0 +1,13 @@
+// Sap: a hit with the weapon gives the target disadvantage on its own next attack roll,
+// until the wielder's next turn starts. That weakens the target's attacks, not the
+// wielder's, so it changes no damage the wielder deals: the Encoding is empty, and its
+// citation is the claim to check.
+MasteryProperty((
+    id: "2024:mastery-property/sap|xphb",
+    reviewed: Some("0cb807e6c7aaf1d69c7baade0609bc66929262ad1c279f6c37812d973e9aea99"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 6, Weapons, Mastery Properties: Sap (p. 214)",
+    )),
+    features: [],
+))

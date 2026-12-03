@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::{stderr_of_failure, stdout_of};
+use mm_core::ContentId;
 use mm_core::records::Record;
 use mm_testkit::fixtures;
 use scratch::{RULESETS, Scratch, pack_dir, path_str};
@@ -116,12 +117,12 @@ fn the_imported_records_are_the_fixture_packs_each_with_its_upstream_record() {
         (imported.drain(..)).partition(|r| fixture_ids.contains(r.id().as_str()));
     let beyond: Vec<&str> = beyond.iter().map(|r| r.id().as_str()).collect();
     let mut expected: Vec<&str> = VERSIONS.iter().map(|(id, _)| *id).collect();
-    expected.extend([INITIATE, ABILITY_BOOST]);
+    expected.extend([INITIATE, ABILITY_BOOST, STAFF]);
     expected.sort_unstable();
     assert_eq!(
         beyond, expected,
-        "only `_versions`' records, the background naming one and the feat with two \
-         increases go beyond the fixture pack"
+        "only `_versions`' records, the background naming one, the feat with two \
+         increases and the staff go beyond the fixture pack"
     );
     let keys: Vec<String> = (imported.iter())
         .map(|r| r.upstream().expect("an Upstream record").key.to_string())
@@ -911,6 +912,31 @@ fn a_listed_class_or_a_subclass_whose_class_has_no_2024_version_fails_the_import
 
 // The spell kind (#167): `v1`'s spell file holds Test Smite, after Divine Smite, which
 // `RULESETS` lists and Test Crusader grants, and Test Spark, which it does not list.
+
+/// `v1`'s staff: a spellcasting focus with a weapon category and no `weapon` flag, as
+/// XPHB's Staff and Wooden Staff are (#168).
+const STAFF: &str = "2024:item/test-staff|tst";
+
+#[test]
+fn a_base_item_with_a_weapon_category_is_imported_as_a_weapon() {
+    let scratch = Scratch::new("staff");
+    let stdout = stdout_of(&scratch.import_folder(&v1()));
+    let records = records_in(&pack_dir(&stdout).join("records"));
+    let Some(Record::Weapon(staff)) = records.iter().find(|r| r.id().as_str() == STAFF) else {
+        panic!("{STAFF} in {records:?}");
+    };
+    assert_eq!((staff.damage.count, staff.damage.sides), (1, 6));
+    assert_eq!(
+        staff.mastery_property.as_ref().map(ContentId::as_str),
+        Some("2024:mastery-property/test-vex|tst")
+    );
+    assert!(
+        !imported_ids(&stdout)
+            .iter()
+            .any(|id| id.contains("buckler")),
+        "an item with no weapon category is still no weapon: {stdout}"
+    );
+}
 
 /// The spell `v1` lists, by Content ID and key.
 const SMITE: (&str, &str) = ("2024:spell/test-smite|tst", "Test Smite|TST");
