@@ -255,6 +255,7 @@ fn write_report(out: &mut String, report: &Report) {
             ),
             (dropped.reskins, "reskinned class"),
             (dropped.reskin_subclasses, "subclass of a reskinned class"),
+            (dropped.versioned_bases, "base of a record with versions"),
         ],
     );
     let scope = &report.out_of_scope;

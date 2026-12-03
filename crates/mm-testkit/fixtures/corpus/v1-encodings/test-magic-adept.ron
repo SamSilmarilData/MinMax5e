@@ -1,9 +1,0 @@
-// fixture: synthetic
-// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
-// An Origin feat after Magic Initiate, whose class lists are `_abstract` implementations;
-// the base, which 5e.tools also lists. The DSL has no spells yet.
-Feat((
-    id: "2024:feat/test-magic-adept|tst",
-    reviewed: Some("c75e9c9711b9ea3710b93647c1710ebf70a3eee0d84ac076f6261ccea23bb90d"),
-    features: [],
-))

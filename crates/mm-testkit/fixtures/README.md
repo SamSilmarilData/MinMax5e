@@ -103,6 +103,8 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   lineages after the Elf, one with `_abstract` ancestries after the Dragonborn, and a feat
   per class list after Magic Initiate, with a background, Test Initiate, naming one of
   those feats by its lower-cased key, as XPHB's backgrounds name a Magic Initiate list.
+  The import keeps their versions and drops their bases, which no character chooses
+  (the owner's ruling on #171).
   Every JSON file has the top-level `"_fixture": "synthetic"` marker, which the importer
   ignores. Its spell file also holds Test Spark, a cantrip the tests' spell list leaves
   out (#167), and its feats file Test Ability Boost, after XPHB's Ability Score

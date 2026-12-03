@@ -60,11 +60,16 @@ pub struct Gathered {
     pub(crate) baseitem: Vec<Value>,
     pub(crate) item_mastery: Vec<Value>,
     pub(crate) spell: Vec<Value>,
+    /// How many bases of records with `_versions` were left out.
+    pub(crate) versioned_bases: usize,
 }
 
 impl Gathered {
     /// Adds a Corpus file's records, each of a source `rulesets` lists with its `_versions`
-    /// resolved (the `versions` module). A record of an unlisted source is added as it is,
+    /// resolved (the `versions` module) into its versions alone: its base, a species with
+    /// no lineage chosen or Magic Initiate with no spell list, is no choice of its own, as
+    /// a character chooses a version (the owner's ruling on #171), so it is left out and
+    /// counted. A record of an unlisted source is added as it is,
     /// to be counted as ignored: its versions may build on a `_copy`, which is not
     /// resolved. Keys the import does not read, such as `_meta`, the fixtures' `_fixture`
     /// marker or `itemProperty`, are skipped.
@@ -76,6 +81,7 @@ impl Gathered {
         file: Map<String, Value>,
         rulesets: &Rulesets,
     ) -> Result<(), ImportError> {
+        let mut bases = 0;
         for (key, value) in file {
             let Value::Array(records) = value else {
                 continue;
@@ -84,13 +90,19 @@ impl Gathered {
                 for record in records {
                     let source = record.get("source").and_then(Value::as_str);
                     if source.and_then(|s| rulesets.ruleset(s)).is_some() {
-                        list.extend(versions::resolve(record)?);
+                        let mut resolved = versions::resolve(record)?;
+                        if resolved.len() > 1 {
+                            resolved.remove(0);
+                            bases += 1;
+                        }
+                        list.extend(resolved);
                     } else {
                         list.push(record);
                     }
                 }
             }
         }
+        self.versioned_bases += bases;
         Ok(())
     }
 

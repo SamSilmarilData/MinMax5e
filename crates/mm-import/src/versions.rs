@@ -1,7 +1,8 @@
 //! `_versions` resolution (research 08 §3.3, spec #150's pipeline): a record whose
 //! `_versions` lists variants, such as XPHB's species lineages or Magic Initiate per class
 //! list, becomes the base record and one ordinary record per variant, before anything else
-//! reads it. Each variant then gets its own Content ID, key and hash like any record.
+//! reads it. Each variant then gets its own Content ID, key and hash like any record; the
+//! base, which no character chooses, is then left out as it is gathered (`Gathered::add`).
 //!
 //! The two forms, as 5e.tools' `DataUtil.generic.getVersions` expands them
 //! ([utils.js](https://github.com/5etools-mirror-3/5etools-src/blob/v2.41.3/js/utils.js)):
