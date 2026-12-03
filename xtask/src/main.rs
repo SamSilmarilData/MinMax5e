@@ -54,8 +54,8 @@ enum Command {
         #[arg(long)]
         manifest_path: Option<PathBuf>,
     },
-    /// Check that accepted ADRs changed only by dated amendment since `base`, and that the ADR
-    /// index has a row for each ADR under its title.
+    /// Check that accepted or amended ADRs changed only by dated amendment since `base`, and
+    /// that the ADR index has a row for each ADR under its title.
     AdrCheck {
         /// The repository to check; defaults to this one.
         #[arg(long)]

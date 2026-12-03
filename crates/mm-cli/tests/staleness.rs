@@ -173,12 +173,7 @@ fn validate_packs_fails_on_the_v2_pack_with_the_v1_encodings_naming_each_stale_o
 #[test]
 fn v2_differs_from_v1_by_exactly_its_three_edits() {
     let text = |file: &str, pointer: &str, from: &str, to: &str| {
-        (
-            file.to_owned(),
-            pointer.to_owned(),
-            Value::from(from),
-            Value::from(to),
-        )
+        Difference::new(file, pointer, Value::from(from), Value::from(to))
     };
     let items = "data/items-base.json";
     let plainblade: Value = serde_json::from_str::<Value>(
@@ -205,15 +200,15 @@ fn v2_differs_from_v1_by_exactly_its_three_edits() {
             "Hard to bring down, and quick to recover.",
         ),
         // The rename: the record under its new key is the old one with its name changed.
-        (
-            items.to_owned(),
-            "/baseitem/Test Longblade|TST".to_owned(),
+        Difference::new(
+            items,
+            "/baseitem/Test Longblade|TST",
             Value::Null,
             longblade,
         ),
-        (
-            items.to_owned(),
-            "/baseitem/Test Plainblade|TST".to_owned(),
+        Difference::new(
+            items,
+            "/baseitem/Test Plainblade|TST",
             plainblade,
             Value::Null,
         ),
@@ -221,9 +216,31 @@ fn v2_differs_from_v1_by_exactly_its_three_edits() {
     assert_eq!(differences(&corpus("v1"), &corpus("v2")), expected);
 }
 
+/// One JSON leaf that differs between two corpus folders: its file, its pointer, and its
+/// value in each (`null` where it is absent).
+#[derive(Debug, PartialEq)]
+struct Difference {
+    file: String,
+    pointer: String,
+    v1: Value,
+    v2: Value,
+}
+
+impl Difference {
+    fn new(file: &str, pointer: &str, v1: Value, v2: Value) -> Self {
+        let (file, pointer) = (file.to_owned(), pointer.to_owned());
+        Self {
+            file,
+            pointer,
+            v1,
+            v2,
+        }
+    }
+}
+
 /// The JSON leaves that differ between the corpus folders `a` and `b`, in file and
 /// pointer order; a file or key on one side only is a difference with `null` on the other.
-fn differences(a: &Path, b: &Path) -> Vec<(String, String, Value, Value)> {
+fn differences(a: &Path, b: &Path) -> Vec<Difference> {
     let mut files: Vec<PathBuf> = json_files(a, a);
     files.extend(json_files(b, b));
     files.sort();
@@ -241,16 +258,28 @@ fn differences(a: &Path, b: &Path) -> Vec<(String, String, Value, Value)> {
     out
 }
 
-/// Each array element's segment: a record's `name|source`, so adding a record to both
-/// folders moves no pointer, or else its index.
+/// Each array element's segment: a record's `name|source` (or `name`), so adding a record to
+/// both folders moves no pointer, or else its index. A segment two elements share gains `#`
+/// and its index, so no element hides behind another.
 fn segments(items: &[Value]) -> Vec<(String, &Value)> {
+    let named: Vec<Option<String>> = (items.iter())
+        .map(|item| {
+            let field = |key| item.get(key).and_then(Value::as_str);
+            match (field("name"), field("source")) {
+                (Some(name), Some(source)) => Some(format!("{name}|{source}")),
+                (Some(name), None) => Some(name.to_owned()),
+                _ => None,
+            }
+        })
+        .collect();
     (items.iter().enumerate())
         .map(|(i, item)| {
-            let field = |key| item.get(key).and_then(Value::as_str);
-            let segment = match (field("name"), field("source")) {
-                (Some(name), Some(source)) => format!("{name}|{source}"),
-                (Some(name), None) => name.to_owned(),
-                _ => i.to_string(),
+            let segment = match &named[i] {
+                Some(name) if named.iter().filter(|n| n.as_ref() == Some(name)).count() == 1 => {
+                    name.clone()
+                }
+                Some(name) => format!("{name}#{i}"),
+                None => i.to_string(),
             };
             (segment, item)
         })
@@ -274,13 +303,7 @@ fn json_files(root: &Path, dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-fn diff_values(
-    file: &str,
-    pointer: String,
-    a: &Value,
-    b: &Value,
-    out: &mut Vec<(String, String, Value, Value)>,
-) {
+fn diff_values(file: &str, pointer: String, a: &Value, b: &Value, out: &mut Vec<Difference>) {
     match (a, b) {
         (Value::Object(x), Value::Object(y)) => {
             let mut keys: Vec<&String> = x.keys().chain(y.keys()).collect();
@@ -304,7 +327,7 @@ fn diff_values(
                 diff_values(file, format!("{pointer}/{key}"), va, vb, out);
             }
         }
-        _ if a != b => out.push((file.to_owned(), pointer, a.clone(), b.clone())),
+        _ if a != b => out.push(Difference::new(file, &pointer, a.clone(), b.clone())),
         _ => {}
     }
 }
