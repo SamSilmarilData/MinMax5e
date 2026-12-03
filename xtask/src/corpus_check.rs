@@ -12,25 +12,29 @@
 //! encoding), it then runs the S2′ Queries ([`QUERIES`], spec #152's story 21) on that
 //! pack through `mm-cli solve`, built with `--release` so that the wall time is an
 //! optimised build's, and prints each one's work counters and wall time, which name no
-//! Content ID ([`work_counters`]); the shown Builds are left out. A Query still running
-//! after [`QUERY_LIMIT`] is stopped, and said to be: that is a reading too.
+//! Content ID ([`work_counters`]); the shown Builds are left out. Each Query runs under
+//! [`ceiling::watch`] (#176): one whose memory passes the ceiling (8 GiB unless
+//! `--ceiling-gib` says otherwise), or still running after [`QUERY_LIMIT`], is killed and
+//! said to be, which is a reading too, and the next Query runs. Each Query's line ends with
+//! the largest footprint the guard read ([`report`]).
 //!
 //! It fails (exit 1) while any in-scope record has no encoding or one is stale, and errors
 //! (exit 2) if a step fails. Not a guard CI runs: CI never fetches the Corpus,
 //! and this posts no commit status. xtask depends on no workspace crate, so each step is
 //! `mm-cli` through `cargo run` ([`crate::bump::mm_cli`]), but the Queries, which run the
-//! release build's binary, so that one can be stopped.
+//! release build's binary, so that the guard watches `mm-cli` itself.
 
 use std::ffi::OsString;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 
 use crate::Outcome;
 use crate::bump::{LOCK_FILE, mm_cli};
+use crate::ceiling::{self, Limits, Stop};
 
 /// The committed source allowlist, `mm_import::RULESETS_FILE`;
 /// `the_parsing_reads_mm_clis_own_output` ties the two, by leaving `mm-cli`'s `--rulesets`
@@ -63,7 +67,8 @@ const COUNTERS: &str = "S2′ counters";
 /// The line after the counters that gives the wall time, the last [`work_counters`] keeps.
 const WALL_CLOCK: &str = "Wall-clock: ";
 
-pub fn run(root: &Path) -> Result<Outcome> {
+/// `cargo xtask corpus-check`, each S2′ Query killed past `ceiling` bytes of memory.
+pub fn run(root: &Path, ceiling: u64) -> Result<Outcome> {
     let lock = root.join(LOCK_FILE);
     let rulesets = root.join(RULESETS_FILE);
 
@@ -114,6 +119,10 @@ pub fn run(root: &Path) -> Result<Outcome> {
         return Ok(Outcome::Violations);
     }
     let solver = release_mm_cli(root)?;
+    let limits = Limits {
+        memory: ceiling,
+        time: QUERY_LIMIT,
+    };
     for (level, mode) in QUERIES {
         println!("S2′ Query: level {level}, {mode}, any class in scope, point buy");
         let mut solve = Command::new(&solver);
@@ -122,19 +131,27 @@ pub fn run(root: &Path) -> Result<Outcome> {
             .args(query_args(level, mode))
             .arg("--pack-dir")
             .arg(&pack);
-        match within(&mut solve, QUERY_LIMIT)? {
-            Some(output) => print!(
-                "{}",
-                work_counters(&output)
-                    .with_context(|| format!("{NAME}: mm-cli solve printed no work counters"))?
-            ),
-            None => println!(
-                "    stopped: not finished within {} minutes",
-                QUERY_LIMIT.as_secs() / 60
-            ),
-        }
+        print!("{}", report(&within(&mut solve, limits)?, limits)?);
     }
     Ok(Outcome::Clean)
+}
+
+/// What [`run`] prints for a Query that ran as `watched`: its work counters, or the
+/// guard's stop and when, then the largest footprint read.
+fn report(watched: &Watched, limits: Limits) -> Result<String> {
+    let ended = match &watched.ended {
+        Ended::Finished(output) => work_counters(output)
+            .with_context(|| format!("{NAME}: mm-cli solve printed no work counters"))?,
+        Ended::Stopped(stop) => format!(
+            "    {} after {:.1} s\n",
+            ceiling::said(*stop, limits),
+            watched.wall.as_secs_f64()
+        ),
+    };
+    Ok(format!(
+        "{ended}    largest footprint read {:.2} GiB\n",
+        ceiling::gib(watched.peak)
+    ))
 }
 
 /// The path of `mm-cli`'s binary, built with `--release`.
@@ -153,9 +170,26 @@ fn release_mm_cli(root: &Path) -> Result<PathBuf> {
     Ok(crate::xhash::target_dir(root)?.join("release").join(binary))
 }
 
-/// The stdout of `command` if it succeeds within `limit`, `None` if it is still running
-/// then (it is stopped), and an error, after its own on stderr, if it fails.
-fn within(command: &mut Command, limit: Duration) -> Result<Option<String>> {
+/// How a command [`within`] ran ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Ended {
+    /// It succeeded, and printed this.
+    Finished(String),
+    /// [`ceiling::watch`] killed it, for this.
+    Stopped(Stop),
+}
+
+/// A command [`within`] ran: how it ended, its wall time and the largest footprint read.
+#[derive(Debug)]
+struct Watched {
+    ended: Ended,
+    wall: Duration,
+    peak: u64,
+}
+
+/// Runs `command` under `limits`, through [`ceiling::watch`]; an error, after its own on
+/// stderr, if it fails.
+fn within(command: &mut Command, limits: Limits) -> Result<Watched> {
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -167,23 +201,20 @@ fn within(command: &mut Command, limit: Duration) -> Result<Option<String>> {
         let mut text = String::new();
         stdout.read_to_string(&mut text).map(|_| text)
     });
-    let started = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait()? {
-            let text = (reader.join())
-                .map_err(|_| anyhow!("{NAME}: reading {command:?}'s output panicked"))??;
-            if !status.success() {
-                bail!("{NAME}: {command:?} failed; its error is above");
-            }
-            return Ok(Some(text));
-        }
-        if started.elapsed() >= limit {
-            child.kill()?;
-            child.wait()?;
-            return Ok(None);
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
+    let run = ceiling::watch(&mut child, limits)?;
+    // The pipe closes when the child ends, however it ended.
+    let text =
+        (reader.join()).map_err(|_| anyhow!("{NAME}: reading {command:?}'s output panicked"))??;
+    let ended = match run.ended {
+        ceiling::Ended::Exited(status) if status.success() => Ended::Finished(text),
+        ceiling::Ended::Exited(_) => bail!("{NAME}: {command:?} failed; its error is above"),
+        ceiling::Ended::Stopped(stop) => Ended::Stopped(stop),
+    };
+    Ok(Watched {
+        ended,
+        wall: run.wall,
+        peak: run.peak,
+    })
 }
 
 /// `mm-cli solve`'s arguments for the S2′ Query at `level` in `mode`.
@@ -352,25 +383,70 @@ mod tests {
         assert_eq!(work_counters("Optimality: proven\n"), None);
     }
 
+    const LIMITS: Limits = Limits {
+        memory: 8 * ceiling::GIB,
+        time: Duration::from_secs(60),
+    };
+
     #[test]
-    fn a_command_still_running_at_the_limit_is_stopped() {
+    fn a_command_over_the_ceiling_or_still_running_at_the_limit_is_stopped() {
         let mut echo = Command::new("echo");
         echo.arg("done");
-        let done = within(&mut echo, Duration::from_secs(60)).expect("echo runs");
-        assert_eq!(done.as_deref(), Some("done\n"));
+        let done = within(&mut echo, LIMITS).expect("echo runs");
+        assert_eq!(done.ended, Ended::Finished("done\n".to_owned()));
 
         let mut sleep = Command::new("sleep");
         sleep.arg("60");
-        let started = Instant::now();
-        let stopped = within(&mut sleep, Duration::from_millis(100)).expect("sleep runs");
-        assert_eq!(stopped, None);
-        assert!(
-            started.elapsed() < Duration::from_secs(30),
-            "stopped at the limit"
-        );
+        let limits = Limits {
+            time: Duration::from_millis(100),
+            ..LIMITS
+        };
+        let stopped = within(&mut sleep, limits).expect("sleep runs");
+        assert_eq!(stopped.ended, Ended::Stopped(Stop::OverTime));
+        assert!(stopped.wall < Duration::from_secs(30), "{stopped:?}");
+
+        let mut sleep = Command::new("sleep");
+        sleep.arg("60");
+        let limits = Limits {
+            memory: 1,
+            ..LIMITS
+        };
+        let stopped = within(&mut sleep, limits).expect("sleep runs");
+        assert_eq!(stopped.ended, Ended::Stopped(Stop::OverCeiling));
+        assert!(stopped.peak > 1, "its footprint was read: {stopped:?}");
 
         let mut fails = Command::new("false");
-        assert!(within(&mut fails, Duration::from_secs(60)).is_err());
+        assert!(within(&mut fails, LIMITS).is_err());
+    }
+
+    #[test]
+    fn a_query_is_reported_by_its_counters_or_its_stop_then_its_footprint() {
+        let counters = "S2′ counters for the Partition (Inline executor):\n\
+                        Wall-clock: 1.0 ms (advisory: timings vary by machine and run)\n";
+        let finished = Watched {
+            ended: Ended::Finished(format!("Optimality: proven\n{counters}QueryFp 01\n")),
+            wall: Duration::from_millis(5),
+            peak: ceiling::GIB / 4,
+        };
+        assert_eq!(
+            report(&finished, LIMITS).expect("it has counters"),
+            format!("{counters}    largest footprint read 0.25 GiB\n")
+        );
+        let stopped = Watched {
+            ended: Ended::Stopped(Stop::OverCeiling),
+            wall: Duration::from_millis(12_340),
+            peak: 9 * ceiling::GIB,
+        };
+        assert_eq!(
+            report(&stopped, LIMITS).expect("a stop needs no counters"),
+            "    stopped: over the memory ceiling (8 GiB) after 12.3 s\n\
+             \x20   largest footprint read 9.00 GiB\n"
+        );
+        let silent = Watched {
+            ended: Ended::Finished("Optimality: proven\n".to_owned()),
+            ..finished
+        };
+        assert!(report(&silent, LIMITS).is_err());
     }
 
     #[test]

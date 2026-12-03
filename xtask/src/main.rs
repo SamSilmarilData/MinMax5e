@@ -207,8 +207,13 @@ enum Command {
     },
     /// Fetch the pinned Corpus, import it and validate the pack, then, with coverage
     /// complete, run the S2′ Queries on it, printing counts only (specs #150 and #152,
-    /// local only). Fails while any in-scope record has no encoding or one is stale.
-    CorpusCheck,
+    /// local only). Fails while any in-scope record has no encoding or one is stale. Each
+    /// Query is killed past a memory ceiling or ten minutes, and said to be (#176).
+    CorpusCheck {
+        /// Each Query's memory ceiling, in GiB.
+        #[arg(long, default_value_t = ceiling::DEFAULT_CEILING_GIB)]
+        ceiling_gib: u64,
+    },
     /// Run a command, killing it past a memory ceiling or a time limit (#176): how `mm-cli`
     /// runs on real content by hand. Prints how it ended, its wall time and the largest
     /// footprint read; fails if it was stopped or failed.
@@ -291,7 +296,9 @@ fn main() -> ExitCode {
             from.as_deref(),
             &lock.unwrap_or_else(|| repo_root().join(bump::LOCK_FILE)),
         ),
-        Command::CorpusCheck => corpus_check::run(&repo_root()),
+        Command::CorpusCheck { ceiling_gib } => {
+            corpus_check::run(&repo_root(), ceiling_gib * ceiling::GIB)
+        }
         Command::Capped {
             ceiling_gib,
             limit_secs,

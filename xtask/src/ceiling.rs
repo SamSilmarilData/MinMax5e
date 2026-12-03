@@ -151,19 +151,25 @@ pub fn run(program: &str, args: &[String], limits: Limits) -> Result<Outcome> {
         Ended::Exited(status) => format!("exited, {status}"),
         Ended::Stopped(stop) => said(stop, limits),
     };
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a footprint in GiB to two places"
-    )]
-    let peak = run.peak as f64 / GIB as f64;
     eprintln!(
-        "{NAME}: {ended}; wall {:.1} s; largest footprint read {peak:.2} GiB",
-        run.wall.as_secs_f64()
+        "{NAME}: {ended}; wall {:.1} s; largest footprint read {:.2} GiB",
+        run.wall.as_secs_f64(),
+        gib(run.peak)
     );
     Ok(match run.ended {
         Ended::Exited(status) if status.success() => Outcome::Clean,
         _ => Outcome::Violations,
     })
+}
+
+/// `bytes` in GiB, to print to two places.
+pub fn gib(bytes: u64) -> f64 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a footprint in GiB to two places"
+    )]
+    let gib = bytes as f64 / GIB as f64;
+    gib
 }
 
 /// How a stopped run is reported.
