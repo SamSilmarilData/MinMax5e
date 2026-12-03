@@ -1,10 +1,11 @@
 # 2024 encodings
 
 Hand-written RON Encodings of 2024-rules mechanics, one file per content item, in a
-folder per kind (`backgrounds/`, `feats/`), embedded by `mm-rules-2024` at build time and
-loaded by `mm-load` (ADR-0002, ADR-0010, ADR-0035). The Rulings they read (ADR-0006) sit
-in `rulings/`, one file each, as in a pack directory; each cites a published source and
-has a synthetic twin with a Rulings-matrix scenario in `mm-testkit`'s fixtures.
+folder per kind (`backgrounds/`, `classes/`, `feats/`, and `subclasses/` with a folder
+per class), embedded by `mm-rules-2024` at build time and loaded by `mm-load` (ADR-0002,
+ADR-0010, ADR-0035). The Rulings they read (ADR-0006) sit in `rulings/`, one file each,
+as in a pack directory; each cites a published source and has a synthetic twin with a
+Rulings-matrix scenario in `mm-testkit`'s fixtures.
 
 Each encodes a Corpus record, so it loads only beside an import of the real Corpus: a
 load reads these files only when it holds a record from a source they encode (`mm-load`'s
