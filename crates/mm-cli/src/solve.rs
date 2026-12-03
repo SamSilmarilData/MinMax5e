@@ -517,17 +517,19 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
 }
 
 /// The other values of each factor that give `ranked`'s kit, each origin as its difference
-/// from the shown Build, as [`Entry::alternatives`] gives them; the RON format holds the
-/// rows themselves.
+/// from the shown Build, as [`Entry::alternatives_within`] gives them, at most
+/// [`ORIGINS_LISTED`] origins and a line saying when there are more; the RON format holds
+/// the rows themselves.
 ///
-/// [`Entry::alternatives`]: mm_solver::lattice::Entry::alternatives
+/// [`Entry::alternatives_within`]: mm_solver::lattice::Entry::alternatives_within
 fn render_alternatives(out: &mut String, ranked: &Ranked) {
     let Alternatives {
         class_picks,
         species,
         origins,
         weapons,
-    } = ranked.entry.alternatives();
+        more_origins,
+    } = ranked.entry.alternatives_within(ORIGINS_LISTED);
     let class_picks = class_picks.into_iter().map(|pick| {
         let mut text = pick.class.to_string();
         for subclass in &pick.subclasses {
@@ -540,7 +542,7 @@ fn render_alternatives(out: &mut String, ranked: &Ranked) {
         .chain(origins.iter().map(|o| ("origin", origin_change_text(o))))
         .chain(weapons.iter().map(|w| ("weapon", w.to_string())))
         .collect();
-    if lines.is_empty() {
+    if lines.is_empty() && !more_origins {
         let _ = writeln!(out, "    DPR-neutral alternatives: none");
         return;
     }
@@ -548,7 +550,14 @@ fn render_alternatives(out: &mut String, ranked: &Ranked) {
     for (factor, value) in lines {
         let _ = writeln!(out, "      {factor:<8} {value}");
     }
+    if more_origins {
+        let _ = writeln!(out, "      origin   more than {ORIGINS_LISTED}, not listed");
+    }
 }
+
+/// The most origins a shown Build lists as DPR-neutral alternatives: on real content one
+/// factor class can hold billions (#176). No fixture Query's Build has as many.
+const ORIGINS_LISTED: usize = 32;
 
 /// An origin's difference from the shown Build on one line: its background, its scores,
 /// then each feat taken for one replaced, by their paths.

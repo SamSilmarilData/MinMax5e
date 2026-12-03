@@ -10,6 +10,18 @@
 //! ([`read_abilities`]). No other ability changes a kit or what a Build may take, so arrays
 //! are compared on these alone.
 //!
+//! # Clamped scores
+//!
+//! An ability only prerequisites read is compared up to the highest prerequisite score
+//! that names it, and any score above that as equal to it (#176; #154's heads-up on #152):
+//! both pass every prerequisite, and stay above it after any increase, since increases
+//! never lower a score. So two arrays that differ only above those scores make the same
+//! kits by the same choices, and case 1 below merges them. Str, which compile reads, is
+//! compared exactly. Were any increase in the pack to lower a score, nothing is clamped.
+//! Real content's prerequisites all ask for 13, which takes point buy's 191,587 arrays to
+//! 61,597 (unpinned: a reading of the XPHB pack, #176); the fixture pack's sole
+//! prerequisite names Str, so there it clamps nothing.
+//!
 //! # Why comparing raw scores is safe
 //!
 //! Every reader is monotone in the scores: a prerequisite is a minimum, and DPR never
@@ -30,12 +42,13 @@
 //!
 //! The skyband is built from the two cases that hold exactly:
 //!
-//! 1. **Arrays equal on the abilities read** make the same kits, by the same choices, at
-//!    the same E. Their least stands for all of them: adding the same increases keeps
-//!    their order, so it gives each of those kits its least Build. The rest are dropped,
+//! 1. **Arrays equal on the abilities read**, clamped, make the same kits, by the same
+//!    choices, at the same E. Their least stands for all of them: adding the same
+//!    increases keeps their order, so it gives each of those kits its least Build. The rest
+//!    are dropped,
 //!    and with them the DPR-neutral alternatives that started from them. (The order holds
-//!    unless increases take an ability no reader reads to the cap of 20 in both; the
-//!    shown Build is then another Build of the same kit.)
+//!    unless increases take an ability no reader reads, or one read only above its clamp,
+//!    to the cap of 20 in both; the shown Build is then another Build of the same kit.)
 //! 2. **The K-skyband** over what is left: an array stays while fewer than K others
 //!    dominate it, A dominating B when A is at least B in every ability read and its Str
 //!    keeps a higher modifier under every increase the background and feats could give
@@ -65,17 +78,39 @@ use crate::skyline;
 const COMPILE_READS: [Ability; 1] = [Ability::Str];
 
 /// Every ability `pack` reads, sorted and each once: Str, which compile reads, and each a
-/// feat prerequisite names.
-fn read_abilities<R: Ruleset>(pack: &Pack<R>) -> Vec<Ability> {
-    let named = pack
-        .features_defs::<kind::Feat>()
+/// feat prerequisite names; each with the highest score it is read up to ("Clamped
+/// scores", above): `i32::MAX` for an ability compile reads, else the highest
+/// prerequisite score that names it.
+fn read_abilities<R: Ruleset>(pack: &Pack<R>) -> Vec<(Ability, i32)> {
+    let feats = pack.features_defs::<kind::Feat>();
+    // An increase that lowers a score would break the clamp: then nothing is clamped.
+    let lowers = (feats.iter())
+        .filter_map(|def| def.record.ability_increase.as_ref())
+        .flat_map(|increase| &increase.alternatives)
+        .any(|alternative| alternative.amount < 0);
+    let named = feats
         .iter()
         .filter_map(|def| def.record.prerequisite.ability.as_ref())
-        .flat_map(|needs| needs.abilities.iter().copied());
-    let mut read: Vec<Ability> = COMPILE_READS.into_iter().chain(named).collect();
-    read.sort_unstable();
-    read.dedup();
-    read
+        .flat_map(|needs| {
+            needs
+                .abilities
+                .iter()
+                .map(|&ability| (ability, needs.score))
+        });
+    let mut read: BTreeMap<Ability, i32> = BTreeMap::new();
+    for (ability, score) in named {
+        let highest = read.entry(ability).or_insert(score);
+        *highest = (*highest).max(score);
+    }
+    for ability in COMPILE_READS {
+        read.insert(ability, i32::MAX);
+    }
+    if lowers {
+        for highest in read.values_mut() {
+            *highest = i32::MAX;
+        }
+    }
+    read.into_iter().collect()
 }
 
 /// The Base arrays of `arrays` (sorted, each once) that the K-skyband keeps on `pack`,
@@ -106,8 +141,9 @@ pub(crate) fn skyband<'s, R: Ruleset>(
     )
 }
 
-/// `scores` on the abilities `read`, every other score 0.
-fn on_read(scores: AbilityScores, read: &[Ability]) -> AbilityScores {
+/// `scores` on the abilities `read`, each at most the highest score it is read up to, every
+/// other score 0.
+fn on_read(scores: AbilityScores, read: &[(Ability, i32)]) -> AbilityScores {
     let mut projected = AbilityScores {
         str: 0,
         dex: 0,
@@ -116,8 +152,8 @@ fn on_read(scores: AbilityScores, read: &[Ability]) -> AbilityScores {
         wis: 0,
         cha: 0,
     };
-    for &ability in read {
-        *projected.get_mut(ability) = scores.get(ability);
+    for &(ability, highest) in read {
+        *projected.get_mut(ability) = scores.get(ability).min(highest);
     }
     projected
 }
@@ -136,7 +172,7 @@ fn at_least_besides_str(high: &AbilityScores, low: &AbilityScores) -> bool {
 /// which). Sorted.
 fn keep(
     arrays: Vec<AbilityScores>,
-    read: &[Ability],
+    read: &[(Ability, i32)],
     k: usize,
     headroom: i32,
 ) -> Vec<AbilityScores> {

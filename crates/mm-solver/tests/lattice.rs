@@ -11,7 +11,9 @@ use std::num::NonZeroUsize;
 
 use mm_core::{Ability, AbilityScores, Build, ContentId, Query, RulingSet};
 use mm_load::Pack;
-use mm_solver::lattice::{Alternatives, Entry, Lattice, OriginAndFeats, OriginChange, lattice};
+use mm_solver::lattice::{
+    Alternatives, Entry, Lattice, OriginAndFeats, OriginChange, Origins, lattice,
+};
 use mm_solver::{Lens, Options, SolveError};
 use mm_testkit::keys::Keys;
 use mm_testkit::test_rules::TestRules;
@@ -233,9 +235,10 @@ fn an_entrys_alternatives_are_each_factors_other_values_and_origins_read_as_chan
     };
     let row = &mut entry.rows[0];
     row.species.push(id("test:species/test-kin|tst"));
-    row.origins.extend([swapped.clone(), other_background]);
+    row.origins = Origins::listed(vec![own.clone(), swapped.clone(), other_background])
+        .expect("three members");
     let mut second = entry.rows[0].clone();
-    second.origins = vec![swapped];
+    second.origins = Origins::listed(vec![swapped]).expect("one member");
     second.weapons = vec![id("test:item/test-sideblade|tst")];
     entry.rows.push(second);
 
@@ -265,4 +268,67 @@ fn an_entrys_alternatives_are_each_factors_other_values_and_origins_read_as_chan
         Entry::of(&canonical).alternatives(),
         Alternatives::default()
     );
+}
+
+/// The fixture pack with prerequisites that read Dex and Con as well as Str, at two
+/// scores, so that the origin-and-feats join clamps them (the `origin` module doc's
+/// "Scores clamped", and the `base_arrays` module doc's "Clamped scores"): the durable
+/// feat needs Dex or Con 16, and the athlete Con 15, which only some backgrounds and
+/// increases reach from the fixture Queries' arrays.
+fn prerequisites_on_dex_and_con() -> Pack<TestRules> {
+    const DURABLE: &str =
+        "ability_increase: Some((alternatives: [(abilities: [Con], amount: 1)])),";
+    const ATHLETE: &str =
+        "ability_increase: Some((alternatives: [(abilities: [Str, Dex], amount: 1)])),";
+    const PLAIN: &str = "prerequisite: (level: Some(4)),\n        ";
+    fixtures::pack_edited::<TestRules>(|text| {
+        text.replace(
+            &format!("{PLAIN}{DURABLE}"),
+            &format!(
+                "prerequisite: (level: Some(4), ability: Some((abilities: [Dex, Con], score: 16))),\n        {DURABLE}"
+            ),
+        )
+        .replace(
+            &format!("{PLAIN}{ATHLETE}"),
+            &format!(
+                "prerequisite: (level: Some(4), ability: Some((abilities: [Con], score: 15))),\n        {ATHLETE}"
+            ),
+        )
+    })
+}
+
+#[test]
+fn clamping_the_scores_prerequisites_read_changes_no_kit_canonical_build_or_alternative() {
+    // Brute force reads every score as it is, so a clamp that merged what it should not
+    // shows here as a Build missing or under another kit, or a canonical Build that is not
+    // its entry's least. An entry's alternatives are its rows' members, so its Builds less
+    // the canonical one; pruned and unpruned Solves, alternatives included, must agree.
+    let pack = prerequisites_on_dex_and_con();
+    let plain = fixtures::pack::<TestRules>();
+    let mut bitten = false;
+    for query in queries() {
+        let expected = brute_force::builds(&pack, &query);
+        bitten |= expected != brute_force::builds(&plain, &query);
+        let whole = built(&pack, &query, &options(false, 3));
+        let mut covered: Vec<Build> = Vec::new();
+        let mut kits = BTreeSet::new();
+        for entry in &whole.entries {
+            let kit = keys(&pack, &entry.canonical);
+            assert!(kits.insert((kit.shape_key.clone(), kit.params_fp.clone())));
+            let builds: Vec<Build> = entry.builds().collect();
+            assert_eq!(builds.iter().min(), Some(&entry.canonical), "{query:?}");
+            for build in builds {
+                assert_eq!(keys(&pack, &build), kit, "{build:?} in {query:?}");
+                covered.push(build);
+            }
+        }
+        covered.sort();
+        assert_eq!(covered, expected, "{query:?}");
+        for top in [1, 3, 10] {
+            let whole = mm_solver::solve(&pack, &query, &options(false, top)).expect("solves");
+            let pruned = mm_solver::solve(&pack, &query, &options(true, top)).expect("solves");
+            assert_eq!(pruned, whole, "top {top}, {query:?}");
+        }
+    }
+    assert!(bitten, "the prerequisites rule some Build out");
 }
