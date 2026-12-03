@@ -91,7 +91,7 @@
         name: "Test Heavy Hitter",
         category: Some(General),
         prerequisite: (level: Some(4), ability: Some((abilities: [Str], score: 13))),
-        ability_increase: Some((abilities: [Str], amount: 1)),
+        ability_increase: Some((alternatives: [(abilities: [Str], amount: 1)])),
     )),
     // A variant of the heavy-hitter for research 03 §7.2's table. It has no category, so
     // no feat slot takes it: only a Build file names it.
@@ -105,7 +105,7 @@
         name: "Test Athlete",
         category: Some(General),
         prerequisite: (level: Some(4)),
-        ability_increase: Some((abilities: [Str, Dex], amount: 1)),
+        ability_increase: Some((alternatives: [(abilities: [Str, Dex], amount: 1)])),
     )),
     // After Durable: level 4 to take, +1 Con.
     Feat((
@@ -113,7 +113,7 @@
         name: "Test Durable",
         category: Some(General),
         prerequisite: (level: Some(4)),
-        ability_increase: Some((abilities: [Con], amount: 1)),
+        ability_increase: Some((alternatives: [(abilities: [Con], amount: 1)])),
     )),
     MasteryProperty((
         id: "2024:mastery-property/test-graze|tst",

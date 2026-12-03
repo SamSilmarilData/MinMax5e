@@ -1,0 +1,18 @@
+// Sentinel. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Halting a creature's movement changes no damage. What it adds to damage the
+// engine cannot express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/sentinel|xphb",
+    reviewed: Some("a8c2a20b4976751a60f5b278a815d57a062cca978e6fa9d2c2b8fd058b58a2d5"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Sentinel (p. 207)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Guardian: a Reaction attack against a nearby creature that disengages or attacks someone else",
+            reason: "the turn state has no attack off the character's turn",
+        ),
+    ],
+))

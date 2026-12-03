@@ -4,7 +4,9 @@
 // extra damage equal to the proficiency bonus, and a crit offers one more attack with the
 // same weapon as a Bonus Action, taken immediately after it. Whether the +PB reaches that
 // attack too is the Ruling R-TST-HEW-BONUS; Heavy and the Attack action are tested first,
-// so only the crit-gated attack reads it.
+// so only the crit-gated attack reads it. It mirrors XPHB's Great Weapon Master, checked
+// against it in #172: the real feat's Ruling is R-XPHB-HEW-BONUS, and its Hew also follows
+// dropping a creature to 0 Hit Points, which its Encoding declares unmodelled.
 Feat((
     id: "2024:feat/test-heavy-hitter|tst",
     reviewed: Some("bb8fe3d9a51dcb7641530bf6510ea83541c6a724b49604746b8225d18a15aa82"),

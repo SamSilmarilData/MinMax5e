@@ -1,0 +1,18 @@
+// Mounted Combatant. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Its protection of the mount and the redirected hit change no damage dealt.
+// What it adds to damage the engine cannot express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/mounted-combatant|xphb",
+    reviewed: Some("f6e532281bf601dc0650de1840639008e95de3041669287fda445a6639523d5a"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Mounted Combatant (p. 205)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Mounted Strike: advantage on attacks against smaller unmounted creatures while mounted",
+            reason: "the engine has no mount or creature size",
+        ),
+    ],
+))

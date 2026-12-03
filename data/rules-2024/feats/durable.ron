@@ -1,0 +1,13 @@
+// Durable. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is survival: advantage on death saves, and spending a Hit Point Die
+// as a Bonus Action to heal. No damage. So the Encoding is empty, and its citation is the
+// claim to check.
+Feat((
+    id: "2024:feat/durable|xphb",
+    reviewed: Some("7278ef8ef0565cf9259801b4026f56db8d0389775d0babf6800c6f641359b71c"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Durable (p. 203)",
+    )),
+    features: [],
+))

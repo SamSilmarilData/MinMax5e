@@ -1,0 +1,13 @@
+// Defensive Duelist. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is defence: a Reaction that adds the proficiency bonus to AC
+// against melee attacks. No damage. So the Encoding is empty, and its citation is the
+// claim to check.
+Feat((
+    id: "2024:feat/defensive-duelist|xphb",
+    reviewed: Some("0ffa3d36f4893a8e3b29a0fe48822ef6f0763a976764e9198546dff32e10b813"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Defensive Duelist (p. 203)",
+    )),
+    features: [],
+))

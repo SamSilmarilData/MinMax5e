@@ -1,0 +1,12 @@
+// Heavily Armored. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is training with Heavy armor. No damage. So the Encoding is empty,
+// and its citation is the claim to check.
+Feat((
+    id: "2024:feat/heavily-armored|xphb",
+    reviewed: Some("f11a3d73f46b497ab0640b5aef250327f34aa4c1e8b64443c3a32efbdc4df9d0"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Heavily Armored (p. 204)",
+    )),
+    features: [],
+))

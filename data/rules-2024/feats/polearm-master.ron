@@ -1,0 +1,22 @@
+// Polearm Master. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). What it adds to damage the engine cannot express yet, so the Encoding is
+// Partial.
+Feat((
+    id: "2024:feat/polearm-master|xphb",
+    reviewed: Some("19bd6903b6a83937cbc9e03a1bd1a7d722d753eb7c649c4595b62312bbf375c5"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Polearm Master (p. 206)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Pole Strike: a Bonus Action d4 attack with the other end of a quarterstaff, spear or Heavy Reach weapon after the Attack action",
+            reason: "the engine's Bonus Action attack uses the weapon's own die, and weapon records carry no Reach property",
+        ),
+        (
+            feature: "Reactive Strike: a Reaction attack against a creature entering reach",
+            reason: "the turn state has no attack off the character's turn",
+        ),
+    ],
+))

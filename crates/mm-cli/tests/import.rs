@@ -116,11 +116,12 @@ fn the_imported_records_are_the_fixture_packs_each_with_its_upstream_record() {
         (imported.drain(..)).partition(|r| fixture_ids.contains(r.id().as_str()));
     let beyond: Vec<&str> = beyond.iter().map(|r| r.id().as_str()).collect();
     let mut expected: Vec<&str> = VERSIONS.iter().map(|(id, _)| *id).collect();
-    expected.push(INITIATE);
+    expected.extend([INITIATE, ABILITY_BOOST]);
     expected.sort_unstable();
     assert_eq!(
         beyond, expected,
-        "only `_versions`' records and the background naming one go beyond the fixture pack"
+        "only `_versions`' records, the background naming one and the feat with two \
+         increases go beyond the fixture pack"
     );
     let keys: Vec<String> = (imported.iter())
         .map(|r| r.upstream().expect("an Upstream record").key.to_string())
@@ -171,7 +172,7 @@ fn the_imported_records_validate_with_the_corpus_encodings() {
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 30 of 30 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 31 of 31 in-scope records encoded"),
         "{stdout}"
     );
 }
@@ -469,6 +470,43 @@ fn a_solve_requiring_a_version_names_it_in_the_winning_build() {
         winner.contains("\"2024:feat/test-magic-adept-crusader|tst\""),
         "{stdout}"
     );
+}
+
+/// `v1`'s feat after XPHB's Ability Score Improvement, whose increase has two
+/// alternatives (#172); it goes beyond the fixture pack, so the solver's fixtures keep
+/// their search space.
+const ABILITY_BOOST: &str = "2024:feat/test-ability-boost|tst";
+
+#[test]
+fn a_feat_offering_two_increases_is_imported_with_both() {
+    use mm_core::Ability::{Cha, Con, Dex, Int, Str, Wis};
+    use mm_core::records::{AbilityIncrease, IncreaseAlternative};
+
+    let scratch = Scratch::new("increase-alternatives");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let pack = pack_dir(&stdout_of(&scratch.import()));
+    let increase =
+        (records_in(&pack.join("records")).into_iter()).find_map(|record| match record {
+            Record::Feat(r) if r.id.as_str() == ABILITY_BOOST => Some(r.ability_increase),
+            _ => None,
+        });
+    let every = vec![Str, Dex, Con, Int, Wis, Cha];
+    let expected = AbilityIncrease {
+        alternatives: vec![
+            IncreaseAlternative {
+                abilities: every.clone(),
+                amount: 2,
+                count: 1,
+            },
+            IncreaseAlternative {
+                abilities: every,
+                amount: 1,
+                count: 2,
+            },
+        ],
+    };
+    assert_eq!(increase, Some(Some(expected)));
 }
 
 /// `v1`'s background granting a version (#158's criterion 6), which goes beyond the
@@ -790,7 +828,7 @@ fn a_listed_2014_subclass_is_imported_under_the_2024_prefix_with_its_own_upstrea
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 31 of 31 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 32 of 32 in-scope records encoded"),
         "{stdout}"
     );
 }

@@ -34,8 +34,8 @@ use mm_core::kind::{
 };
 use mm_core::records::{
     AbilityIncrease, AbilityMinimum, BackgroundRecord, ClassRecord, DiceTerm, FeatCategory,
-    FeatRecord, FeatSlot, NamedRecord, Prerequisite, Record, SpellRecord, SubclassRecord,
-    WeaponProperty, WeaponRecord,
+    FeatRecord, FeatSlot, IncreaseAlternative, NamedRecord, Prerequisite, Record, SpellRecord,
+    SubclassRecord, WeaponProperty, WeaponRecord,
 };
 use mm_core::{Ability, ContentId, UpstreamKey, UpstreamRecord};
 use serde_json::{Map, Value};
@@ -595,37 +595,47 @@ fn prerequisite(upstream: &Upstream<'_>) -> Result<Prerequisite, ImportError> {
     Ok(Prerequisite { level, ability })
 }
 
-/// `ability`: one increase, fixed (`{str: 1}`) or chosen (`{choose: {from: [...],
-/// amount}}`, amount 1 by default). Of several alternatives, as XPHB's Ability Score
-/// Improvement offers (+2 to one, or +1 to each of two), the first is taken:
-/// [`AbilityIncrease`] holds one, so the others are not modelled yet (#161's amendment).
+/// `ability`: the increase's alternatives, each fixed (`{str: 1}`) or chosen (`{choose:
+/// {from: [...], amount, count}}`, amount and count 1 by default), as XPHB's Ability Score
+/// Improvement offers +2 to one ability or +1 to each of two.
 fn ability_increase(upstream: &Upstream<'_>) -> Result<Option<AbilityIncrease>, ImportError> {
-    let Some(increase) = array(upstream.get("ability")).first() else {
-        return Ok(None);
-    };
-    let (abilities, amount) = if let Some(choose) = increase.get("choose") {
+    let alternatives = (array(upstream.get("ability")).iter())
+        .map(|alternative| increase_alternative(upstream, alternative))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((!alternatives.is_empty()).then_some(AbilityIncrease { alternatives }))
+}
+
+/// One alternative of an `ability` list.
+fn increase_alternative(
+    upstream: &Upstream<'_>,
+    increase: &Value,
+) -> Result<IncreaseAlternative, ImportError> {
+    let (abilities, amount, count) = if let Some(choose) = increase.get("choose") {
         let abilities = (array(choose.get("from")).iter())
             .filter_map(Value::as_str)
             .map(|code| ability(code).ok_or_else(|| upstream.error(format!("increases `{code}`"))))
             .collect::<Result<Vec<_>, _>>()?;
-        (
-            abilities,
-            choose.get("amount").and_then(Value::as_i64).unwrap_or(1),
-        )
+        let number = |key: &str| choose.get(key).and_then(Value::as_i64).unwrap_or(1);
+        (abilities, number("amount"), number("count"))
     } else {
         let fixed: Vec<(Ability, i64)> = (increase.as_object().into_iter().flatten())
             .filter_map(|(code, amount)| Some((ability(code)?, amount.as_i64()?)))
             .collect();
         match fixed.as_slice() {
-            [(ability, amount)] => (vec![*ability], *amount),
+            [(ability, amount)] => (vec![*ability], *amount, 1),
             _ => return Err(upstream.error("has a fixed increase to other than one ability")),
         }
     };
-    Ok(Some(AbilityIncrease {
+    let count = u8::try_from(count)
+        .ok()
+        .filter(|&count| count >= 1 && usize::from(count) <= abilities.len())
+        .ok_or_else(|| upstream.error("chooses more abilities to increase than it lists"))?;
+    Ok(IncreaseAlternative {
         abilities,
         amount: i32::try_from(amount)
             .map_err(|_| upstream.error("has an out-of-range ability increase"))?,
-    }))
+        count,
+    })
 }
 
 #[cfg(test)]

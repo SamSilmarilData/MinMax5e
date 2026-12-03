@@ -1,0 +1,12 @@
+// Moderately Armored. Its ability score increase is the record's imported field
+// (ADR-0002's amendment). The rest is training with Medium armor. No damage. So the
+// Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/moderately-armored|xphb",
+    reviewed: Some("991198060f589175c68b108083f96607b9bbad40c6944c8967cf22abac6a7770"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Moderately Armored (p. 205)",
+    )),
+    features: [],
+))

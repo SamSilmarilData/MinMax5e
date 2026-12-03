@@ -1,0 +1,13 @@
+// Spell Sniper. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest helps spell attack rolls: cover, an enemy within 5 feet, range.
+// Divine Smite, the only spell in scope (spec #152), makes no attack roll. So the Encoding
+// is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/spell-sniper|xphb",
+    reviewed: Some("29e0b07ef642355b09ca807482eae3c7f4939190da7ea821dbb12a9aadd2f89a"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Spell Sniper (p. 208)",
+    )),
+    features: [],
+))
