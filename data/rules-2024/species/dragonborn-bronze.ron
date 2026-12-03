@@ -1,0 +1,17 @@
+// Dragonborn, Bronze ancestry: only Breath Weapon changes damage dealt; its resistance,
+// darkvision and, from character level 5, Draconic Flight change no damage dealt.
+Species((
+    id: "2024:species/dragonborn-bronze|xphb",
+    reviewed: Some("e1ee914a0fa6eb5066164ef1df8f7e029e652f92d86a7461fa2d220c40a7a7d7"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Dragonborn, Bronze ancestry (p. 187)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Breath Weapon: an area of damage in place of one attack",
+            reason: "a save-for-half area, a proficiency bonus number of times per Long Rest: the turn state has no saving-throw damage and no area, and the engine no uses regained on a rest",
+        ),
+    ],
+))

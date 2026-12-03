@@ -1,0 +1,18 @@
+// Goliath, Hill Giant ancestry: its boon knocks the target Prone on a hit, so the
+// turn's later melee attacks have advantage, a proficiency bonus number of times per
+// Long Rest.
+Species((
+    id: "2024:species/goliath-hill-giant-ancestry|xphb",
+    reviewed: Some("0ab8339921fc7e243d4792dfda1f07625c1c4b72c5042b7feb72cc07d1c75bba"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Goliath, Hill Giant ancestry (p. 192)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Hill's Tumble: a hit knocks the target Prone",
+            reason: "a proficiency bonus number of times per Long Rest: the turn state has no condition on the target to give later melee attacks advantage, and the engine no uses regained on a rest",
+        ),
+    ],
+))

@@ -1,0 +1,11 @@
+// Goliath, Cloud Giant ancestry: its boon is a Bonus Action teleport, which changes no
+// damage dealt, nor do the base traits. So the Encoding is empty.
+Species((
+    id: "2024:species/goliath-cloud-giant-ancestry|xphb",
+    reviewed: Some("3c3b8315b0fd997f755844a2e74f0175af7dcbbb895bfce046f2ae427c5f43ad"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Goliath, Cloud Giant ancestry (p. 192)",
+    )),
+    features: [],
+))
