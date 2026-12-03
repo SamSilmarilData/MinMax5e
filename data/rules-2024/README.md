@@ -1,8 +1,8 @@
 # 2024 encodings
 
 Hand-written RON Encodings of 2024-rules mechanics, one file per content item, in a
-folder per kind (`backgrounds/`), embedded by `mm-rules-2024` at build time and loaded
-by `mm-load` (ADR-0002, ADR-0010, ADR-0035).
+folder per kind (such as `backgrounds/`), embedded by `mm-rules-2024` at build time and
+loaded by `mm-load` (ADR-0002, ADR-0010, ADR-0035).
 
 Each encodes a Corpus record, so it loads only beside an import of the real Corpus: a
 load reads these files only when it holds a record from a source they encode (`mm-load`'s

@@ -1,0 +1,19 @@
+// Vex: when an attack with the weapon hits and deals damage, the wielder's next attack
+// roll against that creature has advantage, if made by the end of their next turn. The
+// engine attacks one creature, so that is the next attack roll; `test-vex` mirrors it.
+MasteryProperty((
+    id: "2024:mastery-property/vex|xphb",
+    reviewed: Some("1c7431959be0096571617a4b11f25af25df9ac19a1db69ead9cb567d0f581d37"),
+    features: [
+        (
+            name: "Vex",
+            citation: (
+                tier: Corpus,
+                reference: "XPHB, chapter 6, Weapons, Mastery Properties: Vex (p. 214)",
+            ),
+            riders: [
+                (on: AttackHit, effect: AdvantageOnNextAttack),
+            ],
+        ),
+    ],
+))

@@ -1,0 +1,21 @@
+// Graze: an attack with the weapon that misses may still deal damage of the weapon's type,
+// equal to the ability modifier of the attack roll, and only a higher modifier raises it.
+// The miss stage carries no other rider, so nothing else adds to it (research 02, E3, reading
+// A); taking it is never worse with a positive modifier, so it is not optional.
+// `test-graze` mirrors it.
+MasteryProperty((
+    id: "2024:mastery-property/graze|xphb",
+    reviewed: Some("25bbc11f1639bf0f886390856ca49cc693d8075fc33f9aa0338e63122c7d57ae"),
+    features: [
+        (
+            name: "Graze",
+            citation: (
+                tier: Corpus,
+                reference: "XPHB, chapter 6, Weapons, Mastery Properties: Graze (p. 214)",
+            ),
+            riders: [
+                (on: AttackMiss, effect: AbilityModifierDamage),
+            ],
+        ),
+    ],
+))

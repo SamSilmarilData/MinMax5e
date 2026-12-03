@@ -1,0 +1,12 @@
+// Push: a hit with the weapon can move a creature no larger than Large up to 10 feet away
+// from the wielder. Moving the target changes no damage the wielder deals to it, so the
+// Encoding is empty, and its citation is the claim to check.
+MasteryProperty((
+    id: "2024:mastery-property/push|xphb",
+    reviewed: Some("9290d11cb32c26c54b593d37cf01d460b6670fcd002c63c40b29e9d208fbe81c"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 6, Weapons, Mastery Properties: Push (p. 214)",
+    )),
+    features: [],
+))

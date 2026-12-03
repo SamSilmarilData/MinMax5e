@@ -1,0 +1,13 @@
+// Slow: a hit with the weapon that deals damage can cut the target's Speed by 10 feet until
+// the wielder's next turn starts, by no more than 10 feet however often it is hit. A
+// slower target takes no more damage from the wielder, so the Encoding is empty, and its
+// citation is the claim to check.
+MasteryProperty((
+    id: "2024:mastery-property/slow|xphb",
+    reviewed: Some("df88fdda1d10b89702dd267e2b74253037172df003a39b1c19b7cf2084626109"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 6, Weapons, Mastery Properties: Slow (p. 214)",
+    )),
+    features: [],
+))

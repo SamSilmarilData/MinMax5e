@@ -15,7 +15,8 @@
 //! - `background`: the abilities its `ability` choices name, and the Origin feat in `feats`.
 //! - `feat`: `category`, `prerequisite`'s levels and ability scores (other prerequisites,
 //!   such as a feature, are not modelled), `ability`'s increase, `repeatable`.
-//! - `baseitem` with `weapon: true`: `dmg1`, the Heavy, Light and Two-Handed properties
+//! - `baseitem` with `weapon: true` or a `weaponCategory` (two XPHB staffs have only the
+//!   category): `dmg1`, the Heavy, Light and Two-Handed properties
 //!   (the others are not modelled yet, `mm_core::records::WeaponProperty`), `mastery`.
 //! - `spell`: `level`. Its casting time, components and damage are what its encoding
 //!   states, reviewed against the record's hash (ADR-0002's amendment, ADR-0031).
@@ -136,8 +137,7 @@ impl Gathered {
         kind(each(&self.item_mastery, |r| {
             Ok(Record::MasteryProperty(r.named::<MasteryProperty>()?))
         })?);
-        let weapons = (self.baseitem.iter())
-            .filter(|r| r.get("weapon").and_then(Value::as_bool) == Some(true));
+        let weapons = (self.baseitem.iter()).filter(|r| is_weapon(r));
         kind(each(weapons, |r| cx.weapon(r))?);
         kind(each(&self.spell, Upstream::spell)?);
         Ok(records)
@@ -498,6 +498,13 @@ fn field_is(json: &Value, field: &str, expected: &str) -> bool {
     json.get(field)
         .and_then(Value::as_str)
         .is_some_and(|v| v.eq_ignore_ascii_case(expected))
+}
+
+/// Whether a base item is a weapon: flagged `weapon`, or carrying a weapon category, as
+/// XPHB's two staffs do without the flag (#168).
+fn is_weapon(item: &Value) -> bool {
+    item.get("weapon").and_then(Value::as_bool) == Some(true)
+        || item.get("weaponCategory").is_some()
 }
 
 fn array(value: Option<&Value>) -> &[Value] {
