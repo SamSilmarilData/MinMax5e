@@ -19,6 +19,7 @@ use common::{stderr_of_failure, stdout_of};
 use mm_core::records::Record;
 use mm_testkit::fixtures;
 use scratch::{Scratch, pack_dir, path_str};
+use serde_json::Value;
 
 impl Scratch {
     /// Locks and fetches the corpus `version`, then imports it with `pack_dirs`' encodings:
@@ -163,5 +164,170 @@ fn validate_packs_fails_on_the_v2_pack_with_the_v1_encodings_naming_each_stale_o
     assert_eq!(stale.len(), 2, "{stderr}");
     for id in ["2024:class/test-warrior|tst", "2024:feat/test-durable|tst"] {
         assert!(stale.iter().any(|line| line.contains(id)), "{id}: {stderr}");
+    }
+}
+
+/// `v2` is `v1` with exactly the three edits the fixtures README's `corpus/` entry names, so a
+/// record added to `v1` reaches `v2` unchanged and no other edit slips in (#160's round 1 found
+/// a fourth). Each difference is a JSON leaf: its file, its pointer, and both values.
+#[test]
+fn v2_differs_from_v1_by_exactly_its_three_edits() {
+    let text = |file: &str, pointer: &str, from: &str, to: &str| {
+        Difference::new(file, pointer, Value::from(from), Value::from(to))
+    };
+    let items = "data/items-base.json";
+    let plainblade: Value = serde_json::from_str::<Value>(
+        &fs::read_to_string(corpus("v1").join(items)).expect("v1's base items"),
+    )
+    .expect("JSON")["baseitem"]
+        .as_array()
+        .and_then(|items| items.iter().find(|item| item["name"] == "Test Plainblade"))
+        .expect("v1 has Test Plainblade")
+        .clone();
+    let mut longblade = plainblade.clone();
+    longblade["name"] = Value::from("Test Longblade");
+    let expected = vec![
+        text(
+            "data/class/class-test-warrior.json",
+            "/classFeature/Extra Attack|TST/entries/0",
+            "The Attack action makes two attacks.",
+            "The Attack action makes two attacks instead of one.",
+        ),
+        text(
+            "data/feats.json",
+            "/feat/Test Durable|TST/entries/0",
+            "Hard to bring down.",
+            "Hard to bring down, and quick to recover.",
+        ),
+        // The rename: the record under its new key is the old one with its name changed.
+        Difference::new(
+            items,
+            "/baseitem/Test Longblade|TST",
+            Value::Null,
+            longblade,
+        ),
+        Difference::new(
+            items,
+            "/baseitem/Test Plainblade|TST",
+            plainblade,
+            Value::Null,
+        ),
+    ];
+    assert_eq!(differences(&corpus("v1"), &corpus("v2")), expected);
+}
+
+/// One JSON leaf that differs between two corpus folders: its file, its pointer, and its
+/// value in each (`null` where it is absent).
+#[derive(Debug, PartialEq)]
+struct Difference {
+    file: String,
+    pointer: String,
+    v1: Value,
+    v2: Value,
+}
+
+impl Difference {
+    fn new(file: &str, pointer: &str, v1: Value, v2: Value) -> Self {
+        let (file, pointer) = (file.to_owned(), pointer.to_owned());
+        Self {
+            file,
+            pointer,
+            v1,
+            v2,
+        }
+    }
+}
+
+/// The JSON leaves that differ between the corpus folders `a` and `b`, in file and
+/// pointer order; a file or key on one side only is a difference with `null` on the other.
+fn differences(a: &Path, b: &Path) -> Vec<Difference> {
+    let mut files: Vec<PathBuf> = json_files(a, a);
+    files.extend(json_files(b, b));
+    files.sort();
+    files.dedup();
+    let mut out = Vec::new();
+    for file in files {
+        let read = |root: &Path| {
+            fs::read_to_string(root.join(&file)).map_or(Value::Null, |text| {
+                serde_json::from_str(&text).expect("a corpus file is JSON")
+            })
+        };
+        let name = file.to_string_lossy().replace('\\', "/");
+        diff_values(&name, "", &read(a), &read(b), &mut out);
+    }
+    out
+}
+
+/// Each array element's segment: a record's `name|source` (or `name`), so adding a record to
+/// both folders moves no pointer, or else its index. A segment two elements share gains `#`
+/// and its index, so no element hides behind another.
+fn segments(items: &[Value]) -> Vec<(String, &Value)> {
+    let named: Vec<Option<String>> = (items.iter())
+        .map(|item| {
+            let field = |key| item.get(key).and_then(Value::as_str);
+            match (field("name"), field("source")) {
+                (Some(name), Some(source)) => Some(format!("{name}|{source}")),
+                (Some(name), None) => Some(name.to_owned()),
+                _ => None,
+            }
+        })
+        .collect();
+    (items.iter().enumerate())
+        .map(|(i, item)| {
+            let segment = match &named[i] {
+                Some(name) if named.iter().filter(|n| n.as_ref() == Some(name)).count() == 1 => {
+                    name.clone()
+                }
+                Some(name) => format!("{name}#{i}"),
+                None => i.to_string(),
+            };
+            (segment, item)
+        })
+        .collect()
+}
+
+fn element<'a>(side: &[(String, &'a Value)], key: &str) -> &'a Value {
+    (side.iter().find(|(k, _)| k == key)).map_or(&Value::Null, |(_, v)| v)
+}
+
+fn json_files(root: &Path, dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir).expect("a corpus folder") {
+        let path = entry.expect("a directory entry").path();
+        if path.is_dir() {
+            files.extend(json_files(root, &path));
+        } else if path.extension().is_some_and(|ext| ext == "json") {
+            files.push(path.strip_prefix(root).expect("under the root").to_owned());
+        }
+    }
+    files
+}
+
+fn diff_values(file: &str, pointer: &str, a: &Value, b: &Value, out: &mut Vec<Difference>) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            let mut keys: Vec<&String> = x.keys().chain(y.keys()).collect();
+            keys.sort();
+            keys.dedup();
+            for key in keys {
+                let (va, vb) = (
+                    x.get(key).unwrap_or(&Value::Null),
+                    y.get(key).unwrap_or(&Value::Null),
+                );
+                diff_values(file, &format!("{pointer}/{key}"), va, vb, out);
+            }
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            let (x, y) = (segments(x), segments(y));
+            let mut keys: Vec<&String> = x.iter().chain(&y).map(|(key, _)| key).collect();
+            keys.sort();
+            keys.dedup();
+            for key in keys {
+                let (va, vb) = (element(&x, key), element(&y, key));
+                diff_values(file, &format!("{pointer}/{key}"), va, vb, out);
+            }
+        }
+        _ if a != b => out.push(Difference::new(file, pointer, a.clone(), b.clone())),
+        _ => {}
     }
 }

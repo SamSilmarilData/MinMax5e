@@ -97,9 +97,9 @@ jobs:
       # The 2024 Ruleset's embedded encodings load cleanly. Records stay in the local cache
       # (ADR-0028), so ADR-0002's coverage check runs locally, not here.
       - run: cargo run --locked -q -p mm-cli -- validate-packs
-      # Accepted ADRs change only by dated amendment. Accepted text is what is on main, so
-      # a pull request compares with its base and may revise amendments it has not merged
-      # yet. A push to main compares with the main before it.
+      # Accepted or amended ADRs change only by dated amendment. Recorded text is what is on
+      # main, so a pull request compares with its base and may revise amendments it has not
+      # merged yet. A push to main compares with the main before it.
       - name: cargo xtask adr-check
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}

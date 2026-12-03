@@ -374,6 +374,8 @@ fn the_settings_register_the_hooks() {
 fn wrapper(args: &[&str], input: &Value, tmp: &TempTree) -> XtaskRun {
     use std::io::Write as _;
     let root = repo_root();
+    // The wrapper builds xtask first, which may re-link the binary other tests spawn.
+    let _binary = common::rebuilding_xtask();
     let mut child = std::process::Command::new(root.join("xtask/hook.sh"))
         .args(args)
         .env("CLAUDE_PROJECT_DIR", &root)

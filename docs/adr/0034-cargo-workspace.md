@@ -6,6 +6,8 @@ status: accepted
 
 > *Accepted 2026-11-27 (walking-skeleton lock, before any code).*
 
+> *Amended 2026-12-03 (retro after #150):* **`adr-check` also holds an amended proposed ADR to amendment only.** An ADR that is accepted at the base, or that already holds a dated amendment block there, may gain amendment blocks and change its `status:`, and nothing else; a proposed ADR never amended may still be edited as a draft. #161 amended the then-proposed ADR-0041 inline, inside a Considered Options bullet, and only spec #150's review caught it. This widens the 2026-11-27 amendment's "An ADR accepted at the base commit". The scope is in [`xtask/src/adr.rs`](../../xtask/src/adr.rs)'s module doc.
+
 > *Amended 2026-12-01 (retro after #129):* **The toolchain also pins `x86_64-unknown-linux-gnu`,** beside the two wasm targets the Conventions bullet below names, so `cargo xtask lint` can run CI's Linux clippy from the owner's Mac. #129's macOS-only tests left a constant dead on Linux, and host clippy could not see it. Why and how are in [`xtask/src/lint.rs`](../../xtask/src/lint.rs)'s module doc.
 
 > *Amended 2026-12-01 (macOS gate, [#129](https://github.com/SamSilmarilData/MinMax5e/issues/129)):*
