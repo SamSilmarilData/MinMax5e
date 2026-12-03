@@ -289,3 +289,45 @@ fn each_malformed_ruling_is_a_diagnostic() {
         insta::assert_snapshot!(case, stderr);
     }
 }
+
+#[test]
+fn a_load_of_synthetic_records_never_reads_the_real_encodings() {
+    // The fixture pack holds `tst` records only, so the Encodings under `data/rules-2024/`
+    // are not read: none is listed, and none fails for want of its record (#166).
+    let stdout = stdout_of(&validate_packs(&["pack"]));
+    assert!(!stdout.contains("|xphb"), "{stdout}");
+}
+
+#[test]
+fn a_load_holding_a_record_from_another_corpus_source_does_not_read_the_real_encodings() {
+    // A Corpus source the real Encodings don't encode, as the synthetic corpus's `TSTL`
+    // imports: the load reads none of them, so it fails on nothing but its own record.
+    let stderr = diagnostic_for_records(
+        "other-corpus-record",
+        r#"[Feat((id: "2024:feat/test-imported|corp", name: "Test Imported"))]"#,
+    );
+    assert!(!stderr.contains("|xphb"), "{stderr}");
+    assert!(stderr.contains("the pack has 1 problem(s)"), "{stderr}");
+}
+
+#[test]
+fn a_load_holding_a_record_from_their_source_reads_the_real_encodings() {
+    // One record from the source the real Encodings encode beside the fixture pack, as an
+    // import writes them: the real Encodings are read, and each whose record is absent
+    // still fails the load.
+    let stderr = diagnostic_for_records(
+        "corpus-record",
+        r#"[Feat((
+            id: "2024:feat/test-imported|xphb",
+            name: "Test Imported",
+            upstream: Some((
+                key: "Test Imported|XPHB",
+                hash: "3333333333333333333333333333333333333333333333333333333333333333",
+            )),
+        ))]"#,
+    );
+    assert!(
+        stderr.contains("2024:background/acolyte|xphb encodes no loaded background record"),
+        "{stderr}"
+    );
+}

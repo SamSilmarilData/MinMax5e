@@ -1,0 +1,13 @@
+// Guard: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/guard|xphb",
+    reviewed: Some("f85d3d9f60d972de36f13ae9ee71958bc568a162f2d8ce012bc3de74550e5507"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Guard (p. 181)",
+    )),
+    features: [],
+))

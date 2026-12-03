@@ -1,0 +1,13 @@
+// Artisan: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/artisan|xphb",
+    reviewed: Some("b765dbab547ca3cd7c2946c838042aba01075609f00bd2f637864b006f8b77a0"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Artisan (p. 179)",
+    )),
+    features: [],
+))

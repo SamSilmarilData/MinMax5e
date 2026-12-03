@@ -2,14 +2,11 @@
 # `mm-import`'s `rulesets` module doc. Keys and source codes only, no upstream content
 # (ADR-0028).
 
-# The class scope: the six MVP classes, each bringing its subclasses.
+# The class scope, each class bringing its subclasses: cut to the two classes spec #152
+# encodes; the other four MVP classes return with their Encodings.
 classes = [
-  "Barbarian|XPHB",
   "Fighter|XPHB",
-  "Monk|XPHB",
   "Paladin|XPHB",
-  "Ranger|XPHB",
-  "Rogue|XPHB",
 ]
 
 # 2014 records entered into the 2024 pack (ADR-0009); empty until the owner approves one.

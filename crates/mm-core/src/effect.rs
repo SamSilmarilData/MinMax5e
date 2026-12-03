@@ -116,6 +116,11 @@ pub struct FeaturesEncoding {
     /// exactly when the record has one (ADR-0031).
     #[serde(default)]
     pub reviewed: Option<ContentHash>,
+    /// Where the record as a whole was read from (ADR-0007). An empty Encoding, one with
+    /// no features, carries it as the cited claim that the record changes no damage (spec
+    /// #152, story 3); `mm-rules-2024`'s `encodings` test requires it there.
+    #[serde(default)]
+    pub citation: Option<Citation>,
     pub features: Vec<Feature>,
 }
 

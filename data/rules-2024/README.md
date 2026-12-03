@@ -1,10 +1,24 @@
 # 2024 encodings
 
-Hand-written RON encodings of 2024-rules mechanics, one file per content item, loaded by
-`mm-load` and embedded by `mm-rules-2024` at build time (ADR-0002, ADR-0010, ADR-0035).
+Hand-written RON Encodings of 2024-rules mechanics, one file per content item, in a
+folder per kind (`backgrounds/`), embedded by `mm-rules-2024` at build time and loaded
+by `mm-load` (ADR-0002, ADR-0010, ADR-0035).
 
-Empty until real encodings start, after `mm-import` (build-order step 6). Until then every
-mechanic is exercised through the synthetic fixtures in `mm-testkit`.
+Each encodes a Corpus record, so it loads only beside an import of the real Corpus: a
+load reads these files only when it holds a record from a source they encode (`mm-load`'s
+module doc). CI never has one, so every mechanic is exercised there through the synthetic fixtures in `mm-testkit`.
+
+A real Encoding carries:
+
+- its record's Content ID (`2024:<kind>/<slug>|xphb`);
+- `reviewed`, the hash of the Upstream record it was reviewed against (ADR-0031), which
+  the import's manifest lists;
+- a citation for each feature, by section and page at the `Corpus` tier (or `Srd`,
+  `Errata`), never quoted text (ADR-0007, ADR-0028); an empty Encoding, one whose record
+  changes no damage, carries the citation in its own `citation` field.
+
+`crates/mm-rules-2024/tests/encodings.rs` checks those in CI, file by file; `cargo xtask
+corpus-check` loads them beside the real import locally.
 
 Rules for this directory: what may be committed or run in CI (ADR-0028), Content IDs
 (ADR-0008), citations and source tiers (ADR-0007), and where coverage is checked

@@ -1,0 +1,13 @@
+// Criminal: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/criminal|xphb",
+    reviewed: Some("8daba277be05e9995b7bff088d9dc34fad7a271cce64a36d18e6c6188cf2192d"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Criminal (p. 180)",
+    )),
+    features: [],
+))

@@ -1,0 +1,13 @@
+// Guide: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/guide|xphb",
+    reviewed: Some("7fa0e7e42ab7bd2748269d6c75cf4ee9d0c8839f0ab7ab13a5e275a485fcab8d"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Guide (p. 181)",
+    )),
+    features: [],
+))

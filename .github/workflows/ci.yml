@@ -94,9 +94,6 @@ jobs:
       - run: cargo xtask snapshot-header
       - run: cargo xtask tolerance
       - run: cargo xtask oracle-day
-      # The 2024 Ruleset's embedded encodings load cleanly. Records stay in the local cache
-      # (ADR-0028), so ADR-0002's coverage check runs locally, not here.
-      - run: cargo run --locked -q -p mm-cli -- validate-packs
       # Accepted or amended ADRs change only by dated amendment. Recorded text is what is on
       # main, so a pull request compares with its base and may revise amendments it has not
       # merged yet. A push to main compares with the main before it.

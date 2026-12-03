@@ -26,10 +26,11 @@
 //! roll outcomes, naming what each step passes up.
 //!
 //! `evaluate` infers the Ruleset from the Build's Content ID prefixes; `validate-packs`
-//! checks against the 2024 Ruleset, the only one `mm-cli` knows. The pack is the
-//! Ruleset's embedded encodings plus every `.ron` file under each `--pack-dir`: files
-//! under a `records/` directory are records, those under a `rulings/` directory declare
-//! Rulings, and the rest are encodings. Load problems are
+//! checks against the 2024 Ruleset, the only one `mm-cli` knows. The pack is every `.ron`
+//! file under each `--pack-dir`: files under a `records/` directory are records, those
+//! under a `rulings/` directory declare Rulings, and the rest are encodings. Beside an
+//! import of the real Corpus, the load also reads the Ruleset's embedded Encodings
+//! (`mm-load`'s module doc); beside synthetic records only, it does not. Load problems are
 //! printed as miette diagnostics naming the file and the offending text. The CLI calls
 //! the `mm-engine` and `mm-solver` facades directly until the Session protocol arrives
 //! (ADR-0051 amendment).
@@ -378,9 +379,10 @@ fn validate_packs<R: Ruleset>(pack_dirs: &[PathBuf]) -> Result<String> {
     }
 }
 
-/// The Ruleset's embedded encodings plus every pack directory, loaded under `R`.
+/// Every pack directory, loaded under `R`, with the Ruleset's embedded Encodings when they
+/// hold a record from a source those encode.
 fn load_pack<R: Ruleset>(pack_dirs: &[PathBuf]) -> Result<Pack<R>> {
-    let mut sources = R::encodings();
+    let mut sources = Sources { files: Vec::new() };
     for dir in pack_dirs {
         sources = sources.chain(read_pack_dir(dir)?);
     }

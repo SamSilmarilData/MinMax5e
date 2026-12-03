@@ -12,6 +12,8 @@ Feature text is untemplated prose, and no available source (5e.tools, Open5e, dn
 
 CI fails if any in-scope content ID has no encoding (a coverage report).
 
+> *Amended 2026-12-03 (what CI checks of the real Encodings, [#166](https://github.com/SamSilmarilData/MinMax5e/issues/166#issuecomment-7364005653)):* the embedded Encodings encode Corpus records, so a load reads them only when it holds a record from a source they encode, which only an import of the real Corpus writes (`mm-load`'s module doc). CI has none, so its `validate-packs` step would load nothing and is dropped. In its place, CI reads each file under `data/rules-2024/` alone (`crates/mm-rules-2024/tests/encodings.rs`, whose doc lists the rules). Their coverage and staleness are `cargo xtask corpus-check`'s, run locally.
+
 > *Amended 2026-11-28 (where the coverage gate runs, #17):* CI cannot see the in-scope content IDs. Records come from the corpus, which stays in the local cache and which CI never fetches (ADR-0028). So the coverage report is a gate in `mm-cli validate-packs`, which fails on any in-scope record without an encoding. It runs locally against the cache once `mm-import` produces records (build-order step 6), or in an opt-in, manual-trigger job within ADR-0028's limits. In CI, `validate-packs` checks only that the embedded encodings load, and the synthetic fixtures' tests exercise the coverage report itself.
 
 **Amended 2026-11-27 (5e.tools as the local corpus, ADR-0027).** These structured fields are imported deterministically:

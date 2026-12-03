@@ -1,0 +1,13 @@
+// Sailor: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/sailor|xphb",
+    reviewed: Some("e410a644c62c3a5db673eb3dd8faf25ea047294cf6ea09f55eed5f3845edc6f4"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Sailor (p. 184)",
+    )),
+    features: [],
+))
