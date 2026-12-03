@@ -87,7 +87,7 @@ fn validate_packs_passes_on_a_partial_encoding_and_lists_it_apart() {
     ]));
     assert!(
         stdout.starts_with(
-            "Coverage, Ruleset 2024: 19 of 20 in-scope records encoded, 1 partial, 0 missing\n"
+            "Coverage, Ruleset 2024: 20 of 21 in-scope records encoded, 1 partial, 0 missing\n"
         ),
         "{stdout}"
     );
@@ -110,7 +110,7 @@ fn validate_packs_counts_no_partial_on_a_complete_pack() {
     let stdout = stdout_of(&mm_cli(&["validate-packs", "--pack-dir", "pack"]));
     assert!(
         stdout.starts_with(
-            "Coverage, Ruleset 2024: 19 of 19 in-scope records encoded, 0 partial, 0 missing\n"
+            "Coverage, Ruleset 2024: 20 of 20 in-scope records encoded, 0 partial, 0 missing\n"
         ),
         "{stdout}"
     );

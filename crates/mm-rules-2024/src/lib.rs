@@ -1,9 +1,12 @@
 //! The 2024 Ruleset (ADR-0008): its Content ID prefix, its economy and its encodings.
 //!
-//! The public seam is [`Rules2024`], an implementation of [`Ruleset`]. Its encodings are
-//! the RON files under `data/rules-2024/`, embedded at build time (ADR-0035); the
-//! directory is empty until real encodings start (build-order step 6). There are no hooks
-//! yet (ADR-0036).
+//! The public seam is [`Rules2024`], an implementation of [`Ruleset`]. Its Encodings are
+//! the RON files under `data/rules-2024/`, embedded at build time (ADR-0035). Each encodes
+//! an `xphb` Corpus record, so it loads only beside an import of the real Corpus:
+//! `mm-load` reads them only in a load that holds a record from a source they encode.
+//! Each carries a citation by section, never quoted text, and the hash of the record it
+//! was reviewed against; `tests/encodings.rs` checks that much in CI, without the Corpus.
+//! There are no hooks yet (ADR-0036).
 
 use mm_core::{ActionEconomy, Refresh, ResourceDecl, Ruleset, Source, SourceRole, Sources};
 

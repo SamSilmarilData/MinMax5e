@@ -1,0 +1,13 @@
+// Entertainer: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/entertainer|xphb",
+    reviewed: Some("42d6b55c7f20014b9be7e606cfc319fe3ee6d123175dfc77e69d8c17d40c50a7"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Entertainer (p. 180)",
+    )),
+    features: [],
+))

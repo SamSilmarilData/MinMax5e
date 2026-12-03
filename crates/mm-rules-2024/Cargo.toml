@@ -11,5 +11,8 @@ publish.workspace = true
 [dependencies]
 mm-core = { path = "../mm-core" }
 
+[dev-dependencies]
+ron.workspace = true
+
 [lints]
 workspace = true

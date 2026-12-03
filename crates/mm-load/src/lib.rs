@@ -19,6 +19,13 @@
 //! Every Content ID must carry the Ruleset's prefix, so an ID from another edition can
 //! never load (ADR-0008).
 //!
+//! The Ruleset's own Encodings ([`Ruleset::encodings`]) encode Corpus records (`xphb`
+//! ones, for 2024), so `load` reads them only when the sources hold a record from a
+//! source one of them encodes. Only an import of the real Corpus writes such a record:
+//! fixtures are `tst`, and the synthetic corpus's sources are `TST`-named. So a load of
+//! synthetic content, an imported synthetic corpus included, never reads them, and a load
+//! that does read them still refuses each whose record is absent (#166).
+//!
 //! A record from a Corpus source names its Upstream record and that record's hash; a
 //! project-authored (`mm5e`) record names none; a synthetic `tst` one may do either, as it
 //! stands in for both. An encoding's `reviewed` hash is present exactly when its record
@@ -30,7 +37,7 @@
 //! slot cost takes a slot of any level, and its slot dice count from a level-1 slot, so a
 //! higher-level spell would be cast with slots too low for it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 use std::ops::Index;
 
@@ -244,7 +251,8 @@ pub struct Diagnostic {
     pub span: SourceSpan,
 }
 
-/// Loads `sources` into a pack for Ruleset `R`.
+/// Loads `sources` into a pack for Ruleset `R`, with `R`'s own Encodings when `sources`
+/// hold a record from a source they encode.
 ///
 /// # Errors
 /// If any source fails to parse, any Content ID lacks `R`'s prefix or names the wrong
@@ -257,6 +265,7 @@ pub struct Diagnostic {
 /// pack lacks; if an encoding declares a feature unmodelled with no name or no reason, or
 /// twice. Every problem found is reported, not just the first.
 pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
+    let own = R::encodings();
     let mut loader = Loader::<'_, R> {
         pack: Pack {
             classes: Vec::new(),
@@ -273,15 +282,21 @@ pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
         },
         diagnostics: Vec::new(),
         refs: Vec::new(),
+        record_sources: BTreeSet::new(),
     };
-    // Records and Rulings first, so encodings can find what they encode and read whatever
-    // the file order.
-    for role in [
-        SourceRole::Records,
-        SourceRole::Ruling,
-        SourceRole::Encoding,
-    ] {
-        for source in sources.files.iter().filter(|s| s.role == role) {
+    // Records first, so the load knows which sources its records are from; then Rulings, so
+    // encodings can find what they encode and read whatever the file order.
+    let records = (sources.files.iter()).filter(|s| s.role == SourceRole::Records);
+    for source in records {
+        loader.source(source);
+    }
+    let own: &[Source] = if loader.reads_own(&own.files) {
+        &own.files
+    } else {
+        &[]
+    };
+    for role in [SourceRole::Ruling, SourceRole::Encoding] {
+        for source in (sources.files.iter().chain(own)).filter(|s| s.role == role) {
             loader.source(source);
         }
     }
@@ -458,6 +473,8 @@ struct Loader<'s, R> {
     diagnostics: Vec<Diagnostic>,
     /// Each item a loaded record names, checked once every record is loaded.
     refs: Vec<Ref<'s>>,
+    /// The source of each loaded record, as its Content ID names it.
+    record_sources: BTreeSet<String>,
 }
 
 /// An item one record names, and the file that names it.
@@ -528,6 +545,16 @@ impl<'s, R: Ruleset> Loader<'s, R> {
                 }
             }
         }
+    }
+
+    /// Whether to read `own`, the Ruleset's own Encodings: whether one of them encodes a
+    /// record from a source a loaded record is from. A file that does not parse decides
+    /// nothing here; it is reported if `own` is read.
+    fn reads_own(&self, own: &[Source]) -> bool {
+        own.iter().any(|source| {
+            (ron::Options::default().from_str::<Encoding>(&source.text))
+                .is_ok_and(|encoding| self.record_sources.contains(encoding.id().source()))
+        })
     }
 
     /// Adds a Ruling's declaration, if it is well formed and not declared already.
@@ -682,6 +709,9 @@ impl<'s, R: Ruleset> Loader<'s, R> {
             return;
         }
         self.check_upstream(source, &id, record.upstream().is_some());
+        if !self.record_sources.contains(id.source()) {
+            self.record_sources.insert(id.source().to_owned());
+        }
         self.pack.by_id.insert(id, entry);
         match record {
             Record::Class(record) => self.pack.classes.push(ClassDef {
