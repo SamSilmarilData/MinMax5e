@@ -7,6 +7,7 @@
 mod adr;
 mod amendments;
 mod bump;
+mod ceiling;
 mod check;
 mod comment_width;
 mod content_id;
@@ -207,6 +208,20 @@ enum Command {
     /// Fetch the pinned Corpus, import it and validate the pack, printing counts only
     /// (spec #150, local only). Fails while any in-scope record has no encoding.
     CorpusCheck,
+    /// Run a command, killing it past a memory ceiling or a time limit (#176): how `mm-cli`
+    /// runs on real content by hand. Prints how it ended, its wall time and the largest
+    /// footprint read; fails if it was stopped or failed.
+    Capped {
+        /// The memory ceiling, in GiB.
+        #[arg(long, default_value_t = ceiling::DEFAULT_CEILING_GIB)]
+        ceiling_gib: u64,
+        /// The time limit, in seconds.
+        #[arg(long, default_value_t = 600)]
+        limit_secs: u64,
+        /// The command and its arguments, after `--`.
+        #[arg(required = true, last = true)]
+        command: Vec<String>,
+    },
     /// Check that solve Jobs give the same bits natively and under wasmtime (ADR-0050).
     ///
     /// Builds mm-testkit's xhash-jobs for the host and for wasm32-wasip1, runs every entry
@@ -276,6 +291,18 @@ fn main() -> ExitCode {
             &lock.unwrap_or_else(|| repo_root().join(bump::LOCK_FILE)),
         ),
         Command::CorpusCheck => corpus_check::run(&repo_root()),
+        Command::Capped {
+            ceiling_gib,
+            limit_secs,
+            command,
+        } => {
+            let limits = ceiling::Limits {
+                memory: ceiling_gib * ceiling::GIB,
+                time: std::time::Duration::from_secs(limit_secs),
+            };
+            let (program, args) = command.split_first().expect("clap requires a command");
+            ceiling::run(program, args, limits)
+        }
         Command::Xhash { mismatch } => xhash::run(&repo_root(), mismatch),
         Command::Check { root } => check::run(&root.unwrap_or_else(repo_root)),
         Command::Hook { hook } => {
@@ -316,7 +343,7 @@ mod tests {
     use clap::CommandFactory as _;
 
     use super::{
-        Cli, adr, bump, comment_width, corpus_check, deps, glossary, leak, lint, mac_gate,
+        Cli, adr, bump, ceiling, comment_width, corpus_check, deps, glossary, leak, lint, mac_gate,
         oracle_day, proptest_seeds, snapshot_header, stale, tolerance, variant_list, wasm,
     };
 
@@ -326,6 +353,7 @@ mod tests {
         for name in [
             adr::NAME,
             bump::NAME,
+            ceiling::NAME,
             comment_width::NAME,
             corpus_check::NAME,
             deps::NAME,
