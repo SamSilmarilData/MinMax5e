@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 /// A temporary directory, deleted on drop.
 pub struct TempTree {
@@ -102,6 +103,23 @@ pub fn walk(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// Guards `CARGO_BIN_EXE_xtask`, `target/debug/xtask`. `xtask/hook.sh` runs `cargo build
+/// --package xtask`, which re-links that file whenever the last build had other features (a
+/// workspace test build does), and a spawn in that window finds no file: #160's run of
+/// `hook_rust_skills` failed so, once in about twelve after a workspace build. A test that
+/// runs the wrapper holds [`rebuilding_xtask`]; every spawn of the binary holds [`spawning_xtask`].
+static XTASK_BINARY: RwLock<()> = RwLock::new(());
+
+/// Held while spawning the xtask binary.
+pub fn spawning_xtask() -> RwLockReadGuard<'static, ()> {
+    XTASK_BINARY.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Held while something may rebuild the xtask binary.
+pub fn rebuilding_xtask() -> RwLockWriteGuard<'static, ()> {
+    XTASK_BINARY.write().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The repository root: the parent of the xtask crate's directory.
 pub fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -110,6 +128,7 @@ pub fn repo_root() -> PathBuf {
 /// Runs the xtask binary with the given arguments.
 pub fn xtask(args: &[&str]) -> XtaskRun {
     // CI changes what xtask prints, so tests run as if outside CI.
+    let _binary = spawning_xtask();
     let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .args(args)
         .env_remove("CI")
@@ -162,6 +181,7 @@ pub fn tag(name_and_rest: &str) -> String {
 /// environment, as Claude Code runs a hook.
 pub fn xtask_with(args: &[&str], stdin: &str, env: &[(&str, &std::ffi::OsStr)]) -> XtaskRun {
     use std::io::Write as _;
+    let binary = spawning_xtask();
     let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .args(args)
         .env_remove("CI")
@@ -171,6 +191,7 @@ pub fn xtask_with(args: &[&str], stdin: &str, env: &[(&str, &std::ffi::OsStr)]) 
         .stderr(std::process::Stdio::piped())
         .spawn()
         .unwrap();
+    drop(binary);
     child
         .stdin
         .take()
