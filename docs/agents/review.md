@@ -50,7 +50,7 @@ Full rounds run both agents on the session's model (`model: inherit`), because t
 - **Old gaps are notes.** Each agent's "Classifying a finding" holds the rule. The ticket's scope is its diff; retro-20's round 4 spent a round fixing an old gap.
 - **Smells are raised once.** The implementer fixes each in the next fix commit or defers it in the PR body, and it goes in the next round's Settled list. Smells alone never call for a round. #13 and #21 peeled smells one layer per round.
 - **Disputing a hard finding.** The implementer doesn't dismiss a breach or gap they disagree with. They put it to the owner with a recommendation. #13 dismissed two findings, round 1 raised them again, and the owner had to rule.
-- **Record tokens.** The orchestrator copies each agent's `total_tokens` from its task notification into the PR body, as below. Spec #61 measures its outcomes from these figures.
+- **Record tokens.** The orchestrator copies each agent's `total_tokens` from its task notification into the PR body, as below. Spec #61 measures its outcomes from these figures. A resumed agent's figure is the sum of its notifications, written `≥` when one reported none: #150's round 3 reviewers stopped at a usage limit, and the first notification carried no usage.
 
 ```
 | Round | Commit | Size | Standards tokens | Spec tokens | Result |
