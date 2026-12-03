@@ -4,8 +4,7 @@
 // it is always taken. Whether that damage reaches Hew's Bonus Action attack is the Ruling
 // R-XPHB-HEW-BONUS (its synthetic twin is R-TST-HEW-BONUS on `test-heavy-hitter`); Heavy
 // and the Attack action are tested first, so only an attack outside the Attack action
-// reads it. Hew follows a crit with a melee weapon: every weapon is a melee one to the
-// engine today, so a ranged weapon's crit offers it too, until a Fact tells them apart.
+// reads it. Hew follows a crit with a Melee weapon, so it reads `Not(Fact(RangedWeapon))`.
 // Hew after dropping a creature to 0 Hit Points is unmodelled.
 Feat((
     id: "2024:feat/great-weapon-master|xphb",
@@ -35,7 +34,14 @@ Feat((
         (
             name: "Hew",
             citation: (tier: Corpus, reference: "XPHB, chapter 5, General Feats: Great Weapon Master, Hew (p. 204)"),
-            riders: [(on: AttackCrit, optional: true, effect: BonusActionAttack)],
+            riders: [
+                (
+                    on: AttackCrit,
+                    when: Some(Not(Fact(RangedWeapon))),
+                    optional: true,
+                    effect: BonusActionAttack,
+                ),
+            ],
         ),
     ],
     unmodelled: [
