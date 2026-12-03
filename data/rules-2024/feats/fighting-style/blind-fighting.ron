@@ -1,0 +1,11 @@
+// Blind Fighting: Blindsight at short range. The baseline target is always seen, so
+// it changes no damage, and the Encoding is empty.
+Feat((
+    id: "2024:feat/blind-fighting|xphb",
+    reviewed: Some("49c1bc0090abee3588370743b14b1cb37569b95f5d9c4a40f524526240e11e2e"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Fighting Style Feats: Blind Fighting (p. 209)",
+    )),
+    features: [],
+))

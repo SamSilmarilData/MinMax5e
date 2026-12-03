@@ -1,9 +1,0 @@
-// fixture: synthetic
-// The encoding of a v1 record `_versions` gives (#158), reviewed against its resolved record.
-// A species after the Elf, whose lineages are versions of it; the base, which 5e.tools
-// also lists. No combat effect.
-Species((
-    id: "2024:species/test-sylvan|tst",
-    reviewed: Some("7d715532330b87eb16c670988dbc63c3cdb4cddf2abd07fccc0153e8cafcc4f6"),
-    features: [],
-))

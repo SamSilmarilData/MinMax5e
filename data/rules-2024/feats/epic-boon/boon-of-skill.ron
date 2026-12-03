@@ -1,0 +1,11 @@
+// Boon of Skill: skill proficiencies and Expertise change no damage, so the Encoding
+// is empty.
+Feat((
+    id: "2024:feat/boon-of-skill|xphb",
+    reviewed: Some("1e6131a1918119c3bea8aeec8abfcbeaa476599619f055c937919689ffca4cb8"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Skill (p. 211)",
+    )),
+    features: [],
+))

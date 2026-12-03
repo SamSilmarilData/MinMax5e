@@ -1,0 +1,11 @@
+// Boon of Speed: Disengage as a Bonus Action and more Speed change no damage against
+// the baseline target, so the Encoding is empty.
+Feat((
+    id: "2024:feat/boon-of-speed|xphb",
+    reviewed: Some("8e3dc981c0da7486f85bf697a9f67f867085001503d87324b0433fe6729f0132"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Speed (p. 211)",
+    )),
+    features: [],
+))

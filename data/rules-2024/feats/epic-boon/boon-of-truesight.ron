@@ -1,0 +1,11 @@
+// Boon of Truesight: Truesight changes no damage against the baseline target, so the
+// Encoding is empty.
+Feat((
+    id: "2024:feat/boon-of-truesight|xphb",
+    reviewed: Some("6c2b7647c148417f53d530f38867ce04a8a21c02b5c8e4fe891c58e8a322d04c"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Truesight (p. 211)",
+    )),
+    features: [],
+))

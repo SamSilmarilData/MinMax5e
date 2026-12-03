@@ -173,7 +173,7 @@ fn the_imported_records_validate_with_the_corpus_encodings() {
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 31 of 31 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 28 of 28 in-scope records encoded"),
         "{stdout}"
     );
 }
@@ -298,9 +298,8 @@ fn imported_ids(stdout: &str) -> Vec<String> {
 // `_implementations` and `_variables`, after the Dragonborn) and Test Magic Adept (after
 // Magic Initiate).
 
-/// The Content IDs and keys of the records `_versions` adds to `v1`, each after its base.
-const VERSIONS: [(&str, &str); 9] = [
-    ("2024:species/test-sylvan|tst", "Test Sylvan|TST"),
+/// The Content IDs and keys of the records `_versions` adds to `v1`.
+const VERSIONS: [(&str, &str); 6] = [
     (
         "2024:species/test-sylvan-dusk-lineage|tst",
         "Test Sylvan; Dusk Lineage|TST",
@@ -309,7 +308,6 @@ const VERSIONS: [(&str, &str); 9] = [
         "2024:species/test-sylvan-grove-lineage|tst",
         "Test Sylvan; Grove Lineage|TST",
     ),
-    ("2024:species/test-wyrmkin|tst", "Test Wyrmkin|TST"),
     (
         "2024:species/test-wyrmkin-ember|tst",
         "Test Wyrmkin; Ember|TST",
@@ -318,7 +316,6 @@ const VERSIONS: [(&str, &str); 9] = [
         "2024:species/test-wyrmkin-frost|tst",
         "Test Wyrmkin; Frost|TST",
     ),
-    ("2024:feat/test-magic-adept|tst", "Test Magic Adept|TST"),
     (
         "2024:feat/test-magic-adept-crusader|tst",
         "Test Magic Adept; Crusader|TST",
@@ -338,6 +335,31 @@ fn each_version_is_imported_as_a_record_with_its_own_content_id_and_key() {
     for (id, key) in VERSIONS {
         assert!(stdout.contains(&format!("  {id}  {key}\n")), "{stdout}");
     }
+}
+
+/// The Content IDs the bases of `v1`'s records with `_versions` would have.
+const BASES: [&str; 3] = [
+    "2024:species/test-sylvan|tst",
+    "2024:species/test-wyrmkin|tst",
+    "2024:feat/test-magic-adept|tst",
+];
+
+// The owner's ruling of 2026-12-03 (#171): a base is no choice of its own, as a character
+// chooses one of its versions, so the import leaves it out and counts it.
+#[test]
+fn the_base_of_a_record_with_versions_is_dropped_and_counted() {
+    let scratch = Scratch::new("versions-bases");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let stdout = stdout_of(&scratch.import());
+    let ids = imported_ids(&stdout);
+    for base in BASES {
+        assert!(!ids.contains(&base.to_owned()), "{base} in {ids:?}");
+    }
+    assert!(
+        stdout.contains("\n     3 base of a record with versions\n"),
+        "{stdout}"
+    );
 }
 
 /// Test Wyrmkin as `v1` resolves it, written out by hand: the base without its
@@ -414,8 +436,12 @@ fn a_version_is_hashed_after_resolution_as_if_written_out_flat() {
     stdout_of(&flat.fetch(&corpus));
     let written = species_upstream(&pack_dir(&stdout_of(&flat.import())));
 
+    // Written out flat, the base is a record of its own; resolved, it is dropped.
     assert_eq!(written.len(), 3, "{written:?}");
-    for record in &written {
+    for record in written
+        .iter()
+        .filter(|(id, _)| !BASES.contains(&id.as_str()))
+    {
         assert!(versioned.contains(record), "{record:?} in {versioned:?}");
     }
     let hashes: std::collections::BTreeSet<&str> = (versioned.iter())
@@ -671,8 +697,9 @@ fn synthetic_copies_and_reskins_are_dropped_and_counted() {
     let stdout = stdout_of(&scratch.import_folder(&v1()));
     assert!(
         stdout.contains(
-            "Dropped: 3 record(s)\n     1 synthetic copy of a subclass on another class\n     \
-             1 reskinned class\n     1 subclass of a reskinned class\n"
+            "Dropped: 6 record(s)\n     1 synthetic copy of a subclass on another class\n     \
+             1 reskinned class\n     1 subclass of a reskinned class\n     \
+             3 base of a record with versions\n"
         ),
         "{stdout}"
     );
@@ -829,7 +856,7 @@ fn a_listed_2014_subclass_is_imported_under_the_2024_prefix_with_its_own_upstrea
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 32 of 32 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 29 of 29 in-scope records encoded"),
         "{stdout}"
     );
 }

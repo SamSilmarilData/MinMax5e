@@ -54,12 +54,13 @@ type Gains = (Vec<Rider>, Vec<Grant>);
 /// `None` if unencoded.
 type Effects = Option<Vec<Gains>>;
 
-/// What compile reads from a weapon: its dice, its properties and, through Weapon
-/// Mastery, its mastery property's effects.
+/// What compile reads from a weapon: its dice, its properties, whether it is a Ranged
+/// weapon and, through Weapon Mastery, its mastery property's effects.
 #[derive(Debug, PartialEq)]
 struct WeaponContribution {
     damage: DiceTerm,
     properties: Vec<WeaponProperty>,
+    ranged: bool,
     mastery: Option<usize>,
 }
 
@@ -236,6 +237,7 @@ impl<'q> Projector<'q> {
             let contribution = self.weapons.index(WeaponContribution {
                 damage: weapon.damage,
                 properties: weapon.properties.clone(),
+                ranged: weapon.ranged,
                 mastery,
             });
             let key = ValueKey {

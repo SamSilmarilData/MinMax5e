@@ -1,0 +1,10 @@
+// Tough: more Hit Points change no damage, so the Encoding is empty.
+Feat((
+    id: "2024:feat/tough|xphb",
+    reviewed: Some("d1aa14114848e490f118309360c37272ef57fb600e36a959a7c1434850750361"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Tough (p. 202)",
+    )),
+    features: [],
+))

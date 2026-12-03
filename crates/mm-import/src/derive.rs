@@ -16,8 +16,9 @@
 //! - `feat`: `category`, `prerequisite`'s levels and ability scores (other prerequisites,
 //!   such as a feature, are not modelled), `ability`'s increase, `repeatable`.
 //! - `baseitem` with `weapon: true` or a `weaponCategory` (two XPHB staffs have only the
-//!   category): `dmg1`, the Heavy, Light and Two-Handed properties
-//!   (the others are not modelled yet, `mm_core::records::WeaponProperty`), `mastery`.
+//!   category): `dmg1`, the Heavy, Light, Two-Handed and Thrown properties (the others are
+//!   not modelled yet, `mm_core::records::WeaponProperty`), `type` (a Ranged weapon's is
+//!   `R`), `mastery`.
 //! - `spell`: `level`. Its casting time, components and damage are what its encoding
 //!   states, reviewed against the record's hash (ADR-0002's amendment, ADR-0031).
 //!
@@ -59,11 +60,16 @@ pub struct Gathered {
     pub(crate) baseitem: Vec<Value>,
     pub(crate) item_mastery: Vec<Value>,
     pub(crate) spell: Vec<Value>,
+    /// How many bases of records with `_versions` were left out.
+    pub(crate) versioned_bases: usize,
 }
 
 impl Gathered {
     /// Adds a Corpus file's records, each of a source `rulesets` lists with its `_versions`
-    /// resolved (the `versions` module). A record of an unlisted source is added as it is,
+    /// resolved (the `versions` module) into its versions alone: its base, a species with
+    /// no lineage chosen or Magic Initiate with no spell list, is no choice of its own, as
+    /// a character chooses a version (the owner's ruling on #171), so it is left out and
+    /// counted. A record of an unlisted source is added as it is,
     /// to be counted as ignored: its versions may build on a `_copy`, which is not
     /// resolved. Keys the import does not read, such as `_meta`, the fixtures' `_fixture`
     /// marker or `itemProperty`, are skipped.
@@ -75,6 +81,7 @@ impl Gathered {
         file: Map<String, Value>,
         rulesets: &Rulesets,
     ) -> Result<(), ImportError> {
+        let mut bases = 0;
         for (key, value) in file {
             let Value::Array(records) = value else {
                 continue;
@@ -83,13 +90,19 @@ impl Gathered {
                 for record in records {
                     let source = record.get("source").and_then(Value::as_str);
                     if source.and_then(|s| rulesets.ruleset(s)).is_some() {
-                        list.extend(versions::resolve(record)?);
+                        let mut resolved = versions::resolve(record)?;
+                        if resolved.len() > 1 {
+                            resolved.remove(0);
+                            bases += 1;
+                        }
+                        list.extend(resolved);
                     } else {
                         list.push(record);
                     }
                 }
             }
         }
+        self.versioned_bases += bases;
         Ok(())
     }
 
@@ -407,6 +420,7 @@ impl Deriver<'_> {
                 Some("H") => Some(WeaponProperty::Heavy),
                 Some("L") => Some(WeaponProperty::Light),
                 Some("2H") => Some(WeaponProperty::TwoHanded),
+                Some("T") => Some(WeaponProperty::Thrown),
                 _ => None,
             })
             .collect();
@@ -427,6 +441,7 @@ impl Deriver<'_> {
             upstream: upstream.upstream_record(&[])?,
             damage,
             properties,
+            ranged: upstream.str("type")?.split('|').next() == Some("R"),
             mastery_property,
         }))
     }
@@ -680,5 +695,35 @@ mod tests {
         gathered.add(file("TSTX"), &rulesets).unwrap();
         assert_eq!(gathered.race, [record("TSTX")]);
         assert!(gathered.add(file("TST"), &rulesets).is_err());
+    }
+
+    #[test]
+    fn a_weapon_is_ranged_by_its_type_and_keeps_the_thrown_property() {
+        // After the Dart and the Javelin: a Ranged and a Melee weapon, both Thrown.
+        let weapon = |name: &str, kind: &str| {
+            serde_json::json!({
+                "name": name, "source": "TST", "type": kind, "weapon": true,
+                "dmg1": "1d4", "property": ["F|TST", "T|TST"],
+            })
+        };
+        let gathered = Gathered {
+            baseitem: vec![weapon("Test Darts", "R|TST"), weapon("Test Javelin", "M")],
+            ..Gathered::default()
+        };
+        let weapons: Vec<(String, bool, Vec<WeaponProperty>)> = (gathered.derive().unwrap())
+            .into_iter()
+            .map(|record| match record {
+                Record::Weapon(w) => (w.name, w.ranged, w.properties),
+                other => panic!("not a weapon: {other:?}"),
+            })
+            .collect();
+        let thrown = vec![WeaponProperty::Thrown];
+        assert_eq!(
+            weapons,
+            [
+                ("Test Darts".to_owned(), true, thrown.clone()),
+                ("Test Javelin".to_owned(), false, thrown),
+            ]
+        );
     }
 }

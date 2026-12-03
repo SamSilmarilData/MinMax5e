@@ -2,10 +2,12 @@
 
 Hand-written RON Encodings of 2024-rules mechanics, one file per content item, in a
 folder per kind (`backgrounds/`, `classes/`, `feats/`, `mastery-properties/`,
-`species/`, `spells/`, and `subclasses/` with a folder per class), embedded by `mm-rules-2024` at
-build time and loaded by `mm-load` (ADR-0002, ADR-0010, ADR-0035). The Rulings they read
-(ADR-0006) sit in `rulings/`, one file each, as in a pack directory; each cites a
-published source and has a synthetic twin with a Rulings-matrix scenario in
+`species/`, `spells/`, and `subclasses/` with a folder per class), embedded by
+`mm-rules-2024` at build time and loaded by `mm-load` (ADR-0002, ADR-0010, ADR-0035). The
+General feats sit flat in `feats/`, the Origin, Fighting Style and Epic Boon feats in a
+folder per category. The Rulings they read (ADR-0006) sit in `rulings/`, one file each, as
+in a pack directory; each cites a published source and has a synthetic twin with a
+Rulings-matrix scenario in
 `mm-testkit`'s fixtures.
 
 Each encodes a Corpus record, so it loads only beside an import of the real Corpus: a

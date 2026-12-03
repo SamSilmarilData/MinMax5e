@@ -7,7 +7,9 @@
 //!    its source's Ruleset (`one` is 2024, `classic` 2014), or the import fails.
 //! 2. **Drops.** A subclass whose `_copy.classSource` differs from its `classSource` (5e.tools'
 //!    synthetic copy of a subclass onto another edition's class), a class with `reskinOf`
-//!    and the subclasses of such a class are dropped (research 08 §5.1).
+//!    and the subclasses of such a class are dropped (research 08 §5.1). The bases of
+//!    records with `_versions`, left out as they are gathered ([`Gathered::add`]), are
+//!    counted with them.
 //! 3. **Slugs.** Two 2024 classes whose names give one slug fail the import: their
 //!    subclasses' Content IDs, `subclass/<class-slug>/<subclass-slug>|<source>`, could
 //!    collide. Only the 2024 Ruleset is checked, as it is the only one written.
@@ -56,7 +58,8 @@ pub struct Report {
     pub legacy_candidates: Vec<String>,
 }
 
-/// Records dropped as 5e.tools' cross-edition copies and reskins (ADR-0030).
+/// Records dropped as 5e.tools' cross-edition copies and reskins (ADR-0030), and the bases
+/// of records with `_versions`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Dropped {
     /// Subclasses whose `_copy.classSource` differs from their `classSource`.
@@ -65,6 +68,8 @@ pub struct Dropped {
     pub reskins: usize,
     /// Subclasses of a class with `reskinOf`.
     pub reskin_subclasses: usize,
+    /// Bases of records with `_versions`, which no character chooses: it chooses a version.
+    pub versioned_bases: usize,
 }
 
 /// Records left out by the class scope and the spell list.
@@ -87,6 +92,7 @@ pub(crate) fn select(
     rulesets: &Rulesets,
 ) -> Result<(Gathered, Report), ImportError> {
     let mut report = Report::default();
+    report.dropped.versioned_bases = gathered.versioned_bases;
     assign_rulesets(&mut gathered, rulesets, &mut report)?;
     drop_copies_and_reskins(&mut gathered, &mut report);
     check_class_slugs(&gathered, rulesets)?;

@@ -1,0 +1,11 @@
+// Boon of Dimensional Travel: a teleport after attacking changes no damage, so the
+// Encoding is empty.
+Feat((
+    id: "2024:feat/boon-of-dimensional-travel|xphb",
+    reviewed: Some("9c9d2cbe0cfa769f63d5ec27b66041cbbce26e81dabf168550dbd0cf42dd451b"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Dimensional Travel (p. 210)",
+    )),
+    features: [],
+))

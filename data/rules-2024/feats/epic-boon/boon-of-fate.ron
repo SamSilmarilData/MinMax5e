@@ -1,0 +1,18 @@
+// Boon of Fate: 2d4 added to or taken from a d20 Test, once per Initiative or rest.
+// Added to a missed attack roll it raises damage, which the engine does not model, so the
+// Encoding is Partial.
+Feat((
+    id: "2024:feat/boon-of-fate|xphb",
+    reviewed: Some("e2f44391c355ab46d94bcf0fc32c19312ebcd4a4819cc232ce55ac35a75c4102"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Fate (p. 210)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "2d4 added to an attack roll, once per Initiative or rest",
+            reason: "the d20 tables add no die to an attack roll, and its uses are a resource the engine has no kind for",
+        ),
+    ],
+))

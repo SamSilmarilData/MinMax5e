@@ -10,8 +10,9 @@
 //
 // Paladin's Smite grants Divine Smite (spells/divine-smite.ron) at level 2, so every
 // Paladin Build of level 2 or more has it. Radiant Strikes adds 1d8 to every hit, doubled
-// on a crit or not as R-XPHB-SMITE-CRIT says (one rider per option); the record limits it, as Divine Smite, to a Melee weapon or an Unarmed Strike, which every
-// weapon the engine models is (`WeaponProperty`'s doc: melee Strength weapons only).
+// on a crit or not as R-XPHB-SMITE-CRIT says (one rider per option); the record limits it,
+// as Divine Smite, to a Melee weapon or an Unarmed Strike, so neither rider applies to a
+// Ranged weapon (#171's `RangedWeapon` Fact).
 Class((
     class: "2024:class/paladin|xphb",
     reviewed: Some("f54571f64d4084ca7b529a4186f559177fedff363fddcda178cc395385a8eab6"),
@@ -104,12 +105,12 @@ Class((
             riders: [
                 (
                     on: AttackHit,
-                    when: Some(Ruling("R-XPHB-SMITE-CRIT", "doubled")),
+                    when: Some(All([Not(Fact(RangedWeapon)), Ruling("R-XPHB-SMITE-CRIT", "doubled")])),
                     effect: DamageDice(dice: (count: 1, sides: 8)),
                 ),
                 (
                     on: AttackHit,
-                    when: Some(Ruling("R-XPHB-SMITE-CRIT", "undoubled")),
+                    when: Some(All([Not(Fact(RangedWeapon)), Ruling("R-XPHB-SMITE-CRIT", "undoubled")])),
                     effect: DamageDice(dice: (count: 1, sides: 8), crit: Undoubled),
                 ),
             ],

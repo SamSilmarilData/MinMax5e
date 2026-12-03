@@ -1,0 +1,18 @@
+// Boon of Energy Resistance: two Resistances, which change no damage dealt, and a
+// Reaction that turns damage taken onto another creature, which the engine does not model,
+// so the Encoding is Partial.
+Feat((
+    id: "2024:feat/boon-of-energy-resistance|xphb",
+    reviewed: Some("ea4d4b7f8f2e5e0e1b3ab23c5f327aabf588165907db3b0f45d6b8c2a69b11ea"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Energy Resistance (p. 210)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "A Reaction, on taking damage of a chosen type, dealing 2d12 plus the Constitution modifier to a creature that fails a Dexterity save",
+            reason: "the engine models no damage taken, no Reaction and no saving throw",
+        ),
+    ],
+))

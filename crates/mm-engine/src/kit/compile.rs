@@ -640,6 +640,7 @@ impl Attack<'_> {
     fn holds<R: Ruleset>(&self, pred: &Pred, rulings: &mut Reader<'_, '_, R>) -> bool {
         match pred {
             Pred::Fact(Fact::WeaponProperty(property)) => self.weapon.properties.contains(property),
+            Pred::Fact(Fact::RangedWeapon) => self.weapon.ranged,
             Pred::Fact(Fact::AttackAction) => self.source == AttackSource::AttackAction,
             Pred::Ruling(id, option) => rulings.is(id, option),
             Pred::All(preds) => preds.iter().all(|p| self.holds(p, rulings)),

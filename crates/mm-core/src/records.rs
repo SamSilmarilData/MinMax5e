@@ -205,6 +205,10 @@ pub struct WeaponRecord {
     /// The weapon's damage dice; the wielder's ability modifier is added on a hit.
     pub damage: DiceTerm,
     pub properties: Vec<WeaponProperty>,
+    /// Whether it is a Ranged weapon rather than a Melee one. An encoding reads it
+    /// (`Fact::RangedWeapon`); the engine attacks with either in hand, with Strength.
+    #[serde(default)]
+    pub ranged: bool,
     /// The mastery property Weapon Mastery unlocks for it, if it has one.
     #[serde(default)]
     pub mastery_property: Option<ContentId>,
@@ -218,13 +222,16 @@ pub struct DiceTerm {
     pub sides: u32,
 }
 
-/// A weapon property that changes how a weapon is used. Melee Strength weapons only, for now.
+/// A weapon property that changes how a weapon is used, or that an encoding reads. The
+/// engine attacks with every weapon in hand, with Strength, for now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WeaponProperty {
     Heavy,
     /// Light. The extra attack it allows is not modelled yet.
     Light,
     TwoHanded,
+    /// Thrown. Throwing a Melee weapon, a ranged attack, is not modelled yet.
+    Thrown,
 }
 
 /// A spell: its level. What it does in combat is its encoding; a class or subclass

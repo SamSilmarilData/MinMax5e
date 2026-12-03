@@ -1,0 +1,22 @@
+// Boon of Irresistible Offense: weapon damage that ignores Resistance, and extra
+// damage on a natural 20 equal to the score the feat raised (research 02 §4.1).
+// Neither is modelled, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/boon-of-irresistible-offense|xphb",
+    reviewed: Some("666fdea1e5c3c523a2e06b3253f3f7a197733b9dfe83f9204163fb924762c623"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Irresistible Offense (p. 211)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Bludgeoning, Piercing and Slashing damage ignores Resistance",
+            reason: "the target's Resistance is an encounter setting no rider changes",
+        ),
+        (
+            feature: "Extra damage on a natural 20 equal to the ability score the feat raised",
+            reason: "no damage Op reads an ability score, nor which ability a feat raised",
+        ),
+    ],
+))

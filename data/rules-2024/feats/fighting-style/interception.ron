@@ -1,0 +1,11 @@
+// Interception: a Reaction that reduces the damage an ally takes changes no damage
+// the character deals, so the Encoding is empty.
+Feat((
+    id: "2024:feat/interception|xphb",
+    reviewed: Some("d8308fdb6f1e69179336881cf72ab7f568069e792e95f350b17b71e03e3547aa"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Fighting Style Feats: Interception (p. 209)",
+    )),
+    features: [],
+))
