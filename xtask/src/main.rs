@@ -204,8 +204,9 @@ enum Command {
         #[arg(long)]
         lock: Option<PathBuf>,
     },
-    /// Fetch the pinned Corpus, import it and validate the pack, printing counts only
-    /// (spec #150, local only). Fails while any in-scope record has no encoding.
+    /// Fetch the pinned Corpus, import it and validate the pack, then, with coverage
+    /// complete, run the S2′ Queries on it, printing counts only (specs #150 and #152,
+    /// local only). Fails while any in-scope record has no encoding or one is stale.
     CorpusCheck,
     /// Check that solve Jobs give the same bits natively and under wasmtime (ADR-0050).
     ///

@@ -254,7 +254,8 @@ fn build_runner(root: &Path, cargo: &OsString, target: Option<&str>) -> Result<(
     Ok(())
 }
 
-fn target_dir(root: &Path) -> Result<PathBuf> {
+/// The workspace's target directory, from `cargo metadata`.
+pub fn target_dir(root: &Path) -> Result<PathBuf> {
     let metadata = MetadataCommand::new()
         .manifest_path(root.join("Cargo.toml"))
         .no_deps()
