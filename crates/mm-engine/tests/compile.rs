@@ -8,8 +8,8 @@ use std::num::NonZeroU32;
 use mm_core::{AdventuringDayModel, Build, ContentId, RulingId, RulingSet};
 use mm_engine::CompileError;
 use mm_engine::turn::{MAX_RIDERS, MAX_SLOT_LEVEL};
-use mm_testkit::fixtures;
 use mm_testkit::test_rules::TestRules;
+use mm_testkit::{fixtures, tolerance};
 
 /// The flourish's rider as `test-flourish.ron` writes it, which `fixtures::pack_edited` swaps
 /// for a variant; `pack_edited` panics if that file no longer holds it.
@@ -145,6 +145,42 @@ fn a_damage_rider_is_a_step_of_its_own_when_optional_limited_or_costly() {
 }
 
 #[test]
+fn damage_dice_add_to_a_hit_and_to_a_crit_doubled_or_not() {
+    // The flourish's rider swapped for 1d8 on every hit, as Radiant Strikes adds: folded
+    // into the row, since it is neither optional, limited nor costly. Against warrior-1
+    // alone, a hit gains 1d8 (mean 4.5) and a miss nothing; a crit gains 2d8 (mean 9), or
+    // 1d8 when the dice are `Undoubled`.
+    let warrior = fixtures::build::<TestRules>("warrior-1");
+    let plain = fixtures::kit_under::<TestRules>("warrior-1");
+    let build = with_feats(warrior, &["test:feat/test-flourish|tst"]);
+    for (crit, crit_gain) in [
+        ("", 9.0),
+        (", crit: Doubled", 9.0),
+        (", crit: Undoubled", 4.5),
+    ] {
+        let rider =
+            format!("(on: AttackHit, effect: DamageDice(dice: (count: 1, sides: 8){crit}))");
+        let pack = fixtures::pack_edited::<TestRules>(|text| text.replace(FLOURISH, &rider));
+        let kit = mm_engine::compile(&pack, &build, &RulingSet::default()).expect("compiles");
+        assert_eq!(kit.shape.riders.len(), 0, "{rider}: folded, not stepped");
+        let (row, plain) = (&kit.params.rows[0], &plain.params.rows[0]);
+        assert_eq!(row.miss, plain.miss, "{rider}");
+        for (got, was, gain) in [
+            (&row.hit, &plain.hit, 4.5),
+            (&row.crit, &plain.crit, crit_gain),
+        ] {
+            tolerance::assert_close(got.mean(), was.mean() + gain);
+        }
+        let ((low, high), (was_low, was_high)) = (row.hit.support(), plain.hit.support());
+        assert_eq!(
+            (low, high),
+            (was_low + 1, was_high + 8),
+            "{rider}: 1d8 on a hit"
+        );
+    }
+}
+
+#[test]
 fn a_ruling_a_stepped_rider_reads_decides_whether_it_applies_and_is_recorded_against_the_shape() {
     // The once-strike's rider is a step of its own, so the Ruling its predicate reads
     // decides which steps are legal (ADR-0052 amendment); the heavy-weapon feat's +PB is
@@ -249,6 +285,18 @@ fn a_rider_compiles_only_in_the_forms_the_engine_can_run() {
             false,
         ),
         ("(on: AttackMiss, effect: AdvantageOnNextAttack)", false),
+        (
+            "(on: AttackHit, effect: DamageDice(dice: (count: 1, sides: 8)))",
+            true,
+        ),
+        (
+            "(on: AttackHit, optional: true, effect: DamageDice(dice: (count: 1, sides: 8)))",
+            true,
+        ),
+        (
+            "(on: AttackHit, costs: [BonusAction], effect: DamageDice(dice: (count: 1, sides: 8)))",
+            false,
+        ),
     ] {
         check(rider, runs);
     }

@@ -1,0 +1,41 @@
+// The Oath of the Ancients (XPHB, chapter 3, pp. 115-116). Aura of Warding grants
+// resistances and Undying Sentinel keeps the Paladin standing, so neither changes our
+// damage. Nature's Wrath (p. 115) Restrains creatures, and attacks against a Restrained
+// creature have Advantage; Elder Champion (p. 116) casts action spells as a Bonus Action:
+// both unmodelled, as are the oath spells (p. 115). (`test-ancients` treats Nature's
+// Wrath as DPR-neutral, as #98 did: neither models it.)
+Subclass((
+    subclass: "2024:subclass/paladin/ancients|xphb",
+    reviewed: Some("12b1471fee62ee803e9b09de02c1785a32e5c700769c81a39cfca0a9462de05a"),
+    features: [
+        (
+            level: 7,
+            name: "Aura of Warding",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of the Ancients, Aura of Warding (p. 116)"),
+            riders: [],
+        ),
+        (
+            level: 15,
+            name: "Undying Sentinel",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of the Ancients, Undying Sentinel (p. 116)"),
+            riders: [],
+        ),
+    ],
+    unmodelled: [
+        (
+            level: 3,
+            feature: "Oath of the Ancients Spells: the oath's spells always prepared",
+            reason: "the turn state casts no spell but a smite rider",
+        ),
+        (
+            level: 3,
+            feature: "Nature's Wrath: Restrained creatures, so attacks against them have Advantage",
+            reason: "no Channel Divinity uses, saving throws or conditions on the target",
+        ),
+        (
+            level: 20,
+            feature: "Elder Champion: spells that take an action cast as a Bonus Action",
+            reason: "the turn state casts no spell but a smite rider, and no once-a-Long-Rest use",
+        ),
+    ],
+))

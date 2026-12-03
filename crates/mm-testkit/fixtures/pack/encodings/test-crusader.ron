@@ -2,7 +2,11 @@
 // The synthetic crusader's mechanics, after the tape spike's smite model (research 13):
 // a half-caster's slots, slower than a full caster's and reaching level 2 at class level
 // 5; Weapon Mastery at level 1; Extra Attack at level 5; and the smite at level 1, a
-// spell it grants (test-smite.ron), as the 2024 Paladin's Smite grants Divine Smite.
+// spell it grants (test-smite.ron), as the 2024 Paladin's Smite grants Divine Smite. The
+// Paladin's grant is at level 2; the crusader's stays at 1, so a level-1 Build smites (the
+// hand count in crates/mm-cli/tests/evaluate.rs). At level 11, 1d8 more on every hit,
+// after the Paladin's Radiant Strikes, doubled on a crit or not as R-TST-SMITE-CRIT says
+// (#170).
 Class((
     class: "2024:class/test-crusader|tst",
     features: [
@@ -27,11 +31,31 @@ Class((
             riders: [],
             grants: [ExtraAttack(2)],
         ),
+        (
+            level: 11,
+            name: "Test Radiant Strikes",
+            citation: (tier: Synthetic, reference: "#170, after Radiant Strikes"),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(Ruling("R-TST-SMITE-CRIT", "doubled")),
+                    effect: DamageDice(dice: (count: 1, sides: 8)),
+                ),
+                (
+                    on: AttackHit,
+                    when: Some(Ruling("R-TST-SMITE-CRIT", "undoubled")),
+                    effect: DamageDice(dice: (count: 1, sides: 8), crit: Undoubled),
+                ),
+            ],
+        ),
     ],
     spellcasting: Some((
         citation: (tier: Synthetic, reference: "research 13, the spike's smite model"),
-        // Class levels 1 to 8; each row lists slots of spell level 1, 2, ... Levels 6 to 8
-        // follow the Paladin's table (#98).
-        slots: [[1], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3]],
+        // Class levels 1 to 11; each row lists slots of spell level 1, 2, ... Levels 6 to
+        // 8 follow the Paladin's table (#98), and so do 9 to 11 (#170).
+        slots: [
+            [1], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2],
+            [4, 3, 3],
+        ],
     )),
 ))

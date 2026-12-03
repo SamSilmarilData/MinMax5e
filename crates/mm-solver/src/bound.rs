@@ -236,11 +236,14 @@ impl<'k> Relaxed<'k> {
             .collect()
     }
 
-    /// The riders limited as `limit`, by index.
+    /// The riders limited as `limit` that some row's rolls can trigger, by index. A rider
+    /// no row carries is never applied, such as one whose Ruling option is not active (an
+    /// encoding writes a rider per option, #170), so it adds nothing to the bound.
     fn riders_of(&self, limit: RiderLimit) -> Vec<usize> {
         let riders = &self.kit.shape.riders;
         (0..riders.len())
             .filter(|&i| limit_of(&riders[i]) == limit)
+            .filter(|&i| self.rows_triggering(i).next().is_some())
             .collect()
     }
 

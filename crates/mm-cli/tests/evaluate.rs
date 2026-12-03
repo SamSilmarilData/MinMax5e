@@ -890,19 +890,59 @@ fn the_vex_like_sideblade_gives_the_next_turn_s_attack_advantage_after_a_hit() {
     assert_close(rounds_1_2.dpr * 2.0, 7.745_625);
 }
 
+// The Rulings-matrix scenario of R-TST-SMITE-CRIT (research 02 §8, E1). Flipped, the
+// level-1 crusader's smiting crit rolls 2d8 (mean 9) for the smite, not 4d8 (mean 18): the
+// hit and the Policy are unchanged, so round 1's DPR falls by 1/20 · 9 = 0.45, to 9.85.
+// The smite is a step of its own, so the Ruling decides its shape.
+#[test]
+fn flipping_r_tst_smite_crit_rolls_the_smite_s_dice_once_on_a_crit() {
+    let flipped = fixture("ruling-sets/smite-crit-undoubled.ron");
+    let flipped = flipped.to_str().expect("a UTF-8 path");
+    let default = round_1_at_ac_16("builds/crusader-1.ron");
+    let lane = ac_16_lane(
+        "builds/crusader-1.ron",
+        &["--nova-rounds", "1", "--rulings", flipped],
+    );
+    assert_close(default.dpr - lane.dpr, 0.45);
+    assert_close(lane.dpr, 9.85);
+    assert_eq!(
+        rulings_read("builds/crusader-1.ron", &["--rulings", flipped]),
+        read("R-TST-SMITE-CRIT", "undoubled")
+    );
+    assert_eq!(
+        rulings_read("builds/crusader-1.ron", &[]),
+        read("R-TST-SMITE-CRIT", "doubled")
+    );
+    let (unflipped, flipped_keys) = (
+        fingerprints("builds/crusader-1.ron", &[]),
+        fingerprints("builds/crusader-1.ron", &["--rulings", flipped]),
+    );
+    assert_ne!(unflipped.shape_key, flipped_keys.shape_key);
+    // The warrior has no smite, so nothing it has reads the Ruling.
+    let warrior = rulings_read("builds/warrior-5.ron", &["--rulings", flipped]);
+    assert!(
+        warrior.iter().all(|(id, _)| id != "R-TST-SMITE-CRIT"),
+        "{warrior:?}"
+    );
+    assert_eq!(
+        fingerprints("builds/warrior-1.ron", &[]),
+        fingerprints("builds/warrior-1.ron", &["--rulings", flipped])
+    );
+}
+
 #[test]
 fn a_build_past_its_class_slot_table_is_a_compile_error() {
-    // The synthetic crusader's slot table covers class levels 1 to 8.
+    // The synthetic crusader's slot table covers class levels 1 to 11.
     let class = "\"2024:class/test-crusader|tst\"";
     let build = fixture_text("builds/crusader-1.ron").replace(
         &format!("levels: [{class}]"),
-        &format!("levels: [{}]", [class; 9].join(", ")),
+        &format!("levels: [{}]", [class; 12].join(", ")),
     );
-    let build = scratch_file("past-slot-table", "crusader-9.ron", &build);
+    let build = scratch_file("past-slot-table", "crusader-12.ron", &build);
     let stderr = stderr_of_failure(&evaluate_with(&build, &fixture("pack"), &[]));
     assert!(
         stderr.contains(
-            "2024:class/test-crusader|tst's spell slot table has no row for class level 9"
+            "2024:class/test-crusader|tst's spell slot table has no row for class level 12"
         ),
         "{stderr}"
     );

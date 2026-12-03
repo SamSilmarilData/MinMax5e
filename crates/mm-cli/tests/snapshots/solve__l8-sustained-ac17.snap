@@ -223,6 +223,7 @@ expression: result
                 ),
                 rulings: {
                     "R-TST-HEW-BONUS": "attack-action-only",
+                    "R-TST-SMITE-CRIT": "doubled",
                 },
             )),
             sidegrades: [
@@ -523,6 +524,7 @@ expression: result
                 ),
                 rulings: {
                     "R-TST-HEW-BONUS": "attack-action-only",
+                    "R-TST-SMITE-CRIT": "doubled",
                 },
             )),
             sidegrades: [
@@ -734,7 +736,9 @@ expression: result
                     p90: 50.0,
                     floor: 8.0,
                 ),
-                rulings: {},
+                rulings: {
+                    "R-TST-SMITE-CRIT": "doubled",
+                },
             )),
             sidegrades: [
                 (

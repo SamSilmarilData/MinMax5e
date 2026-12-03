@@ -1,0 +1,35 @@
+// Whether a crit doubles the dice of Divine Smite and of the Paladin's Radiant Strikes
+// (research 02 §8, E1). Divine Smite's damage is dealt as part of the attack, and the
+// crit rule rolls every damage die of the attack twice, so research 02 recommends
+// doubling. The synthetic twin is `R-TST-SMITE-CRIT` on `test-smite` and the crusader's
+// Test Radiant Strikes, whose Rulings-matrix scenario guards the delta between the options.
+(
+    id: "R-XPHB-SMITE-CRIT",
+    question: "Does a crit double the dice of Divine Smite and Radiant Strikes?",
+    options: [
+        (
+            id: "doubled",
+            reading: "Yes: their dice are dealt as part of the attack, and a crit doubles every damage die of the attack.",
+        ),
+        (
+            id: "undoubled",
+            reading: "No: they are the feature's own dice, rolled once whatever the attack roll.",
+        ),
+    ],
+    default: "doubled",
+    reasoning: "Both add their damage to the attack that hit, and the crit rule doubles the other damage dice an attack deals as well as the weapon's; research 02 recommends this reading.",
+    citations: [
+        (
+            tier: Srd,
+            reference: "SRD 5.2, Playing the Game: Critical Hits (p. 16)",
+        ),
+        (
+            tier: Srd,
+            reference: "SRD 5.2, Spell Descriptions: Divine Smite (p. 125)",
+        ),
+        (
+            tier: Corpus,
+            reference: "XPHB, chapter 3, Paladin Class Features: Radiant Strikes (p. 111)",
+        ),
+    ],
+)

@@ -299,18 +299,52 @@ pub enum Op {
     ProficiencyBonusDamage,
     /// Damage equal to the attack's ability modifier.
     AbilityModifierDamage,
+    /// Damage dice added to the attack's damage, doubled on a crit or not as `crit` says.
+    /// A minimum die roll leaves them alone, as it changes only the weapon's own dice. Its
+    /// rider declares the metamorphic relations any damage rider does (`mm-testkit`'s
+    /// `relations` module doc), as a crit pays at least a hit either way.
+    DamageDice {
+        dice: DiceTerm,
+        #[serde(default)]
+        crit: CritDice,
+    },
     /// Each weapon damage die that rolls lower than this counts as this.
     MinimumDieRoll(u32),
     /// One attack with the same weapon as a Bonus Action, taken immediately after this
     /// stage or not at all.
     BonusActionAttack,
     /// Damage dice that grow with the spell slot spent: `dice` with a level-1 slot, and
-    /// `per_level_above_1` more for each level above 1. A crit doubles them, as it does
-    /// every damage die of the attack. The rider must cost a [`Cost::SpellSlot`].
+    /// `per_level_above_1` more for each level above 1, doubled on a crit or not as `crit`
+    /// says. The rider must cost a [`Cost::SpellSlot`].
     SlotDice {
         dice: DiceTerm,
         per_level_above_1: DiceTerm,
+        #[serde(default)]
+        crit: CritDice,
     },
     /// The next attack roll, this turn or the next, has advantage.
     AdvantageOnNextAttack,
+}
+
+/// What a crit does to a rider's damage dice. Whether a feature's dice are the attack's,
+/// which a crit doubles, can be a disputed reading (research 02 §8, E1 and E2); an
+/// encoding that reads one writes a rider for each option, each under the Ruling that
+/// chooses it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CritDice {
+    /// A crit doubles them, as it does every damage die of the attack.
+    #[default]
+    Doubled,
+    /// A crit rolls them once, as a hit does.
+    Undoubled,
+}
+
+impl CritDice {
+    /// How many times a crit rolls the dice.
+    pub fn times(self) -> u32 {
+        match self {
+            CritDice::Doubled => 2,
+            CritDice::Undoubled => 1,
+        }
+    }
 }

@@ -1,8 +1,10 @@
 // fixture: synthetic
 // Test Smite, after the 2024 Divine Smite and the tape spike's smite model (research
-// 13): optional, right after a hit, it spends the Bonus Action and one slot of any level,
-// once per turn, for 2d8 plus 1d8 per slot level above 1, the dice doubled on a crit as
-// every damage die of the attack is. The crusader grants it at level 1.
+// 13): optional, right after a hit, it spends the Bonus Action and one slot of any level
+// for 2d8 plus 1d8 per slot level above 1, the dice doubled on a crit as every damage die
+// of the attack is, or rolled once under R-TST-SMITE-CRIT's other reading: one rider per
+// option. As Divine Smite's, its one Bonus Action a turn is its only limit (#170). The
+// crusader grants it at level 1.
 Spell((
     id: "2024:spell/test-smite|tst",
     features: [
@@ -12,12 +14,23 @@ Spell((
             riders: [
                 (
                     on: AttackHit,
-                    limit: Some(OncePerTurn),
+                    when: Some(Ruling("R-TST-SMITE-CRIT", "doubled")),
                     costs: [BonusAction, SpellSlot],
                     optional: true,
                     effect: SlotDice(
                         dice: (count: 2, sides: 8),
                         per_level_above_1: (count: 1, sides: 8),
+                    ),
+                ),
+                (
+                    on: AttackHit,
+                    when: Some(Ruling("R-TST-SMITE-CRIT", "undoubled")),
+                    costs: [BonusAction, SpellSlot],
+                    optional: true,
+                    effect: SlotDice(
+                        dice: (count: 2, sides: 8),
+                        per_level_above_1: (count: 1, sides: 8),
+                        crit: Undoubled,
                     ),
                 ),
             ],

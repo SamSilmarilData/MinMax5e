@@ -14,8 +14,8 @@
 use std::collections::BTreeMap;
 
 use mm_core::effect::{
-    Cost, Fact, Grant, LevelUnmodelled, Op, PartialRead, Pred, Rider, Spellcasting, Stage,
-    SubclassEncoding,
+    Cost, CritDice, Fact, Grant, LevelUnmodelled, Op, PartialRead, Pred, Rider, Spellcasting,
+    Stage, SubclassEncoding,
 };
 use mm_core::kind::{self, Kind};
 use mm_core::records::{DiceTerm, WeaponRecord};
@@ -328,6 +328,7 @@ fn is_stepped(rider: &Rider) -> bool {
         Op::FlatDamage(_)
         | Op::ProficiencyBonusDamage
         | Op::AbilityModifierDamage
+        | Op::DamageDice { .. }
         | Op::SlotDice { .. } => true,
         Op::MinimumDieRoll(_) | Op::BonusActionAttack | Op::AdvantageOnNextAttack => false,
     };
@@ -348,6 +349,7 @@ fn decides_shape(rider: &Rider) -> bool {
         Op::FlatDamage(_)
         | Op::ProficiencyBonusDamage
         | Op::AbilityModifierDamage
+        | Op::DamageDice { .. }
         | Op::MinimumDieRoll(_)
         | Op::SlotDice { .. } => false,
     }
@@ -569,7 +571,10 @@ impl Gained {
 fn supported(rider: &Rider) -> Result<(), &'static str> {
     let plain = !rider.optional && rider.limit.is_none() && rider.costs.is_empty();
     match rider.effect {
-        Op::FlatDamage(_) | Op::ProficiencyBonusDamage | Op::AbilityModifierDamage => {
+        Op::FlatDamage(_)
+        | Op::ProficiencyBonusDamage
+        | Op::AbilityModifierDamage
+        | Op::DamageDice { .. } => {
             if !rider.costs.is_empty() && !rider.optional {
                 Err("a rider with a cost is the player's choice, so it is optional")
             } else {
@@ -646,18 +651,42 @@ impl Attack<'_> {
     /// The row's numbers, with `riders` (those whose predicates hold) applied.
     fn params(&self, riders: &[&Rider]) -> RowParams {
         // The weapon's dice plus the ability modifier on a hit; a crit doubles the dice,
-        // not the flat damage.
+        // the riders' as well, not the flat damage.
         let mut flat = FlatDamage {
             miss: 0,
             hit: self.ability,
             crit: self.ability,
         };
         let mut minimum_roll = 1;
+        let mut dice = OutcomeDamage {
+            miss: Pmf::point(0),
+            hit: Pmf::point(0),
+            crit: Pmf::point(0),
+        };
         for rider in riders {
             let amount = match rider.effect {
                 Op::FlatDamage(amount) => amount,
                 Op::ProficiencyBonusDamage => self.proficiency,
                 Op::AbilityModifierDamage => self.ability,
+                Op::DamageDice { dice: term, crit } => {
+                    let added = dice_damage(term, crit);
+                    dice = match rider.on {
+                        Stage::AttackMiss => OutcomeDamage {
+                            miss: dice.miss.convolve(&added.miss),
+                            ..dice
+                        },
+                        Stage::AttackHit => OutcomeDamage {
+                            miss: dice.miss,
+                            hit: dice.hit.convolve(&added.hit),
+                            crit: dice.crit.convolve(&added.crit),
+                        },
+                        Stage::AttackCrit => OutcomeDamage {
+                            crit: dice.crit.convolve(&added.crit),
+                            ..dice
+                        },
+                    };
+                    continue;
+                }
                 Op::MinimumDieRoll(roll) => {
                     minimum_roll = minimum_roll.max(roll);
                     continue;
@@ -680,9 +709,9 @@ impl Attack<'_> {
         RowParams {
             to_hit: self.ability + self.proficiency,
             crit_on: 20,
-            miss: Pmf::point(flat.miss),
-            hit: die.sum_of(count).shift(flat.hit),
-            crit: die.sum_of(count * 2).shift(flat.crit),
+            miss: dice.miss.shift(flat.miss),
+            hit: die.sum_of(count).convolve(&dice.hit).shift(flat.hit),
+            crit: die.sum_of(count * 2).convolve(&dice.crit).shift(flat.crit),
         }
     }
     /// The damage a stepped rider adds, at each slot level of the kit's `slot_levels` if
@@ -697,9 +726,11 @@ impl Attack<'_> {
             Op::FlatDamage(amount) => flat(amount),
             Op::ProficiencyBonusDamage => flat(self.proficiency),
             Op::AbilityModifierDamage => flat(self.ability),
+            Op::DamageDice { dice, crit } => dice_damage(dice, crit),
             Op::SlotDice {
                 dice,
                 per_level_above_1,
+                crit,
             } => {
                 let roll = |doubling: u32| {
                     let dice_of = |term: DiceTerm, count: u32| {
@@ -710,7 +741,7 @@ impl Attack<'_> {
                 OutcomeDamage {
                     miss: roll(1),
                     hit: roll(1),
-                    crit: roll(2),
+                    crit: roll(crit.times()),
                 }
             }
             Op::MinimumDieRoll(_) | Op::BonusActionAttack | Op::AdvantageOnNextAttack => {
@@ -734,4 +765,15 @@ struct FlatDamage {
     miss: i32,
     hit: i32,
     crit: i32,
+}
+
+/// What [`Op::DamageDice`] of `term` adds to each outcome: `term` on a miss or a hit, and
+/// on a crit as `crit` says.
+fn dice_damage(term: DiceTerm, crit: CritDice) -> OutcomeDamage {
+    let die = Pmf::die(term.sides);
+    OutcomeDamage {
+        miss: die.sum_of(term.count),
+        hit: die.sum_of(term.count),
+        crit: die.sum_of(term.count * crit.times()),
+    }
 }

@@ -196,6 +196,14 @@ fn read(kit: &CombatKit) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Whether `kit` read Ruling `id`, and with which option.
+fn read_of(kit: &CombatKit, id: &str) -> Vec<(String, String)> {
+    read(kit)
+        .into_iter()
+        .filter(|(read, _)| read == id)
+        .collect()
+}
+
 #[test]
 fn flipping_a_ruling_changes_the_fingerprints_and_the_rulings_read_of_only_the_kits_that_read_it() {
     // The heavy-weapon feat's crit-gated attack reads R-TST-HEW-BONUS when the weapon is
@@ -213,12 +221,14 @@ fn flipping_a_ruling_changes_the_fingerprints_and_the_rulings_read_of_only_the_k
         let build = fixtures::build::<TestRules>(&name);
         let unflipped_kit = compile(&build, &RulingSet::default()).expect("compiles");
         let flipped_kit = compile(&build, &flip).expect("compiles");
+        let [unflipped_read, flipped_read] =
+            [&unflipped_kit, &flipped_kit].map(|kit| read_of(kit, "R-TST-HEW-BONUS"));
         if readers.contains(&name.as_str()) {
-            assert_eq!(read(&unflipped_kit), hew("attack-action-only"), "{name}");
-            assert_eq!(read(&flipped_kit), hew("bonus-action-too"), "{name}");
+            assert_eq!(unflipped_read, hew("attack-action-only"), "{name}");
+            assert_eq!(flipped_read, hew("bonus-action-too"), "{name}");
         } else {
-            assert_eq!(read(&unflipped_kit), [], "{name}: reads no Ruling");
-            assert_eq!(read(&flipped_kit), [], "{name}: reads no Ruling");
+            assert_eq!(unflipped_read, [], "{name}: does not read it");
+            assert_eq!(flipped_read, [], "{name}: does not read it");
         }
         let unflipped = Keys::of(&unflipped_kit);
         let flipped = Keys::of(&flipped_kit);
@@ -236,6 +246,33 @@ fn flipping_a_ruling_changes_the_fingerprints_and_the_rulings_read_of_only_the_k
                 unflipped.params_fp, flipped.params_fp,
                 "{name}: same ParamsFp"
             );
+        }
+    }
+}
+
+#[test]
+fn flipping_the_smite_crit_ruling_changes_the_shape_of_only_the_crusader_kits() {
+    // Every crusader has the smite, a stepped rider written once per option of
+    // R-TST-SMITE-CRIT, so the Ruling decides which steps exist: the ShapeKey records it.
+    let flip = fixtures::ruling_set("smite-crit-undoubled");
+    let smite = |option: &str| vec![("R-TST-SMITE-CRIT".to_owned(), option.to_owned())];
+    for name in fixtures::builds() {
+        let build = fixtures::build::<TestRules>(&name);
+        let unflipped_kit = compile(&build, &RulingSet::default()).expect("compiles");
+        let flipped_kit = compile(&build, &flip).expect("compiles");
+        let [unflipped_read, flipped_read] =
+            [&unflipped_kit, &flipped_kit].map(|kit| read_of(kit, "R-TST-SMITE-CRIT"));
+        let [unflipped, flipped] = [&unflipped_kit, &flipped_kit].map(Keys::of);
+        if name.starts_with("crusader") {
+            assert_eq!(unflipped_read, smite("doubled"), "{name}");
+            assert_eq!(flipped_read, smite("undoubled"), "{name}");
+            assert_ne!(
+                unflipped.shape_key, flipped.shape_key,
+                "{name}: new ShapeKey"
+            );
+        } else {
+            assert_eq!((unflipped_read, flipped_read), (vec![], vec![]), "{name}");
+            assert_eq!(unflipped, flipped, "{name}: same keys");
         }
     }
 }

@@ -101,7 +101,7 @@ fn a_build_takes_one_subclass_of_its_class_from_level_3() {
 
 #[test]
 fn a_class_whose_slot_table_stops_below_the_level_has_no_build_there() {
-    // The crusader's slot table has 8 rows; the warrior casts no spells.
+    // The crusader's slot table has 11 rows; the warrior casts no spells.
     let crusader = id("2024:class/test-crusader|tst");
     let at = |level: u8| {
         let query = Query {
@@ -110,10 +110,10 @@ fn a_class_whose_slot_table_stops_below_the_level_has_no_build_there() {
         };
         brute_force::builds(&fixtures::pack::<Rules2024>(), &query)
     };
-    assert!(at(8).iter().any(|build| build.levels[0] == crusader));
-    let level_9 = at(9);
-    assert_ne!(level_9, []);
-    assert!(level_9.iter().all(|build| build.levels[0] != crusader));
+    assert!(at(11).iter().any(|build| build.levels[0] == crusader));
+    let level_12 = at(12);
+    assert_ne!(level_12, []);
+    assert!(level_12.iter().all(|build| build.levels[0] != crusader));
 }
 
 #[test]
