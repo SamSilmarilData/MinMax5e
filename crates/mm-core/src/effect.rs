@@ -265,11 +265,14 @@ pub enum Pred {
     Not(Box<Pred>),
 }
 
-/// A fact about an attack.
+/// A fact about an attack. It declares no metamorphic relation of its own
+/// (`mm_testkit::relations` says why).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Fact {
     /// The attack's weapon has this property.
     WeaponProperty(WeaponProperty),
+    /// The attack's weapon is a Ranged weapon; `Not` it for a Melee one.
+    RangedWeapon,
     /// The attack is made as part of the Attack action.
     AttackAction,
 }

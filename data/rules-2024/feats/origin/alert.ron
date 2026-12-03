@@ -1,0 +1,12 @@
+// Alert: both its benefits act on Initiative (adding the proficiency bonus, swapping
+// with an ally), and no round's damage depends on who acts first. So the Encoding is
+// empty.
+Feat((
+    id: "2024:feat/alert|xphb",
+    reviewed: Some("17709d36c6d664985baa1a3a7317d88f4371692db87e40941fea905df9420dfd"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Alert (p. 200)",
+    )),
+    features: [],
+))

@@ -1,0 +1,21 @@
+// Unarmed Fighting: a stronger Unarmed Strike, and damage each turn to a creature the
+// character grapples. The Loadout makes neither, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/unarmed-fighting|xphb",
+    reviewed: Some("73955c1ea12db94e36b860ae09614357a0d0410ec834afe8dbf56e40157dec27"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Fighting Style Feats: Unarmed Fighting (p. 210)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Unarmed Strike dealing 1d6 plus the Strength modifier, 1d8 with no weapon or shield held",
+            reason: "the Loadout attacks with a weapon only, never an Unarmed Strike",
+        ),
+        (
+            feature: "1d4 damage at the start of each turn to a creature it grapples",
+            reason: "grappling is not modelled",
+        ),
+    ],
+))

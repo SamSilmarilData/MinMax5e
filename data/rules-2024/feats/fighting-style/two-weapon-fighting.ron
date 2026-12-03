@@ -1,0 +1,18 @@
+// Two-Weapon Fighting: the ability modifier added to the extra attack a Light weapon
+// allows. The engine does not make that attack, so the Encoding is Partial. Research 02's
+// E6 (whether Dual Wielder's attack counts) becomes a Ruling when it is modelled.
+Feat((
+    id: "2024:feat/two-weapon-fighting|xphb",
+    reviewed: Some("e6293fdc626dee4f566b1de3bdc4a93cf44fca730ba0ba30a628696f8429a5ce"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Fighting Style Feats: Two-Weapon Fighting (p. 210)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "The ability modifier added to the extra attack a Light weapon allows",
+            reason: "the engine does not make the Light property's extra attack",
+        ),
+    ],
+))

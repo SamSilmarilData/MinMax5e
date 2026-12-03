@@ -1,0 +1,20 @@
+// fixture: synthetic
+// A fighting style after Thrown Weapon Fighting: a hit with a Ranged weapon that has the
+// Thrown property deals 2 more damage. The engine attacks with a Melee weapon in melee
+// only, so the real style's thrown Melee weapons have no mirror here.
+Feat((
+    id: "2024:feat/test-thrown-style|tst",
+    features: [
+        (
+            name: "Test Thrown Style",
+            citation: (tier: Synthetic, reference: "#171, after Thrown Weapon Fighting"),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(All([Fact(RangedWeapon), Fact(WeaponProperty(Thrown))])),
+                    effect: FlatDamage(2),
+                ),
+            ],
+        ),
+    ],
+))

@@ -13,8 +13,9 @@
 //! - **class plus subclass**: the riders and grants each class level gains, in compile's
 //!   order, the slot table row at the level, and the feat slots up to it;
 //! - **species**: its features' riders and grants;
-//! - **Loadout**: the weapon's dice and properties, and its mastery property's riders and
-//!   grants, the one mastery pick a Loadout of one weapon has;
+//! - **Loadout**: the weapon's dice and properties, whether it is a Ranged weapon, and its
+//!   mastery property's riders and grants, the one mastery pick a Loadout of one weapon
+//!   has;
 //! - **origin and feats** (the `origin` module): the background's and Origin feat's
 //!   riders and grants, the Origin feat itself if a feat slot could take it again, the
 //!   feats' riders and grants in the Build's feat order (compile's), and the Str modifier.

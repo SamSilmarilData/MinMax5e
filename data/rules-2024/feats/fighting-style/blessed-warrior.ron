@@ -1,0 +1,17 @@
+// Blessed Warrior, the Paladin's own fighting style option: two Cleric cantrips cast
+// with Charisma. Casting them is not modelled, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/blessed-warrior|xphb",
+    reviewed: Some("1757927df869ac5ced724e7607e44ef2c85f4e66c9a1b03f3eba4bf994ddc732"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 3, Paladin, level 2: Fighting Style, Blessed Warrior (p. 110)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Two Cleric cantrips, cast with Charisma",
+            reason: "the turn state has no action that casts a spell in place of attacking, and no spell but Divine Smite is imported",
+        ),
+    ],
+))

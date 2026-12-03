@@ -84,6 +84,14 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   Its other level-3 feature deals no damage, so a Build with it has the same kit as one
   without. It sits apart from `pack/` so that the fixture search space, the brute-force
   enumerator's, and `corpus/`'s mirror of `pack/` stay as they are.
+- `ranged/`: a pack directory loaded beside `pack/`, apart from it for the same reason,
+  holding what a fighting style reads of the attack's weapon (#171): three Ranged
+  weapons, `test-handbow` (Light, after the Hand Crossbow), `test-greatbow` (Two-Handed,
+  after the Longbow) and `test-darts` (Thrown, after the Dart), and `test-thrown-style`,
+  a style after Thrown Weapon Fighting, 2 more damage with a Ranged weapon that has the
+  Thrown property. `pack/`'s `test-duelist` and `test-great-style` read a Melee weapon,
+  as Dueling and Great Weapon Fighting do, so neither reaches these bows.
+  `crates/mm-cli/tests/weapon_facts.rs` evaluates them.
 - `corpus/`: a synthetic Corpus in 5e.tools' layout, for `mm-cli lock`, `mm-cli fetch`
   and `mm-cli import` (spec #150). `v1/` describes `pack/`'s records: its class files, species,
   background, feats, base items and spell file carry the fields the importer reads, modelled on the

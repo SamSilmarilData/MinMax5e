@@ -1,0 +1,19 @@
+// Boon of the Night Spirit: in dim light or darkness, Invisible as a Bonus Action
+// until the next action, and Resistance to most damage. Invisible attacks have advantage,
+// which the engine does not model here, so the Encoding is Partial; the Resistance changes
+// no damage dealt.
+Feat((
+    id: "2024:feat/boon-of-the-night-spirit|xphb",
+    reviewed: Some("70dab0ba2d705cd81630f421fe9259d5075970e933a33b90e394b6bee21670cc"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of the Night Spirit (p. 211)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Invisible in dim light or darkness as a Bonus Action, so advantage on the next attack",
+            reason: "the encounter has no light level, and the turn state no condition that ends when the character acts",
+        ),
+    ],
+))

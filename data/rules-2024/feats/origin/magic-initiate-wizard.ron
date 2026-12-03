@@ -1,0 +1,18 @@
+// Magic Initiate, the Wizard version: its cantrips and level 1 spell would deal damage, but casting them
+// is not modelled, so the Encoding is Partial. Its free cast and its spell swaps go with
+// them.
+Feat((
+    id: "2024:feat/magic-initiate-wizard|xphb",
+    reviewed: Some("03d5ae62538dbcbd1c35e56c37313d1c7a6698ad9331f1933fbb032388b0fa77"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Magic Initiate (p. 201)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Two Wizard cantrips and a level 1 Wizard spell",
+            reason: "the turn state has no action that casts a spell in place of attacking, and no spell but Divine Smite is imported",
+        ),
+    ],
+))

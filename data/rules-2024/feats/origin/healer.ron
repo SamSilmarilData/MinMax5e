@@ -1,0 +1,11 @@
+// Healer: it restores Hit Points and rerolls healing dice, which changes no damage, so
+// the Encoding is empty.
+Feat((
+    id: "2024:feat/healer|xphb",
+    reviewed: Some("31ed86951f4ed841524eb82d2eded8a5db830942cf314256083b69eed9f2368d"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Healer (p. 201)",
+    )),
+    features: [],
+))

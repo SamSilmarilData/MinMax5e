@@ -1,7 +1,7 @@
 // fixture: synthetic
 // The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
-// A fighting style: with a two-handed weapon, each damage die that rolls a 1 or 2
-// counts as a 3.
+// A fighting style after Great Weapon Fighting: with a Two-Handed Melee weapon, each
+// damage die that rolls a 1 or 2 counts as a 3 (#171).
 Feat((
     id: "2024:feat/test-great-style|tst",
     reviewed: Some("ff648476f4d1925e090644cf4699059f7513b7586a639291e4328712ea82b0a5"),
@@ -12,7 +12,10 @@ Feat((
             riders: [
                 (
                     on: AttackHit,
-                    when: Some(Fact(WeaponProperty(TwoHanded))),
+                    when: Some(All([
+                        Not(Fact(RangedWeapon)),
+                        Fact(WeaponProperty(TwoHanded)),
+                    ])),
                     effect: MinimumDieRoll(3),
                 ),
             ],

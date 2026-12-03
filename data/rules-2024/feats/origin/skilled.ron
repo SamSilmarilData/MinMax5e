@@ -1,0 +1,10 @@
+// Skilled: skill or tool proficiencies change no damage, so the Encoding is empty.
+Feat((
+    id: "2024:feat/skilled|xphb",
+    reviewed: Some("aed617d551d08e277b455217677f2f4c0eac80614297f781d9e5d4bf8d575067"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Skilled (p. 201)",
+    )),
+    features: [],
+))

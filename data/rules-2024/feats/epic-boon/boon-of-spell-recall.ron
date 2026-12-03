@@ -1,0 +1,18 @@
+// Boon of Spell Recall: a spell slot of level 1 to 4 is kept when a d4 matches its
+// level. For a Paladin that is more Divine Smites, which the engine does not model, so the
+// Encoding is Partial.
+Feat((
+    id: "2024:feat/boon-of-spell-recall|xphb",
+    reviewed: Some("ffcee6e38d505548e50c8c33d18975d77e20fb32758c67a85d17fb10d0c376b3"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Spell Recall (p. 211)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "A spell slot of level 1 to 4 kept when a d4 roll matches its level",
+            reason: "a spent slot comes back only when its resource refreshes; no roll keeps one",
+        ),
+    ],
+))

@@ -1,0 +1,17 @@
+// Druidic Warrior, the Ranger's own fighting style option: two Druid cantrips cast
+// with Wisdom. Casting them is not modelled, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/druidic-warrior|xphb",
+    reviewed: Some("cab11a27bc7248e4cf1109a7565ec86f5aabf4d7929aa0d9be05c688a2db98f4"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 3, Ranger, level 2: Fighting Style, Druidic Warrior (p. 120)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Two Druid cantrips, cast with Wisdom",
+            reason: "the turn state has no action that casts a spell in place of attacking, and no spell but Divine Smite is imported",
+        ),
+    ],
+))

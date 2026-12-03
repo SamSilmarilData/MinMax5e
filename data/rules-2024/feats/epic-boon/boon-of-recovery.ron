@@ -1,0 +1,11 @@
+// Boon of Recovery: staying up at 0 Hit Points and a pool of healing dice change no
+// damage, so the Encoding is empty.
+Feat((
+    id: "2024:feat/boon-of-recovery|xphb",
+    reviewed: Some("fcdb37682bb7137e0984921c79c5c6a037ce5be21f4a86ee610b7f4f9ef35133"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Recovery (p. 211)",
+    )),
+    features: [],
+))

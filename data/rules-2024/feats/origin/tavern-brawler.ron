@@ -1,0 +1,18 @@
+// Tavern Brawler: a stronger Unarmed Strike that rerolls 1s on its damage, which the
+// Loadout never makes, so the Encoding is Partial. Proficiency with improvised weapons
+// (none is in the pack) and the push (forced movement) change no damage modelled.
+Feat((
+    id: "2024:feat/tavern-brawler|xphb",
+    reviewed: Some("2130ac15a84803c38ca4ceb87589bb1800f8bd052124d432968fdf247446afea"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Tavern Brawler (p. 202)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Unarmed Strike dealing 1d4 plus the Strength modifier, rerolling 1s",
+            reason: "the Loadout attacks with a weapon only, never an Unarmed Strike",
+        ),
+    ],
+))

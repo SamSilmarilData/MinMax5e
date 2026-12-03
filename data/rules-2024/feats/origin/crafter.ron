@@ -1,0 +1,11 @@
+// Crafter: tool proficiencies, a discount and gear crafted on a Long Rest change no
+// damage, so the Encoding is empty.
+Feat((
+    id: "2024:feat/crafter|xphb",
+    reviewed: Some("c5782091a8f7c107682895e35964741d334feb1f02efc3c604d8621bc26306fb"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Crafter (p. 200)",
+    )),
+    features: [],
+))

@@ -1,0 +1,18 @@
+// Boon of Combat Prowess: once a round, a missed attack hits instead. No rider turns
+// a miss into a hit, so the Encoding is Partial. Research 02's E20 (which miss to spend it
+// on) becomes a Ruling when it is modelled.
+Feat((
+    id: "2024:feat/boon-of-combat-prowess|xphb",
+    reviewed: Some("b6e431b836ab783586761d8bd0b0ec8308b6745fb67ff89acf8aeb3096cc8c00"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Combat Prowess (p. 210)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "A miss turned into a hit, once until the start of the next turn",
+            reason: "no rider changes an attack's outcome, which the d20 tables give",
+        ),
+    ],
+))
