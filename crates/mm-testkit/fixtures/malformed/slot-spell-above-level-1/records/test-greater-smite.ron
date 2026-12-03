@@ -1,0 +1,9 @@
+// fixture: synthetic
+// A level-3 spell, like the 2024 Blinding Smite, whose encoding spends a slot.
+[
+    Spell((
+        id: "2024:spell/test-greater-smite|tst",
+        name: "Test Greater Smite",
+        level: 3,
+    )),
+]

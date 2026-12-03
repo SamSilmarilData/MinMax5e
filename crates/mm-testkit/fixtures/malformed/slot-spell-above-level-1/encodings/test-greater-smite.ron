@@ -1,0 +1,25 @@
+// fixture: synthetic
+// A slot-spending rider on a level-3 spell: the engine's slot cost takes a slot of any
+// level, and its slot dice count from a level-1 slot, so only a level-1 spell may spend
+// one. A load error until the engine models a spell's least slot level.
+Spell((
+    id: "2024:spell/test-greater-smite|tst",
+    features: [
+        (
+            name: "Test Greater Smite",
+            citation: (tier: Synthetic, reference: "#167, a spell's level and its slot"),
+            riders: [
+                (
+                    on: AttackHit,
+                    limit: Some(OncePerTurn),
+                    costs: [BonusAction, SpellSlot],
+                    optional: true,
+                    effect: SlotDice(
+                        dice: (count: 3, sides: 8),
+                        per_level_above_1: (count: 1, sides: 8),
+                    ),
+                ),
+            ],
+        ),
+    ],
+))

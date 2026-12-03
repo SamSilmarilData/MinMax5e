@@ -186,7 +186,8 @@ pub fn compile<R: Ruleset>(
 }
 
 /// Adds the features each class level of `build` grants to `gained`, its class's and then
-/// its subclass's, and returns the spell slots its spellcasting class gives.
+/// its subclass's, each followed by the features of the spells it grants, and returns the
+/// spell slots its spellcasting class gives.
 fn gain_class_levels<R: Ruleset>(
     pack: &Pack<R>,
     build: &Build,
@@ -210,6 +211,9 @@ fn gain_class_levels<R: Ruleset>(
         for feature in encoding.features.iter().chain(own) {
             if usize::from(feature.level) == class_level {
                 gained.add(&feature.name, &feature.riders, &feature.grants)?;
+                for spell in &feature.spells {
+                    gained.add_features_of::<R, kind::Spell>(pack, spell)?;
+                }
             }
         }
         if let Some(spellcasting) = &encoding.spellcasting {
@@ -473,7 +477,7 @@ impl Default for Gained {
 }
 
 impl Gained {
-    /// Adds the features of the species, background, feat or mastery property `id`.
+    /// Adds the features of the species, background, feat, mastery property or spell `id`.
     fn add_features_of<R: Ruleset, K: FeaturesKind>(
         &mut self,
         pack: &Pack<R>,

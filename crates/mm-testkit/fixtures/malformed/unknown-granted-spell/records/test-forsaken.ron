@@ -1,0 +1,8 @@
+// fixture: synthetic
+// A class whose encoding grants a spell no record defines.
+[
+    Class((
+        id: "2024:class/test-forsaken|tst",
+        name: "Test Forsaken",
+    )),
+]

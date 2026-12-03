@@ -2,10 +2,8 @@
 // The fixture pack's encoding, as in ../../pack/encodings/, reviewed against v1's record.
 // The synthetic crusader's mechanics, after the tape spike's smite model (research 13):
 // a half-caster's slots, slower than a full caster's and reaching level 2 at class level
-// 5; Weapon Mastery at level 1; Extra Attack at level 5; and the smite at level 1.
-// The smite is optional: right after a hit, it spends the Bonus Action and one slot of
-// any level, once per turn, for 2d8 plus 1d8 per slot level above 1, the dice doubled on
-// a crit as every damage die of the attack is.
+// 5; Weapon Mastery at level 1; Extra Attack at level 5; and the smite at level 1, a
+// spell it grants (test-smite.ron), as the 2024 Paladin's Smite grants Divine Smite.
 Class((
     class: "2024:class/test-crusader|tst",
     reviewed: Some("0c263f039eccce1aac53ca6a7af7f43c44f01c69ed867c5914141fc1f9967b0d"),
@@ -19,20 +17,10 @@ Class((
         ),
         (
             level: 1,
-            name: "Test Smite",
+            name: "Test Crusader's Smite",
             citation: (tier: Synthetic, reference: "research 13, the spike's smite model"),
-            riders: [
-                (
-                    on: AttackHit,
-                    limit: Some(OncePerTurn),
-                    costs: [BonusAction, SpellSlot],
-                    optional: true,
-                    effect: SlotDice(
-                        dice: (count: 2, sides: 8),
-                        per_level_above_1: (count: 1, sides: 8),
-                    ),
-                ),
-            ],
+            riders: [],
+            spells: ["2024:spell/test-smite|tst"],
         ),
         (
             level: 5,

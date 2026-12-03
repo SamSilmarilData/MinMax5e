@@ -1,9 +1,10 @@
 //! `rulesets.toml`: which sources the import reads, the Ruleset each belongs to, which
-//! classes are in scope (ADR-0030), and which 2014 records are Legacy-compatible
+//! classes and spells are in scope (ADR-0030), and which 2014 records are Legacy-compatible
 //! (ADR-0009). Its form:
 //!
 //! ```toml
 //! classes = ["Fighter|XPHB"]   # the class scope: class keys, each bringing its subclasses
+//! spells = ["Divine Smite|XPHB"] # the spell list: spell keys; none when left out
 //! legacy_compatible = []       # 2014 keys imported into the 2024 pack; may be left out
 //!
 //! [sources]                    # the allowlist: source code → "2024" or "2014"
@@ -35,6 +36,10 @@ pub(crate) const RULESET_2014: &str = "2014";
 pub struct Rulesets {
     /// The class scope: the `Name|SOURCE` keys of the classes imported, each a 2024 one.
     classes: Vec<String>,
+    /// The spell list: the `Name|SOURCE` keys of the spells imported, each a 2024 one
+    /// (#167). Empty when left out, so no spell is imported.
+    #[serde(default)]
+    spells: Vec<String>,
     /// The Legacy-compatible list: the Upstream record keys of the 2014 records the owner
     /// approved for the 2024 pack, each of a 2014 source. Empty when left out.
     #[serde(default)]
@@ -55,6 +60,10 @@ pub enum RulesetsError {
     )]
     ClassNot2024 { key: String },
     #[error(
+        "rulesets.toml's spell list names `{key}`, which is not a `Name|SOURCE` key of a 2024 source"
+    )]
+    SpellNot2024 { key: String },
+    #[error(
         "rulesets.toml's Legacy-compatible list names `{key}`, which is not the key of a \
          record of a 2014 source"
     )]
@@ -66,8 +75,8 @@ impl Rulesets {
     ///
     /// # Errors
     /// If it is not of that form, names a Ruleset other than 2024 or 2014, scopes a class
-    /// whose source is not a 2024 one, or lists as Legacy-compatible a key whose source
-    /// (its last part) is not a 2014 one.
+    /// or lists a spell whose source is not a 2024 one, or lists as Legacy-compatible a key
+    /// whose source (its last part) is not a 2014 one.
     pub fn parse(text: &str) -> Result<Rulesets, RulesetsError> {
         let rulesets: Rulesets = toml::from_str(text)?;
         for (source, ruleset) in &rulesets.sources {
@@ -78,11 +87,15 @@ impl Rulesets {
                 });
             }
         }
-        for key in &rulesets.classes {
+        let of_2024 = |key: &str| {
             let source = key.split_once('|').map(|(_, source)| source);
-            if source.and_then(|s| rulesets.ruleset(s)) != Some(RULESET_2024) {
-                return Err(RulesetsError::ClassNot2024 { key: key.clone() });
-            }
+            source.and_then(|s| rulesets.ruleset(s)) == Some(RULESET_2024)
+        };
+        if let Some(key) = rulesets.classes.iter().find(|key| !of_2024(key)) {
+            return Err(RulesetsError::ClassNot2024 { key: key.clone() });
+        }
+        if let Some(key) = rulesets.spells.iter().find(|key| !of_2024(key)) {
+            return Err(RulesetsError::SpellNot2024 { key: key.clone() });
         }
         for key in &rulesets.legacy_compatible {
             let source = key.rsplit_once('|').map(|(_, source)| source);
@@ -111,6 +124,11 @@ impl Rulesets {
     pub(crate) fn classes(&self) -> &[String] {
         &self.classes
     }
+
+    /// The spell list's keys, as `rulesets.toml` writes them.
+    pub(crate) fn spells(&self) -> &[String] {
+        &self.spells
+    }
 }
 
 #[cfg(test)]
@@ -131,6 +149,23 @@ mod tests {
             );
         }
         let text = format!("classes = [\"test warrior|tst\"]\n{sources}");
+        assert!(Rulesets::parse(&text).is_ok());
+    }
+
+    #[test]
+    fn a_listed_spell_must_be_of_a_2024_source() {
+        let sources = "\n[sources]\nTST = \"2024\"\nTSTL = \"2014\"\n";
+        for spell in ["Test Smite|TSTL", "Test Smite|TSTU", "Test Smite"] {
+            let text = format!("classes = []\nspells = [\"{spell}\"]\n{sources}");
+            assert!(
+                matches!(
+                    Rulesets::parse(&text),
+                    Err(RulesetsError::SpellNot2024 { .. })
+                ),
+                "{spell}"
+            );
+        }
+        let text = format!("classes = []\nspells = [\"test smite|tst\"]\n{sources}");
         assert!(Rulesets::parse(&text).is_ok());
     }
 

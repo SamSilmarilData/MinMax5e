@@ -56,9 +56,10 @@ fn bump_rewrites_the_lock_with_the_tag_its_commit_and_each_corpus_file() {
     assert!(text.contains("tag = \"v9.9.9\"\n"), "{text}");
     let commit = format!("commit = \"{}\"\n", head(corpus.path()));
     assert!(text.contains(&commit), "{commit} in\n{text}");
-    assert_eq!(text.matches("[[file]]").count(), 8, "{text}");
+    assert_eq!(text.matches("[[file]]").count(), 9, "{text}");
     for path in [
         "data/class/class-test-warrior.json",
+        "data/spells/spells-tst.json",
         "data/feats.json",
         "data/items-base.json",
     ] {

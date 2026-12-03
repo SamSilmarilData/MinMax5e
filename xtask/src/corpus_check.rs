@@ -200,7 +200,7 @@ mod tests {
         // `mm-cli`'s test helpers, and a `.toml` under `fixtures/` fails `leak-scan`.
         std::fs::write(
             dir.join(RULESETS_FILE),
-            "classes = [\"Test Warrior|TST\", \"Test Crusader|TST\"]\n\n[sources]\nTST = \"2024\"\nTSTL = \"2014\"\n",
+            "classes = [\"Test Warrior|TST\", \"Test Crusader|TST\"]\nspells = [\"Test Smite|TST\"]\n\n[sources]\nTST = \"2024\"\nTSTL = \"2014\"\n",
         )
         .expect("rulesets.toml");
         let commit = "0000000000000000000000000000000000000000";
@@ -233,7 +233,7 @@ mod tests {
             ],
         );
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(coverage(&validated), Some(("2024", 29, 29)), "{validated}");
+        assert_eq!(coverage(&validated), Some(("2024", 30, 30)), "{validated}");
     }
 
     #[test]

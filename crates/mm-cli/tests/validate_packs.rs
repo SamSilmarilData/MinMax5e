@@ -133,6 +133,43 @@ fn a_background_with_an_unknown_origin_feat_is_a_diagnostic() {
 }
 
 #[test]
+fn a_class_granting_a_spell_the_pack_lacks_is_a_diagnostic() {
+    let stderr = diagnostic_for(
+        "unknown-granted-spell",
+        "encodings/test-forsaken.ron",
+        "\"2024:spell/test-nowhere|tst\"",
+    );
+    assert!(
+        stderr.contains(
+            "2024:class/test-forsaken|tst has granted spell 2024:spell/test-nowhere|tst, \
+             which is not a spell in the pack"
+        ),
+        "{stderr}"
+    );
+    insta::assert_snapshot!("unknown-granted-spell", stderr);
+}
+
+#[test]
+fn a_spell_above_level_1_spending_a_slot_is_a_diagnostic() {
+    let stderr = diagnostic_for(
+        "slot-spell-above-level-1",
+        "encodings/test-greater-smite.ron",
+        "\"2024:spell/test-greater-smite|tst\"",
+    );
+    assert!(stderr.contains("is a level-3 spell"), "{stderr}");
+    insta::assert_snapshot!("slot-spell-above-level-1", stderr);
+}
+
+#[test]
+fn the_granted_spell_is_an_in_scope_record() {
+    let stdout = stdout_of(&validate_packs(&["pack"]));
+    assert!(
+        stdout.contains("encoded  2024:spell/test-smite|tst"),
+        "{stdout}"
+    );
+}
+
+#[test]
 fn an_encoding_reading_an_option_its_ruling_lacks_is_a_diagnostic() {
     let stderr = diagnostic_for(
         "unknown-ruling-option",

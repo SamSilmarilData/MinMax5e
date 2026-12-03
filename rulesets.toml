@@ -12,6 +12,10 @@ classes = [
   "Rogue|XPHB",
 ]
 
+# The spell list: only the spells an Encoding reads are imported (#167). Divine Smite is the
+# Paladin's; its Encoding lands with the Paladin (#170).
+spells = ["Divine Smite|XPHB"]
+
 # 2014 records entered into the 2024 pack (ADR-0009); empty until the owner approves one.
 legacy_compatible = []
 

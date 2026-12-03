@@ -1,0 +1,11 @@
+// fixture: synthetic
+// The spells the crusader grants, in the shape mm-import produces from a spell record
+// (#167). Test Smite follows the 2024 Divine Smite: a level-1 spell, so its slot dice
+// count from a level-1 slot.
+[
+    Spell((
+        id: "2024:spell/test-smite|tst",
+        name: "Test Smite",
+        level: 1,
+    )),
+]

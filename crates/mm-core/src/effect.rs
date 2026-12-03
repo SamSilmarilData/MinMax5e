@@ -23,6 +23,8 @@ pub enum Encoding {
     Feat(FeaturesEncoding),
     /// A weapon's mastery property, which Weapon Mastery unlocks.
     MasteryProperty(FeaturesEncoding),
+    /// A spell, which a class or subclass feature grants ([`LevelFeature::spells`]).
+    Spell(FeaturesEncoding),
 }
 
 impl Encoding {
@@ -34,7 +36,8 @@ impl Encoding {
             Encoding::Species(e)
             | Encoding::Background(e)
             | Encoding::Feat(e)
-            | Encoding::MasteryProperty(e) => &e.id,
+            | Encoding::MasteryProperty(e)
+            | Encoding::Spell(e) => &e.id,
         }
     }
 
@@ -46,7 +49,8 @@ impl Encoding {
             Encoding::Species(e)
             | Encoding::Background(e)
             | Encoding::Feat(e)
-            | Encoding::MasteryProperty(e) => e.reviewed,
+            | Encoding::MasteryProperty(e)
+            | Encoding::Spell(e) => e.reviewed,
         }
     }
 }
@@ -104,6 +108,10 @@ pub struct LevelFeature {
     pub riders: Vec<Rider>,
     #[serde(default)]
     pub grants: Vec<Grant>,
+    /// The spells it grants, by Content ID: each spell's features are gained with it, in
+    /// order, after its own. Each must be a spell in the pack, or the pack does not load.
+    #[serde(default)]
+    pub spells: Vec<ContentId>,
 }
 
 /// What a record without levels grants: its features, all at once.
@@ -119,7 +127,8 @@ pub struct FeaturesEncoding {
     pub features: Vec<Feature>,
 }
 
-/// A feature of a record without levels: a species trait, a feat, a mastery property.
+/// A feature of a record without levels: a species trait, a feat, a mastery property, a
+/// spell.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Feature {

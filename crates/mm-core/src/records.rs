@@ -18,6 +18,7 @@ pub enum Record {
     Feat(FeatRecord),
     MasteryProperty(NamedRecord),
     Weapon(WeaponRecord),
+    Spell(SpellRecord),
 }
 
 impl Record {
@@ -29,6 +30,7 @@ impl Record {
             Record::Background(r) => &r.id,
             Record::Feat(r) => &r.id,
             Record::Weapon(r) => &r.id,
+            Record::Spell(r) => &r.id,
         }
     }
 
@@ -41,6 +43,7 @@ impl Record {
             Record::Background(r) => r.upstream.as_ref(),
             Record::Feat(r) => r.upstream.as_ref(),
             Record::Weapon(r) => r.upstream.as_ref(),
+            Record::Spell(r) => r.upstream.as_ref(),
         }
     }
 }
@@ -205,4 +208,20 @@ pub enum WeaponProperty {
     /// Light. The extra attack it allows is not modelled yet.
     Light,
     TwoHanded,
+}
+
+/// A spell: its level. What it does in combat is its encoding; a class or subclass
+/// feature grants it by Content ID.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpellRecord {
+    pub id: ContentId,
+    pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
+    /// Its level: 0 for a cantrip, else the least slot level it is cast with, to 9. An
+    /// encoding whose riders spend a slot reads it, as the slot dice count from a level-1
+    /// slot (`mm-load`'s module doc).
+    pub level: u8,
 }

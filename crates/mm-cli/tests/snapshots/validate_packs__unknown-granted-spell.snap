@@ -1,0 +1,16 @@
+---
+source: crates/mm-cli/tests/validate_packs.rs
+expression: stderr
+---
+error: the pack has 1 problem(s)
+    Diagnostic severity: error
+
+Error: 2024:class/test-forsaken|tst has granted spell 2024:spell/test-nowhere|tst, which is not a spell in the pack
+    Diagnostic severity: error
+
+Begin snippet for malformed/unknown-granted-spell/encodings/test-forsaken.ron starting at line 11, column 1
+
+snippet line 11:             riders: [],
+snippet line 12:             spells: ["2024:spell/test-nowhere|tst"],
+    label at line 12, columns 22 to 50: here
+snippet line 13:         ),
