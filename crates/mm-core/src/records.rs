@@ -244,8 +244,7 @@ pub struct SpellRecord {
     /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
     #[serde(default)]
     pub upstream: Option<UpstreamRecord>,
-    /// Its level: 0 for a cantrip, else the least slot level it is cast with, to 9. An
-    /// encoding whose riders spend a slot reads it, as the slot dice count from a level-1
-    /// slot (`mm-load`'s module doc).
+    /// Its level: 0 for a cantrip, else the least slot level it is cast with, to 9. Only a
+    /// level-1 spell's encoding may spend a slot (`mm-load`'s module doc says why).
     pub level: u8,
 }

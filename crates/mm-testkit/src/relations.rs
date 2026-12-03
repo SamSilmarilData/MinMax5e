@@ -15,7 +15,8 @@
 //!    range and roll mode, and carried to one less AC by
 //!    `one_more_to_hit_equals_one_less_ac_bit_for_bit`.
 //! 2. **A crit pays at least a hit.** Every row and rider deals at least as much on a crit
-//!    as on a hit, in E (crits double dice).
+//!    as on a hit, in E: a crit doubles the weapon's dice, and a rider's dice are doubled or
+//!    rolled once as its `CritDice` says, never fewer.
 //! 3. **One Attack-action row.** A kit has exactly one row whose source is the Attack
 //!    action.
 //!

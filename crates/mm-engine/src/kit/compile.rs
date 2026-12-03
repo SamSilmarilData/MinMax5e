@@ -651,8 +651,9 @@ impl Attack<'_> {
 
     /// The row's numbers, with `riders` (those whose predicates hold) applied.
     fn params(&self, riders: &[&Rider]) -> RowParams {
-        // The weapon's dice plus the ability modifier on a hit; a crit doubles the dice,
-        // the riders' as well, not the flat damage.
+        // The weapon's dice plus the ability modifier on a hit; a crit doubles the weapon's
+        // dice, and each rider's dice as its `CritDice` says (doubled or rolled once), never
+        // the flat damage.
         let mut flat = FlatDamage {
             miss: 0,
             hit: self.ability,

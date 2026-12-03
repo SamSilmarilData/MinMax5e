@@ -147,7 +147,9 @@ pub struct FactorClasses {
 }
 
 impl FactorClasses {
-    /// Every Build of the row at character level `level`: each member of each class.
+    /// Every Build of the row at character level `level`: each member of each class. The
+    /// Builds are gathered before the first is returned, since a joined origin class is
+    /// rebuilt in one pass ([`Origins`]).
     pub fn builds(&self, level: usize) -> impl Iterator<Item = Build> + '_ {
         let origins = self.origins.members();
         let mut builds = Vec::new();

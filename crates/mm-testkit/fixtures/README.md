@@ -67,7 +67,7 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   `unknown-origin-feat`, a background whose Origin feat no record defines, and
   `unknown-granted-spell`, a class encoding granting a spell no record defines; a spell
   the engine cannot cast yet: `slot-spell-above-level-1`, a level-3 spell whose encoding
-  spends a slot, when the engine's slot cost and slot dice count from a level-1 slot;
+  spends a slot, which only a level-1 spell's may (`mm-load`'s module doc says why);
   and hashes
   that disagree (ADR-0031): `stale-encoding`, an encoding reviewed against a hash its
   record's Upstream record no longer has; `reviewed-without-upstream`, a reviewed hash
