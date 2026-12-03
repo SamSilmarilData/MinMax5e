@@ -4,6 +4,7 @@
 //! a style after Thrown Weapon Fighting, loaded beside `pack/`, whose styles after Dueling
 //! and Great Weapon Fighting read a Melee weapon.
 
+#[expect(dead_code, reason = "these tests read no failure's stderr")]
 mod common;
 
 use std::path::PathBuf;
