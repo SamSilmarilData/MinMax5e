@@ -7,8 +7,9 @@
 //!   Content ID to get a typed [`Id`], then index the pack with it, or list every item of
 //!   a kind ([`Pack::classes`], [`Pack::subclasses`], [`Pack::features_defs`],
 //!   [`Pack::weapons`]).
-//! - [`Pack::coverage`]: which in-scope records have an encoding and which do not, so
-//!   unencoded content is never silently ignored (ADR-0002).
+//! - [`Pack::coverage`]: which in-scope records have an encoding, which a Partial encoding
+//!   and which none, so unencoded content is never silently ignored (ADR-0002). A Partial
+//!   encoding must give each feature it declares unmodelled a reason, and declare it once.
 //! - [`Pack::ruling`]: the Rulings the pack declares (ADR-0006). Each is checked when it
 //!   loads (two or more distinct options, a default among them, a citation, declared
 //!   once), and so is
@@ -176,8 +177,30 @@ enum Entry {
 /// (ADR-0002 amendment), so weapons need no encoding and are not listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Coverage {
+    /// Those whose encoding models every damage-relevant feature.
     pub encoded: Vec<ContentId>,
+    /// Those whose encoding is a Partial encoding: it declares features it does not model.
+    pub partial: Vec<ContentId>,
     pub missing: Vec<ContentId>,
+}
+
+/// How one in-scope record is covered: [`Coverage`]'s three lists.
+enum Covered {
+    Encoded,
+    Partial,
+    Missing,
+}
+
+impl Covered {
+    /// How a record with `encoding` is covered, `unmodelled` giving what it declares
+    /// unmodelled.
+    fn by<E, U>(encoding: Option<&E>, unmodelled: impl Fn(&E) -> &[U]) -> Covered {
+        match encoding.map(unmodelled) {
+            None => Covered::Missing,
+            Some([]) => Covered::Encoded,
+            Some(_) => Covered::Partial,
+        }
+    }
 }
 
 /// Loading failed. Each diagnostic is one problem.
@@ -208,7 +231,8 @@ pub struct Diagnostic {
 /// Origin feat); if a record's Upstream record disagrees with its source, or an
 /// encoding's `reviewed` hash disagrees with its record's (one side only, or stale); if a
 /// Ruling is declared twice or is malformed, or an encoding reads a Ruling or option the
-/// pack lacks. Every problem found is reported, not just the first.
+/// pack lacks; if an encoding declares a feature unmodelled with no name or no reason, or
+/// twice. Every problem found is reported, not just the first.
 pub fn load<R: Ruleset>(sources: &Sources) -> Result<Pack<R>, LoadError> {
     let mut loader = Loader::<'_, R> {
         pack: Pack {
@@ -323,38 +347,50 @@ impl<R> Pack<R> {
         &self.weapons
     }
 
-    /// Which in-scope records have an encoding and which do not.
+    /// Which in-scope records have a complete encoding, which a Partial encoding, and
+    /// which none.
     pub fn coverage(&self) -> Coverage {
         fn of<T: RecordIdentity>(
             defs: &[FeaturesDef<T>],
-        ) -> impl Iterator<Item = (&ContentId, bool)> {
-            defs.iter()
-                .map(|def| (def.record.id(), def.encoding.is_some()))
+        ) -> impl Iterator<Item = (&ContentId, Covered)> {
+            (defs.iter()).map(|def| {
+                (
+                    def.record.id(),
+                    Covered::by(def.encoding.as_ref(), |e| &e.unmodelled),
+                )
+            })
         }
-        let classes = self
-            .classes
-            .iter()
-            .map(|def| (&def.record.id, def.encoding.is_some()));
-        let subclasses = self
-            .subclasses
-            .iter()
-            .map(|def| (&def.record.id, def.encoding.is_some()));
+        let classes = (self.classes.iter()).map(|def| {
+            (
+                &def.record.id,
+                Covered::by(def.encoding.as_ref(), |e| &e.unmodelled),
+            )
+        });
+        let subclasses = (self.subclasses.iter()).map(|def| {
+            (
+                &def.record.id,
+                Covered::by(def.encoding.as_ref(), |e| &e.unmodelled),
+            )
+        });
         let feature_defs = of(&self.species)
             .chain(of(&self.backgrounds))
             .chain(of(&self.feats))
             .chain(of(&self.mastery_properties));
         let mut coverage = Coverage {
             encoded: Vec::new(),
+            partial: Vec::new(),
             missing: Vec::new(),
         };
-        for (id, encoded) in classes.chain(subclasses).chain(feature_defs) {
-            if encoded {
-                coverage.encoded.push(id.clone());
-            } else {
-                coverage.missing.push(id.clone());
-            }
+        for (id, covered) in classes.chain(subclasses).chain(feature_defs) {
+            let list = match covered {
+                Covered::Encoded => &mut coverage.encoded,
+                Covered::Partial => &mut coverage.partial,
+                Covered::Missing => &mut coverage.missing,
+            };
+            list.push(id.clone());
         }
         coverage.encoded.sort();
+        coverage.partial.sort();
         coverage.missing.sort();
         coverage
     }
@@ -453,6 +489,7 @@ impl<'s, R: Ruleset> Loader<'s, R> {
             SourceRole::Encoding => {
                 if let Some(encoding) = self.parse::<Encoding>(source) {
                     self.check_ruling_reads(source, &encoding);
+                    self.check_unmodelled(source, &encoding);
                     self.encoding(source, encoding);
                 }
             }
@@ -528,6 +565,42 @@ impl<'s, R: Ruleset> Loader<'s, R> {
                     self.report_quoted(source, option.as_str(), error.to_string());
                 }
                 Ok(()) => {}
+            }
+        }
+    }
+
+    /// Reports each feature an encoding declares unmodelled with an empty reason, or
+    /// declares a second time: a Partial encoding explains each gap, once.
+    fn check_unmodelled(&mut self, source: &Source, encoding: &Encoding) {
+        let unmodelled = encoding.unmodelled();
+        for (i, &(feature, reason)) in unmodelled.iter().enumerate() {
+            let id = encoding.id();
+            if feature.trim().is_empty() {
+                self.report_quoted(
+                    source,
+                    feature,
+                    format!("{id} declares a feature unmodelled without naming it"),
+                );
+            }
+            if reason.trim().is_empty() {
+                self.report_quoted(
+                    source,
+                    reason,
+                    format!("{id} declares `{feature}` unmodelled without a reason"),
+                );
+            }
+            let earlier = unmodelled[..i]
+                .iter()
+                .filter(|(f, _)| *f == feature)
+                .count();
+            if earlier == 1 {
+                // Point at the repeat: the feature's second quoted occurrence.
+                self.report_quoted_nth(
+                    source,
+                    feature,
+                    1,
+                    format!("{id} declares `{feature}` unmodelled twice"),
+                );
             }
         }
     }

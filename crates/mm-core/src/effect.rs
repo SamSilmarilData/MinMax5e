@@ -49,6 +49,28 @@ impl Encoding {
             | Encoding::MasteryProperty(e) => e.reviewed,
         }
     }
+
+    /// Each feature it declares unmodelled, as `(feature, reason)`, in the order declared.
+    /// An encoding that declares any is a Partial encoding.
+    pub fn unmodelled(&self) -> Vec<(&str, &str)> {
+        match self {
+            Encoding::Class(e) => level_unmodelled(&e.unmodelled),
+            Encoding::Subclass(e) => level_unmodelled(&e.unmodelled),
+            Encoding::Species(e)
+            | Encoding::Background(e)
+            | Encoding::Feat(e)
+            | Encoding::MasteryProperty(e) => (e.unmodelled.iter())
+                .map(|u| (u.feature.as_str(), u.reason.as_str()))
+                .collect(),
+        }
+    }
+}
+
+/// Each of `unmodelled` as `(feature, reason)`.
+fn level_unmodelled(unmodelled: &[LevelUnmodelled]) -> Vec<(&str, &str)> {
+    (unmodelled.iter())
+        .map(|u| (u.feature.as_str(), u.reason.as_str()))
+        .collect()
 }
 
 /// What a class grants at each level.
@@ -65,6 +87,9 @@ pub struct ClassEncoding {
     /// The class's spell slots, if it casts with them.
     #[serde(default)]
     pub spellcasting: Option<Spellcasting>,
+    /// The damage-relevant features it does not model; any makes it a Partial encoding.
+    #[serde(default)]
+    pub unmodelled: Vec<LevelUnmodelled>,
 }
 
 /// What a subclass grants at each level of its class.
@@ -79,6 +104,10 @@ pub struct SubclassEncoding {
     pub reviewed: Option<ContentHash>,
     /// Each feature's level is a level in the subclass's class.
     pub features: Vec<LevelFeature>,
+    /// The damage-relevant features it does not model, each at a level in the subclass's
+    /// class; any makes it a Partial encoding.
+    #[serde(default)]
+    pub unmodelled: Vec<LevelUnmodelled>,
 }
 
 /// A class's spell slot table.
@@ -117,6 +146,9 @@ pub struct FeaturesEncoding {
     #[serde(default)]
     pub reviewed: Option<ContentHash>,
     pub features: Vec<Feature>,
+    /// The damage-relevant features it does not model; any makes it a Partial encoding.
+    #[serde(default)]
+    pub unmodelled: Vec<Unmodelled>,
 }
 
 /// A feature of a record without levels: a species trait, a feat, a mastery property.
@@ -129,6 +161,41 @@ pub struct Feature {
     pub riders: Vec<Rider>,
     #[serde(default)]
     pub grants: Vec<Grant>,
+}
+
+/// A damage-relevant feature of a record without levels that its encoding does not model,
+/// as the engine cannot yet express it (GLOSSARY.md, **Partial encoding**).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unmodelled {
+    /// The feature, named in our own words; no two of an encoding's are the same.
+    pub feature: String,
+    /// What the engine lacks to model it; never empty.
+    pub reason: String,
+}
+
+/// A damage-relevant feature gained at a class level that its encoding does not model, as
+/// [`Unmodelled`] is for a record without levels.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LevelUnmodelled {
+    /// The class level that grants it, from 1.
+    pub level: u8,
+    /// The feature, named in our own words; no two of an encoding's are the same.
+    pub feature: String,
+    /// What the engine lacks to model it; never empty.
+    pub reason: String,
+}
+
+/// A Partial encoding a Build read, with the features it declares unmodelled that the
+/// Build has, in the order declared. A result names each, so its reader knows which of its
+/// numbers leave something out; no fingerprint covers it, as it changes no number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartialRead {
+    /// The record the encoding encodes.
+    pub id: ContentId,
+    pub unmodelled: Vec<String>,
 }
 
 /// A standing change to how the character attacks, rather than an effect at a stage.

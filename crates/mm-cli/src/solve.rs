@@ -22,14 +22,15 @@
 //! Reliability Band, its E row across AC 10–25 at the Query's horizon, advantage state and
 //! resistance, its DPR-neutral alternatives (per factor, the other values that give the
 //! same kit, each origin by what it changes), and its Sidegrades: the Builds of its
-//! signature within a tenth of it. A Build shown below the Quality floor, only to fill the
-//! list, says so with its relevance. The last lines say whether the top K by E are proven
-//! optimal, or, if `--budget` cut the Solve short, the Optimality gap; then the S2′ counters
-//! ([`mm_solver::Counters`]), with the Base arrays generated and left after the K-skyband and
-//! the bound slack at the Query's grid point, and the
-//! wall-clock time, which is advisory: no test reads it, and `--format ron` leaves it out
-//! (ADR-0050). `--format ron` prints the result, then the counters as its last field,
-//! `counters`.
+//! signature within a tenth of it. It names the Partial encodings it read, if any, each
+//! with the unmodelled features it has, in the text and in `Exact`'s `partial`. A Build
+//! shown below the Quality floor, only to fill the list, says so with its relevance. The
+//! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
+//! Solve short, the Optimality gap; then the S2′ counters ([`mm_solver::Counters`]), with
+//! the Base arrays generated and left after the K-skyband and the bound slack at the
+//! Query's grid point, and the wall-clock time, which is advisory: no test reads it, and
+//! `--format ron` leaves it out (ADR-0050). `--format ron` prints the result, then the
+//! counters as its last field, `counters`.
 //!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
@@ -60,7 +61,7 @@ use mm_solver::{
 };
 use serde::Serialize;
 
-use crate::{Format, load_pack, read_rulings};
+use crate::{Format, load_pack, read_rulings, render_partial};
 
 #[derive(Debug, clap::Args)]
 pub struct SolveArgs {
@@ -449,7 +450,8 @@ fn render_counters(out: &mut String, counters: &Counters) {
     let _ = writeln!(out, "    exact      {} finalists", work.exact);
 }
 
-/// One shown Build: its figures, its choices and the Rulings it read.
+/// One shown Build: its figures, its choices, the Rulings it read and the Partial encodings
+/// its exact tier names.
 fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     let _ = match &ranked.exact {
         Some(Exact { sd, band, .. }) => writeln!(
@@ -509,6 +511,9 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
         read.join(", ")
     };
     let _ = writeln!(out, "    Rulings read: {read}");
+    if let Some(exact) = &ranked.exact {
+        render_partial(out, "    ", &exact.partial);
+    }
 }
 
 /// The other values of each factor that give `ranked`'s kit, each origin as its difference

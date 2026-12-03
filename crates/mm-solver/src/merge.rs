@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use mm_core::effect::PartialRead;
 use mm_core::{Build, Query, RulingSet};
 use mm_engine::ReliabilityBand;
 use serde::Serialize;
@@ -49,12 +50,15 @@ pub struct Sidegrade {
 }
 
 /// A finalist's figures from the exact tier (ADR-0020) at the Query's grid point: its SD
-/// and Reliability Band there, and the Rulings its kit read with their options (ADR-0006).
+/// and Reliability Band there, the Rulings its kit read with their options (ADR-0006), and
+/// the Partial encodings its Build read, which the RON leaves out when there are none.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Exact {
     pub sd: f64,
     pub band: ReliabilityBand,
     pub rulings: RulingSet,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub partial: Vec<PartialRead>,
 }
 
 /// A finalist's canonical Build and its exact figures, as an Exact Job gives them.

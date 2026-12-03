@@ -67,6 +67,17 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   keys use `TST`; the keys and hashes are invented. A record whose Content ID has a
   Corpus source or the project-authored source (mm5e) is tested from a temp directory
   instead (`crates/mm-cli/tests/validate_packs.rs`).
+  Partial encodings that break its rules (#175), tested in
+  `crates/mm-cli/tests/partial_encodings.rs`: `unmodelled-empty-reason`, a feat after
+  Sentinel declaring its Reaction attack unmodelled with no reason; and
+  `unmodelled-twice`, a warrior subclass after the Battle Master declaring its superiority
+  dice unmodelled twice.
+- `partial/`: a pack directory loaded beside `pack/`, holding a Partial encoding (#175):
+  `test-keen-edge`, a third warrior subclass after the Champion, whose wider crit ranges
+  at levels 3 and 15 are declared unmodelled, as the d20 tables crit on a natural 20 only.
+  Its other level-3 feature deals no damage, so a Build with it has the same kit as one
+  without. It sits apart from `pack/` so that the fixture search space, the brute-force
+  enumerator's, and `corpus/`'s mirror of `pack/` stay as they are.
 - `corpus/`: a synthetic Corpus in 5e.tools' layout, for `mm-cli lock`, `mm-cli fetch`
   and `mm-cli import` (spec #150). `v1/` describes `pack/`'s records: its class files, species,
   background, feats and base items carry the fields the importer reads, modelled on the

@@ -7,8 +7,16 @@
 //! a step of its own because it is optional, limited or costly) enters the `ShapeKey`;
 //! one read to decide a rider whose numbers fold into a row's damage enters the
 //! `ParamsFp`.
+//!
+//! It also notes the Partial encodings read: each whose unmodelled features the Build has,
+//! with those features, for the Kit Labels, which no fingerprint covers.
 
-use mm_core::effect::{Cost, Fact, Grant, LevelFeature, Op, Pred, Rider, Spellcasting, Stage};
+use std::collections::BTreeMap;
+
+use mm_core::effect::{
+    Cost, Fact, Grant, LevelUnmodelled, Op, PartialRead, Pred, Rider, Spellcasting, Stage,
+    SubclassEncoding,
+};
 use mm_core::kind::{self, Kind};
 use mm_core::records::{DiceTerm, WeaponRecord};
 use mm_core::{
@@ -181,6 +189,9 @@ pub fn compile<R: Ruleset>(
         labels: KitLabels {
             rows: row_labels,
             riders: rider_labels,
+            partial: (gained.unmodelled.into_iter())
+                .map(|(id, unmodelled)| PartialRead { id, unmodelled })
+                .collect(),
         },
     })
 }
@@ -192,7 +203,7 @@ fn gain_class_levels<R: Ruleset>(
     build: &Build,
     gained: &mut Gained,
 ) -> Result<SlotShape, CompileError> {
-    let subclasses = subclass_features(pack, build)?;
+    let subclasses = subclass_encodings(pack, build)?;
     let mut casting: Option<(&ContentId, &Spellcasting)> = None;
     for (index, class_id) in build.levels.iter().enumerate() {
         let class = pack
@@ -203,14 +214,20 @@ fn gain_class_levels<R: Ruleset>(
             .as_ref()
             .ok_or_else(|| CompileError::Unencoded(class_id.clone()))?;
         let class_level = build.class_level(index);
-        let own = subclasses
-            .iter()
+        gained.add_unmodelled(class_id, unmodelled_at(&encoding.unmodelled, class_level));
+        let own: Vec<&SubclassEncoding> = (subclasses.iter())
             .filter(|(class, _)| *class == class_id)
-            .flat_map(|(_, features)| features.iter());
-        for feature in encoding.features.iter().chain(own) {
+            .map(|&(_, subclass)| subclass)
+            .collect();
+        let own_features = own.iter().flat_map(|subclass| subclass.features.iter());
+        for feature in encoding.features.iter().chain(own_features) {
             if usize::from(feature.level) == class_level {
                 gained.add(&feature.name, &feature.riders, &feature.grants)?;
             }
+        }
+        for subclass in own {
+            let unmodelled = unmodelled_at(&subclass.unmodelled, class_level);
+            gained.add_unmodelled(&subclass.subclass, unmodelled);
         }
         if let Some(spellcasting) = &encoding.spellcasting {
             match casting {
@@ -233,11 +250,18 @@ fn gain_class_levels<R: Ruleset>(
     })
 }
 
-/// Each subclass of `build`, as its class and its features.
-fn subclass_features<'p, R: Ruleset>(
+/// The features of `unmodelled` gained at class level `level`.
+fn unmodelled_at(unmodelled: &[LevelUnmodelled], level: usize) -> impl Iterator<Item = &str> {
+    (unmodelled.iter())
+        .filter(move |u| usize::from(u.level) == level)
+        .map(|u| u.feature.as_str())
+}
+
+/// Each subclass of `build`, as its class and its encoding.
+fn subclass_encodings<'p, R: Ruleset>(
     pack: &'p Pack<R>,
     build: &Build,
-) -> Result<Vec<(&'p ContentId, &'p [LevelFeature])>, CompileError> {
+) -> Result<Vec<(&'p ContentId, &'p SubclassEncoding)>, CompileError> {
     build
         .subclasses
         .iter()
@@ -256,7 +280,7 @@ fn subclass_features<'p, R: Ruleset>(
                 .encoding
                 .as_ref()
                 .ok_or_else(|| CompileError::Unencoded(id.clone()))?;
-            Ok((class, encoding.features.as_slice()))
+            Ok((class, encoding))
         })
         .collect()
 }
@@ -459,6 +483,8 @@ struct Gained {
     rider_features: Vec<String>,
     attacks_per_action: u8,
     weapon_mastery: bool,
+    /// The unmodelled features gained, by the Content ID of the encoding that declares them.
+    unmodelled: BTreeMap<ContentId, Vec<String>>,
 }
 
 impl Default for Gained {
@@ -468,11 +494,23 @@ impl Default for Gained {
             rider_features: Vec::new(),
             attacks_per_action: 1,
             weapon_mastery: false,
+            unmodelled: BTreeMap::new(),
         }
     }
 }
 
 impl Gained {
+    /// Notes that the Build has `features`, which `id`'s encoding declares unmodelled.
+    fn add_unmodelled<'f>(&mut self, id: &ContentId, features: impl IntoIterator<Item = &'f str>) {
+        let mut features = features.into_iter().map(str::to_owned).peekable();
+        if features.peek().is_some() {
+            self.unmodelled
+                .entry(id.clone())
+                .or_default()
+                .extend(features);
+        }
+    }
+
     /// Adds the features of the species, background, feat or mastery property `id`.
     fn add_features_of<R: Ruleset, K: FeaturesKind>(
         &mut self,
@@ -488,6 +526,10 @@ impl Gained {
             .ok_or_else(|| CompileError::Unencoded(id.clone()))?;
         for feature in &encoding.features {
             self.add(&feature.name, &feature.riders, &feature.grants)?;
+        }
+        // A feat taken twice is one Partial encoding read.
+        if !self.unmodelled.contains_key(id) {
+            self.add_unmodelled(id, encoding.unmodelled.iter().map(|u| u.feature.as_str()));
         }
         Ok(())
     }

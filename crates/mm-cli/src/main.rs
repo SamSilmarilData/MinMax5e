@@ -21,7 +21,8 @@
 //! picks Nova DPR, Sustained DPR over the Assumption Set's Adventuring Day Model, or
 //! both, the default. Every
 //! Ruling takes the pack's default unless the `--rulings` file chooses another option;
-//! the output lists the Rulings the result read, with their options (ADR-0006). Each mode
+//! the output lists the Rulings the result read, with their options (ADR-0006), and any
+//! Partial encodings it read, each with the unmodelled features the Build has. Each mode
 //! prints its Round 1 Turn Plan under the optimal Policy at the target AC, as a tree of
 //! roll outcomes, naming what each step passes up.
 //!
@@ -47,6 +48,7 @@ use std::{fs, io};
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use miette::NarratableReportHandler;
+use mm_core::effect::PartialRead;
 use mm_core::{
     AssumptionSet, Build, EncounterProfile, Ruleset, RulingSet, Source, SourceRole, Sources,
 };
@@ -72,17 +74,18 @@ enum Command {
     /// Evaluate a Build: Nova and Sustained DPR, each with its SD, the least a round deals
     /// and the Reliability Band at every AC from 10 to 25, Time-to-kill and Kill
     /// probability against the target's HP in each encounter, and the Round 1 Turn Plan
-    /// under the optimal Policy at the target AC, with the Rulings the result read. The
-    /// target is the Encounter Baseline for the Build's level unless `--assumptions`,
-    /// `--ac` or `--hp` say otherwise.
+    /// under the optimal Policy at the target AC, with the Rulings and any Partial encodings
+    /// the result read. The target is the Encounter Baseline for the Build's level unless
+    /// `--assumptions`, `--ac` or `--hp` say otherwise.
     Evaluate(EvaluateArgs),
     /// Find the best single-class Builds for a Query: K at its grid point, one per Build
     /// Signature, re-ranked for diversity, each with E, SD, the Reliability Band, the
-    /// Rulings it read and its Sidegrades. The Query is the file, or the defaults, with the
-    /// flags on top; every flag has a default.
+    /// Rulings and any Partial encodings it read, and its Sidegrades. The Query is the
+    /// file, or the defaults, with the flags on top; every flag has a default.
     Solve(solve::SolveArgs),
     /// Load every pack and report problems, then list which in-scope records are
-    /// encoded. Fails on any problem or unencoded record (ADR-0002).
+    /// encoded, which have a Partial encoding and which are missing. Fails on any problem
+    /// or unencoded record; a Partial encoding passes (ADR-0002).
     ValidatePacks(ValidatePacksArgs),
     /// Write a lock of a release's Corpus files, read from a folder or over HTTP: the
     /// release, and each file's sha256.
@@ -350,20 +353,25 @@ fn read_assumptions(path: &Path) -> Result<AssumptionSet> {
         .with_context(|| format!("parsing the Assumption Set in {}", path.display()))
 }
 
-/// Loads every pack under Ruleset `R` and reports its coverage; an error if any record
-/// in scope has no encoding.
+/// Loads every pack under Ruleset `R` and reports its coverage, Partial encodings apart
+/// from complete ones; an error if any record in scope has no encoding.
 fn validate_packs<R: Ruleset>(pack_dirs: &[PathBuf]) -> Result<String> {
     let coverage = load_pack::<R>(pack_dirs)?.coverage();
     let mut report = String::new();
     let _ = writeln!(
         report,
-        "Coverage, Ruleset {}: {} of {} in-scope records encoded",
+        "Coverage, Ruleset {}: {} of {} in-scope records encoded, {} partial, {} missing",
         R::PREFIX,
         coverage.encoded.len(),
-        coverage.encoded.len() + coverage.missing.len()
+        coverage.encoded.len() + coverage.partial.len() + coverage.missing.len(),
+        coverage.partial.len(),
+        coverage.missing.len()
     );
     for id in &coverage.encoded {
         let _ = writeln!(report, "  encoded  {id}");
+    }
+    for id in &coverage.partial {
+        let _ = writeln!(report, "  partial  {id}");
     }
     for id in &coverage.missing {
         let _ = writeln!(report, "  missing  {id}");
@@ -482,9 +490,23 @@ fn render_text(kit: &CombatKit, evaluation: &Evaluation, target: &Target) -> Str
         read.join(", ")
     };
     let _ = writeln!(out, "Rulings read: {read}");
+    render_partial(&mut out, "", &evaluation.partial);
     let _ = writeln!(out, "ShapeKey {}", evaluation.shape_key);
     let _ = writeln!(out, "ParamsFp {}", evaluation.params_fp);
     out
+}
+
+/// The Partial encodings a result read, each with the unmodelled features the Build has,
+/// on one line after `indent`; no line when there are none, so a result on complete
+/// encodings reads as before.
+fn render_partial(out: &mut String, indent: &str, partial: &[PartialRead]) {
+    if partial.is_empty() {
+        return;
+    }
+    let read: Vec<String> = (partial.iter())
+        .map(|read| format!("{} ({})", read.id, read.unmodelled.join("; ")))
+        .collect();
+    let _ = writeln!(out, "{indent}Partial encodings read: {}", read.join(", "));
 }
 
 /// One mode's table under `title`, then its kill odds and Round 1 Turn Plan at the target

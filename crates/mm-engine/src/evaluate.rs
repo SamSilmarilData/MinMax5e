@@ -6,6 +6,7 @@
 //! with resources spent across the whole day and restored at its short rests only where
 //! they refresh on a short rest.
 
+use mm_core::effect::PartialRead;
 use mm_core::{AdventuringDayModel, AssumptionSet, Fp, RulingSet};
 use mm_dice::{AcLanes, LANE_ACS, LANES, Moments, Pmf};
 use rustc_hash::FxHashMap;
@@ -28,6 +29,11 @@ pub struct Evaluation {
     pub target_hp: u32,
     /// The Rulings the kit read, each with the option it had (ADR-0006, ADR-0052).
     pub rulings: RulingSet,
+    /// The Partial encodings the Build read, with the unmodelled features it has, in
+    /// Content ID order (the kit's [`KitLabels`](crate::KitLabels)). Left out of the RON
+    /// when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub partial: Vec<PartialRead>,
     /// Nova DPR, if the mode asked for it.
     pub nova: Option<ModeResult>,
     /// Sustained DPR, if the mode asked for it.
@@ -269,6 +275,7 @@ impl TapeCache {
             target_ac,
             target_hp,
             rulings: kit.rulings_read(),
+            partial: kit.labels.partial.clone(),
             nova,
             sustained,
         }

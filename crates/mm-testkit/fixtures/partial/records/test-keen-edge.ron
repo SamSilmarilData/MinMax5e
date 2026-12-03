@@ -1,0 +1,10 @@
+// fixture: synthetic
+// A third warrior subclass, kept out of `pack/` so the fixture search space and its goldens
+// stay as they are: load this directory beside `pack/`.
+[
+    Subclass((
+        id: "2024:subclass/test-warrior/test-keen-edge|tst",
+        name: "Test Keen Edge",
+        class: "2024:class/test-warrior|tst",
+    )),
+]

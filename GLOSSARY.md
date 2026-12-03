@@ -29,7 +29,7 @@ An Encoding whose Upstream record changed after a Corpus version bump and has no
 _Avoid_: outdated, broken
 
 **Partial encoding**:
-An Encoding that declares which of its item's damage-relevant features it does not yet model, each with a reason. Every result that reads one says so.
+An Encoding that declares which of its item's damage-relevant features it does not yet model, each with a reason. Every result whose Build has one of those features names the encoding and the features.
 _Avoid_: stub, incomplete encoding, draft
 
 **Encoding**:

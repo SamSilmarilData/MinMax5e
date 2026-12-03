@@ -4,7 +4,8 @@
 //! pack the import wrote, and prints counts only, so its output can be pasted in a pull
 //! request (ADR-0028): the files fetched, the records per kind, what the import ignored,
 //! dropped or left out of scope, the drift, the Stale encodings and keys added or removed,
-//! the number of Legacy-compatible candidates, and the coverage as encoded and missing.
+//! the number of Legacy-compatible candidates, and the coverage as encoded, partial and
+//! missing.
 //! The Content IDs and keys `mm-cli` lists are left out ([`import_counts`]).
 //!
 //! It fails (exit 1) while any in-scope record has no encoding, as `validate-packs` does,
@@ -63,14 +64,22 @@ pub fn run(root: &Path) -> Result<Outcome> {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    let Some((ruleset, encoded, total)) = coverage(&text) else {
+    let Some(Covered {
+        ruleset,
+        encoded,
+        partial,
+        total,
+    }) = coverage(&text)
+    else {
         bail!(
             "{NAME}: the pack does not load; `mm-cli validate-packs --pack-dir {}` says why",
             pack.display()
         );
     };
-    let missing = total - encoded;
-    println!("Coverage, Ruleset {ruleset}: {encoded} encoded, {missing} missing");
+    let missing = total - encoded - partial;
+    println!(
+        "Coverage, Ruleset {ruleset}: {encoded} encoded, {partial} partial, {missing} missing"
+    );
     Ok(if missing == 0 && output.status.success() {
         Outcome::Clean
     } else {
@@ -119,15 +128,34 @@ pub fn import_counts(output: &str) -> String {
     counts
 }
 
-/// The Ruleset, records encoded and records in scope from `validate-packs`' coverage line,
-/// `Coverage, Ruleset <r>: <e> of <t> in-scope records encoded`.
-pub fn coverage(output: &str) -> Option<(&str, usize, usize)> {
+/// What `validate-packs`' coverage line counts: `Coverage, Ruleset <r>: <e> of <t>
+/// in-scope records encoded, <p> partial, <m> missing`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Covered<'a> {
+    pub ruleset: &'a str,
+    /// Records with a complete encoding.
+    pub encoded: usize,
+    /// Records with a Partial encoding.
+    pub partial: usize,
+    /// Records in scope.
+    pub total: usize,
+}
+
+/// The counts of `validate-packs`' coverage line, wherever it is in `output`.
+pub fn coverage(output: &str) -> Option<Covered<'_>> {
     output.lines().find_map(|line| {
         let rest = line.strip_prefix("Coverage, Ruleset ")?;
         let (ruleset, rest) = rest.split_once(": ")?;
         let (encoded, rest) = rest.split_once(" of ")?;
-        let (total, _) = rest.split_once(' ')?;
-        Some((ruleset, encoded.parse().ok()?, total.parse().ok()?))
+        let (total, rest) = rest.split_once(' ')?;
+        let (_, rest) = rest.split_once(", ")?;
+        let (partial, _) = rest.split_once(" partial")?;
+        Some(Covered {
+            ruleset,
+            encoded: encoded.parse().ok()?,
+            partial: partial.parse().ok()?,
+            total: total.parse().ok()?,
+        })
     })
 }
 
@@ -164,9 +192,15 @@ mod tests {
     #[test]
     fn the_coverage_is_read_from_its_line_wherever_it_is() {
         let output = "error: 2 in-scope record(s) have no encoding (ADR-0002)\n\
-                      Coverage, Ruleset 2024: 1 of 3 in-scope records encoded\n\
+                      Coverage, Ruleset 2024: 1 of 4 in-scope records encoded, 1 partial, 2 missing\n\
                       \x20 encoded  2024:class/test-warrior|tst\n";
-        assert_eq!(coverage(output), Some(("2024", 1, 3)));
+        let covered = Covered {
+            ruleset: "2024",
+            encoded: 1,
+            partial: 1,
+            total: 4,
+        };
+        assert_eq!(coverage(output), Some(covered));
         assert_eq!(coverage("error: the pack does not load\n"), None);
     }
 
@@ -233,7 +267,13 @@ mod tests {
             ],
         );
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(coverage(&validated), Some(("2024", 29, 29)), "{validated}");
+        let covered = Covered {
+            ruleset: "2024",
+            encoded: 29,
+            partial: 0,
+            total: 29,
+        };
+        assert_eq!(coverage(&validated), Some(covered), "{validated}");
     }
 
     #[test]
