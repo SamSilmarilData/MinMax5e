@@ -1,0 +1,22 @@
+// Piercer. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). What it adds to damage the engine cannot express yet, so the Encoding is
+// Partial.
+Feat((
+    id: "2024:feat/piercer|xphb",
+    reviewed: Some("e1483f21294f2c2a7abd83bdacdb05f7d8cf5e7022dd4a877abaaca63fc2c0c1"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Piercer (p. 206)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Puncture: reroll one damage die of a Piercing hit once a turn",
+            reason: "weapon records carry no damage type, and no rider rerolls a die",
+        ),
+        (
+            feature: "Enhanced Critical: one more damage die on a Piercing crit",
+            reason: "weapon records carry no damage type, and no rider adds a weapon die",
+        ),
+    ],
+))

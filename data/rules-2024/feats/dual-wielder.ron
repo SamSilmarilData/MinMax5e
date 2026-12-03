@@ -1,0 +1,18 @@
+// Dual Wielder. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Drawing two weapons at once changes no damage. What it adds to damage the
+// engine cannot express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/dual-wielder|xphb",
+    reviewed: Some("4103f131f8245e9b793d3ed8788ed9e7cc969a2135415e7ce287b91032188dec"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Dual Wielder (p. 203)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Enhanced Dual Wielding: a Bonus Action attack with a second weapon after attacking with a Light one",
+            reason: "a Loadout holds one weapon, and the engine does not model the Light property's extra attack",
+        ),
+    ],
+))

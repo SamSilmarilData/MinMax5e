@@ -1,0 +1,12 @@
+// Actor. Its ability score increase is the record's imported field (ADR-0002's amendment).
+// The rest is social: advantage on some Charisma checks while disguised, and mimicry. No
+// damage. So the Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/actor|xphb",
+    reviewed: Some("0e83a461b736e132087af6693c01ab136008060b778d0b8bbc8f3f8e2cd621b6"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Actor (p. 202)",
+    )),
+    features: [],
+))

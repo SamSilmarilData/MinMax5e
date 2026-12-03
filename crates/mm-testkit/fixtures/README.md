@@ -95,9 +95,11 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   those feats by its lower-cased key, as XPHB's backgrounds name a Magic Initiate list.
   Every JSON file has the top-level `"_fixture": "synthetic"` marker, which the importer
   ignores. Its spell file also holds Test Spark, a cantrip the tests' spell list leaves
-  out (#167). `v1-encodings/` is `pack/`'s encodings and Ruling, each encoding with the
-  reviewed hash of its `v1` record, plus the encodings of the records `_versions` gives and
-  of Test Initiate, so `mm-cli solve` on the imported pack's records that `pack/` has, plus
+  out (#167), and its feats file Test Ability Boost, after XPHB's Ability Score
+  Improvement, whose increase has two alternatives (+2 to one ability, or +1 to each of
+  two; #172); it goes beyond `pack/`, like the `_versions` records. `v1-encodings/` is `pack/`'s encodings and Ruling, each encoding with the
+  reviewed hash of its `v1` record, plus the encodings of the records `_versions` gives,
+  of Test Initiate and of Test Ability Boost, so `mm-cli solve` on the imported pack's records that `pack/` has, plus
   their encodings here, ranks as on `pack/` (`crates/mm-cli/tests/import.rs`). When a `v1` record changes,
   `mm-cli validate-packs` on the new import names each Stale encoding and its new hash.
   `v2/` is `v1/` after a bump: the warrior's Extra Attack class feature and the Test

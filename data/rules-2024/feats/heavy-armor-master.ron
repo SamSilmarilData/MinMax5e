@@ -1,0 +1,13 @@
+// Heavy Armor Master. Its ability score increase is the record's imported field
+// (ADR-0002's amendment). The rest is defence: weapon damage taken in Heavy armor is
+// reduced. No damage dealt. So the Encoding is empty, and its citation is the claim to
+// check.
+Feat((
+    id: "2024:feat/heavy-armor-master|xphb",
+    reviewed: Some("24e8f23a27c5797c7a02aff0279301a10d91eded364fef20121841f01c4c6e26"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Heavy Armor Master (p. 204)",
+    )),
+    features: [],
+))
