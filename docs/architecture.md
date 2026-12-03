@@ -352,6 +352,8 @@ The tape is cheap (≈2–340 µs per kit), but B&B needs bounds that are cheape
 
 Tightening bounds is the main open tuning knob once real content exists (spike S2′).
 
+> *Amended 2026-12-03 (S2′ read on real content, [#174](https://github.com/SamSilmarilData/MinMax5e/issues/174#issuecomment-7387311654)):* real content found the bounds adequate, so tightening them is no longer the main knob. On the XPHB Fighter and Paladin they prune 75–79% of each Partition's kits, slack at most 0.32 ([research 16](research/16-s2-prime-on-real-content.md)). The time now goes in the origin-and-feats join (§12's row "The origin-and-feats join outside the live class").
+
 > *Amended 2026-12-01 ([#101](https://github.com/SamSilmarilData/MinMax5e/issues/101#issuecomment-7308806755)):* S3 bounds each compiled kit, not each factor: `mm_solver::bound(&CombatKit, &Query)`, per Lane of the Query's mode, without a Tape. `plan` already compiles each joined row's least Build to merge equal kits (§5.2's amendment), so a factor-level bound would save no compile. With a whole Build no ability increase is left, so the accuracy relaxation is the roll mode: each attack at the better of normal and advantage odds where a hit can grant advantage. Until the pool covers the Encounter grid (#102), pruning compares at the Query's grid point only. The relaxations and why each holds are in [`crates/mm-solver/src/bound.rs`](../crates/mm-solver/src/bound.rs)'s module doc.
 
 > *Amended 2026-12-01 ([#102](https://github.com/SamSilmarilData/MinMax5e/issues/102#issuecomment-7310427316)):* the bound covers the whole Encounter grid: `mm_solver::bound(&CombatKit, &Grid) -> GridValues`, at every horizon root, advantage state, resistance and Lane. It reads the kit's params at each grid point. The accuracy relaxation takes the better of that point's roll mode and the mode with a hit's advantage added, and the damage terms are already halved under resistance. Pruning compares at every grid point (§4.2's amendment of this date).
@@ -434,6 +436,8 @@ ADR-0037's snapshot test becomes `Inline` = `Rayon(N)` = `WorkerPool(N)`, plus a
   `+simd128` is allowed: it is deterministic [measured].
 
 ### 6.3 Expected Solve times [estimate from measured per-kit costs]
+
+> *Amended 2026-12-03 (S2′ read on real content, [#174](https://github.com/SamSilmarilData/MinMax5e/issues/174#issuecomment-7387311654)):* the kit count is measured, and it is not 10⁵–10⁶. [Research 16](research/16-s2-prime-on-real-content.md) ran `cargo xtask corpus-check`'s four S2′ Queries on the XPHB Fighter and Paladin on `Inline`, single class at one level. A Partition has 526 distinct kits at level 5 and 647 at level 8, a lower bound while 68 of the 143 records are Partial. The Screen reads at most 140 of them, under 2 × 10⁷ Tape nodes × Lanes. Wall time was 2.5–2.6 s at level 5 and 25.2–25.5 s at level 8, at most 2.38 GiB. Almost all of it is the origin-and-feats join's walk, not the Screen's, and level 8 is outside ADR-0020's live class until §12's row "The origin-and-feats join outside the live class" is closed.
 
 | Query | Distinct kits (unknown, S2′) | Native, 9 threads | Web, M5 laptop, 7 workers | Web, iPhone, 3 workers |
 |---|---|---|---|---|
@@ -635,6 +639,8 @@ Research 05 §3.3 is contradicted by measurement. That is recorded in the ADR-00
 
 ## 11. Build order (walking skeleton first)
 
+> *Amended 2026-12-03 ([#174](https://github.com/SamSilmarilData/MinMax5e/issues/174#issuecomment-7387311654)):* **6b's gate is met.** The S2′ reading ran on real content (`cargo xtask corpus-check`, [research 16](research/16-s2-prime-on-real-content.md)), and §12's two S2′ rows are decided by its dated amendment of this date.
+
 > *Amended 2026-12-02 (step 6 split, [#156](https://github.com/SamSilmarilData/MinMax5e/issues/156)):* **Step 6 splits into three specs.** 6a, [#150](https://github.com/SamSilmarilData/MinMax5e/issues/150): the Corpus and `mm-import` (fetch, verify, import, the staleness report), on a synthetic corpus in CI and the real one locally. 6b, [#152](https://github.com/SamSilmarilData/MinMax5e/issues/152): the first real Encodings, and reading S2′ on real content, the gate step 5's amendment moved here. 6c, [#151](https://github.com/SamSilmarilData/MinMax5e/issues/151): point buy and the standard array as Base array generators.
 
 > *Amended 2026-11-30 (solve spec, [#89](https://github.com/SamSilmarilData/MinMax5e/issues/89)):* Spec #89 builds steps 4 and 5, and changes both.
@@ -709,14 +715,17 @@ Spike parity (within 1e-9) is a one-off check recorded in research 13, not a gat
 
 ### Risks
 
+> *Amended 2026-12-03 (S2′ read on real content, [#174](https://github.com/SamSilmarilData/MinMax5e/issues/174#issuecomment-7387311654)):* the owner's decision on the two S2′ rows below. [Research 16](research/16-s2-prime-on-real-content.md) ran the four S2′ Queries on the XPHB Fighter and Paladin with `cargo xtask corpus-check`, each under an 8 GiB memory ceiling, after [#176](https://github.com/SamSilmarilData/MinMax5e/issues/176) rebuilt the origin-and-feats join. **Too many distinct kits per Partition is retired** for one class at one level: a Partition has 526 distinct kits in 14 Kit Shapes at level 5 and 647 at level 8, against §6.3's 10⁵–10⁶. The count is a lower bound while 68 of the 143 records are Partial, and multiclass Partitions are read at step 9. **Bounds too loose to prune is retired:** the bounds prune 75–79% of each Partition's kits, with slack at most 0.32, and `dropped` is 0 throughout. **A new row is open:** the join, not the kits, now sets the time, about 25 s for a level-8 Query on `Inline`, outside ADR-0020's live class. Its fallback is [#177](https://github.com/SamSilmarilData/MinMax5e/issues/177).
+
 > *Amended 2026-12-01 ([#144](https://github.com/SamSilmarilData/MinMax5e/issues/144#issuecomment-7320579511)):* on the S2′ rows below. At the default pool of 20, the skyline drops no origin-and-feats row on the fixture pack, so both `mm-cli solve` counter snapshots read `dropped: 0`. Step 6's gate therefore reads `dropped` on the real corpus too, beside distinct kits, bound slack and the prune ratio. Until then, a snapshot of the headline Query's counters at a pool of 3 shows the skyline dropping rows (`at_a_pool_of_3_the_headline_querys_counters_show_the_skyline_dropping_rows` in `crates/mm-solver/tests/lattice.rs`).
 
 | Risk | Status | Fallback |
 |---|---|---|
 | Rotation MDP too costly per kit (S2) | **Largely retired** [measured]: canonical tapes cost 2–340 µs per kit up to a 12-round day | long horizons beyond the slot total (≈5 ms per kit at 20 rounds) become background/cached partitions |
 | A resource violates the canonicalisation assumptions | caught by the canonical == plain test | fix its `ResourceDecl`, or mark it non-canonicalisable |
-| Too many distinct kits per partition | unknown until S2′, counted per Partition by its work counters ([#104](https://github.com/SamSilmarilData/MinMax5e/issues/104)); reading them on the real corpus is a step-6 gate | tighter bounds; beam-stack search with a certified gap (ADR-0057) |
-| Bounds too loose to prune | unknown until S2′, whose work counters give the bound slack and prune ratio ([#104](https://github.com/SamSilmarilData/MinMax5e/issues/104)); reading them on the real corpus is a step-6 gate | a fixed-λ priced tape is a valid, cheap bound [measured valid] |
+| Too many distinct kits per partition | **Retired** for one class at one level [measured, research 16]: 526 distinct kits per Partition at level 5 and 647 at level 8 for the XPHB Fighter and Paladin, a lower bound while 68 of 143 records are Partial; multiclass Partitions are read at step 9 | tighter bounds; beam-stack search with a certified gap (ADR-0057) |
+| Bounds too loose to prune | **Retired** [measured, research 16]: the bounds prune 75–79% of a real Partition's kits at levels 5 and 8, slack at most 0.32 | a fixed-λ priced tape is a valid, cheap bound [measured valid] |
+| The origin-and-feats join outside the live class | **open** [measured, research 16]: about 25 s for a level-8 single-class Query on `Inline`, almost all of it the join's walk, outside ADR-0020's live class | [#177](https://github.com/SamSilmarilData/MinMax5e/issues/177): cut the walk's transitions; then Rayon over background projections (step 7) |
 | Browser per-core cost worse than Cranelift's | W2 | the ADR-0045 wasm-threads upgrade path is unchanged |
 | A projection misses an interaction | the differential test: projected join vs brute force on small synthetic packs | widen the projection key; correctness never depends on how much the join collapses |
 
