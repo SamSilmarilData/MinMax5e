@@ -253,7 +253,7 @@ fn differences(a: &Path, b: &Path) -> Vec<Difference> {
             })
         };
         let name = file.to_string_lossy().replace('\\', "/");
-        diff_values(&name, String::new(), &read(a), &read(b), &mut out);
+        diff_values(&name, "", &read(a), &read(b), &mut out);
     }
     out
 }
@@ -303,7 +303,7 @@ fn json_files(root: &Path, dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-fn diff_values(file: &str, pointer: String, a: &Value, b: &Value, out: &mut Vec<Difference>) {
+fn diff_values(file: &str, pointer: &str, a: &Value, b: &Value, out: &mut Vec<Difference>) {
     match (a, b) {
         (Value::Object(x), Value::Object(y)) => {
             let mut keys: Vec<&String> = x.keys().chain(y.keys()).collect();
@@ -314,7 +314,7 @@ fn diff_values(file: &str, pointer: String, a: &Value, b: &Value, out: &mut Vec<
                     x.get(key).unwrap_or(&Value::Null),
                     y.get(key).unwrap_or(&Value::Null),
                 );
-                diff_values(file, format!("{pointer}/{key}"), va, vb, out);
+                diff_values(file, &format!("{pointer}/{key}"), va, vb, out);
             }
         }
         (Value::Array(x), Value::Array(y)) => {
@@ -324,10 +324,10 @@ fn diff_values(file: &str, pointer: String, a: &Value, b: &Value, out: &mut Vec<
             keys.dedup();
             for key in keys {
                 let (va, vb) = (element(&x, key), element(&y, key));
-                diff_values(file, format!("{pointer}/{key}"), va, vb, out);
+                diff_values(file, &format!("{pointer}/{key}"), va, vb, out);
             }
         }
-        _ if a != b => out.push(Difference::new(file, &pointer, a.clone(), b.clone())),
+        _ if a != b => out.push(Difference::new(file, pointer, a.clone(), b.clone())),
         _ => {}
     }
 }
