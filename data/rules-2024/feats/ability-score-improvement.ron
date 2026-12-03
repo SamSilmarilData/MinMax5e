@@ -1,0 +1,12 @@
+// Ability Score Improvement. Its increase, +2 to one ability or +1 to each of two, is the
+// record's imported field, and it grants nothing else. So the Encoding is empty, and its
+// citation is the claim to check.
+Feat((
+    id: "2024:feat/ability-score-improvement|xphb",
+    reviewed: Some("539952214f312dfc61c26a0b7483f60f7c70e415b594ff41f89bdb254ff8b62f"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Ability Score Improvement (p. 202)",
+    )),
+    features: [],
+))

@@ -1,0 +1,26 @@
+// Dueling: 2 more damage with a Melee weapon held in one hand and no other weapon.
+// The Loadout holds one weapon, so any Melee weapon that is not Two-Handed qualifies; a
+// Versatile one is held in one hand.
+Feat((
+    id: "2024:feat/dueling|xphb",
+    reviewed: Some("7c2e593e736a5467e5d724cacd22e4107c5fc61f1f2e2cbfc8d59f08e134e4b0"),
+    features: [
+        (
+            name: "Dueling",
+            citation: (
+                tier: Corpus,
+                reference: "XPHB, chapter 5, Fighting Style Feats: Dueling (p. 209)",
+            ),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(All([
+                        Not(Fact(RangedWeapon)),
+                        Not(Fact(WeaponProperty(TwoHanded))),
+                    ])),
+                    effect: FlatDamage(2),
+                ),
+            ],
+        ),
+    ],
+))

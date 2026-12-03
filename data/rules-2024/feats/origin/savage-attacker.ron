@@ -1,0 +1,19 @@
+// Savage Attacker: once a turn, a weapon hit rolls its damage dice twice and keeps
+// either roll. A limited rider's damage is added apart from the row's own dice, so the
+// engine cannot keep the better of two rolls of them, and the Encoding is Partial. Research
+// 02's E14 (which hit to spend it on, crits included) becomes a Ruling when it is modelled.
+Feat((
+    id: "2024:feat/savage-attacker|xphb",
+    reviewed: Some("05e60af9e060fb887b756735d1bbd7ddde8b30615efd3d44c9dd2a06b359433f"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Savage Attacker (p. 201)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Once a turn, a weapon hit's damage dice rolled twice, keeping either",
+            reason: "a limited rider's damage is added apart from the weapon's own dice, so no rider can keep the better of two rolls of them",
+        ),
+    ],
+))

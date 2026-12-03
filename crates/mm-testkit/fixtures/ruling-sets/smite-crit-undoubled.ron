@@ -1,0 +1,6 @@
+// fixture: synthetic
+// Flips R-TST-SMITE-CRIT to its alternative reading: a crit rolls the smite's and Test
+// Radiant Strikes' dice once, as a hit does (research 02 §8, E1, option B).
+{
+    "R-TST-SMITE-CRIT": "undoubled",
+}

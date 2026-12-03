@@ -11,8 +11,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// The `rulesets.toml` the tests import the corpus with: `TST` is the 2024 source, `TSTL` a
-/// 2014 one, and `v1`'s `TSTU` is unlisted; the class scope leaves out `Test Warden`.
+/// 2014 one, and `v1`'s `TSTU` is unlisted; the class scope leaves out `Test Warden`, and
+/// the spell list `Test Spark`.
 pub const RULESETS: &str = r#"classes = ["Test Warrior|TST", "Test Crusader|TST"]
+spells = ["Test Smite|TST"]
 
 [sources]
 TST = "2024"

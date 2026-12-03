@@ -60,3 +60,11 @@ impl Kind for Feat {
 impl Kind for MasteryProperty {
     const NAME: &'static str = "mastery-property";
 }
+
+/// A spell (`spell/…`), imported only when `rulesets.toml` lists it.
+#[derive(Debug, Clone, Copy)]
+pub enum Spell {}
+
+impl Kind for Spell {
+    const NAME: &'static str = "spell";
+}

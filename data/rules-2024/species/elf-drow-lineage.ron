@@ -1,0 +1,18 @@
+// Elf, Drow lineage: of what it adds (longer darkvision, Dancing Lights, Darkness from
+// character level 5), only Faerie Fire, from level 3, changes damage dealt, by giving
+// advantage against what it outlines. Darkness hinders both sides alike.
+Species((
+    id: "2024:species/elf-drow-lineage|xphb",
+    reviewed: Some("d7f2faebcb95db1d1dfd23282dfdc6ce40ec4da8ceccb9d1d175f6b2e10aa7b4"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Elf, Drow lineage (p. 189)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Faerie Fire (character level 3): advantage against outlined targets",
+            reason: "cast free once per Long Rest, or with a slot: the turn state casts no spell but a rider's smite, and has no uses regained on a rest",
+        ),
+    ],
+))

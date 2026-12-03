@@ -1,0 +1,27 @@
+// Great Weapon Fighting: with a Melee weapon held in two hands, a weapon damage die
+// that rolls 1 or 2 counts as 3; it is not a reroll (research 02 §4.1). The Loadout holds a
+// Versatile weapon in one hand, so only a Two-Handed weapon qualifies. The minimum applies
+// to the weapon's own dice, not a smite's (research 02 §3.2).
+Feat((
+    id: "2024:feat/great-weapon-fighting|xphb",
+    reviewed: Some("6ac230523b5d63c9e33773bb2f6510c3cb5cf689974e15192f8ddc619357ee94"),
+    features: [
+        (
+            name: "Great Weapon Fighting",
+            citation: (
+                tier: Corpus,
+                reference: "XPHB, chapter 5, Fighting Style Feats: Great Weapon Fighting (p. 209)",
+            ),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(All([
+                        Not(Fact(RangedWeapon)),
+                        Fact(WeaponProperty(TwoHanded)),
+                    ])),
+                    effect: MinimumDieRoll(3),
+                ),
+            ],
+        ),
+    ],
+))

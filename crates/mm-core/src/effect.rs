@@ -23,6 +23,8 @@ pub enum Encoding {
     Feat(FeaturesEncoding),
     /// A weapon's mastery property, which Weapon Mastery unlocks.
     MasteryProperty(FeaturesEncoding),
+    /// A spell, which a class or subclass feature grants ([`LevelFeature::spells`]).
+    Spell(FeaturesEncoding),
 }
 
 impl Encoding {
@@ -34,7 +36,8 @@ impl Encoding {
             Encoding::Species(e)
             | Encoding::Background(e)
             | Encoding::Feat(e)
-            | Encoding::MasteryProperty(e) => &e.id,
+            | Encoding::MasteryProperty(e)
+            | Encoding::Spell(e) => &e.id,
         }
     }
 
@@ -46,9 +49,55 @@ impl Encoding {
             Encoding::Species(e)
             | Encoding::Background(e)
             | Encoding::Feat(e)
-            | Encoding::MasteryProperty(e) => e.reviewed,
+            | Encoding::MasteryProperty(e)
+            | Encoding::Spell(e) => e.reviewed,
         }
     }
+
+    /// Each feature it declares unmodelled, as `(feature, reason)`, in the order declared.
+    /// An encoding that declares any is a Partial encoding.
+    pub fn unmodelled(&self) -> Vec<(&str, &str)> {
+        match self {
+            Encoding::Class(e) => pairs(&e.unmodelled),
+            Encoding::Subclass(e) => pairs(&e.unmodelled),
+            Encoding::Species(e)
+            | Encoding::Background(e)
+            | Encoding::Feat(e)
+            | Encoding::MasteryProperty(e)
+            | Encoding::Spell(e) => pairs(&e.unmodelled),
+        }
+    }
+}
+
+/// A feature an encoding declares unmodelled, with or without a level.
+trait Declared {
+    fn feature(&self) -> &str;
+    fn reason(&self) -> &str;
+}
+
+impl Declared for Unmodelled {
+    fn feature(&self) -> &str {
+        &self.feature
+    }
+    fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
+impl Declared for LevelUnmodelled {
+    fn feature(&self) -> &str {
+        &self.feature
+    }
+    fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
+/// Each of `unmodelled` as `(feature, reason)`.
+fn pairs<U: Declared>(unmodelled: &[U]) -> Vec<(&str, &str)> {
+    (unmodelled.iter())
+        .map(|u| (u.feature(), u.reason()))
+        .collect()
 }
 
 /// What a class grants at each level.
@@ -65,6 +114,9 @@ pub struct ClassEncoding {
     /// The class's spell slots, if it casts with them.
     #[serde(default)]
     pub spellcasting: Option<Spellcasting>,
+    /// The damage-relevant features it does not model; any makes it a Partial encoding.
+    #[serde(default)]
+    pub unmodelled: Vec<LevelUnmodelled>,
 }
 
 /// What a subclass grants at each level of its class.
@@ -79,6 +131,10 @@ pub struct SubclassEncoding {
     pub reviewed: Option<ContentHash>,
     /// Each feature's level is a level in the subclass's class.
     pub features: Vec<LevelFeature>,
+    /// The damage-relevant features it does not model, each at a level in the subclass's
+    /// class; any makes it a Partial encoding.
+    #[serde(default)]
+    pub unmodelled: Vec<LevelUnmodelled>,
 }
 
 /// A class's spell slot table.
@@ -104,6 +160,10 @@ pub struct LevelFeature {
     pub riders: Vec<Rider>,
     #[serde(default)]
     pub grants: Vec<Grant>,
+    /// The spells it grants, by Content ID: each spell's features are gained with it, in
+    /// order, after its own. Each must be a spell in the pack, or the pack does not load.
+    #[serde(default)]
+    pub spells: Vec<ContentId>,
 }
 
 /// What a record without levels grants: its features, all at once.
@@ -116,10 +176,19 @@ pub struct FeaturesEncoding {
     /// exactly when the record has one (ADR-0031).
     #[serde(default)]
     pub reviewed: Option<ContentHash>,
+    /// Where the record as a whole was read from (ADR-0007). An empty Encoding, one with
+    /// no features, carries it as the cited claim that the record changes no damage (spec
+    /// #152, story 3); `mm-rules-2024`'s `encodings` test requires it there.
+    #[serde(default)]
+    pub citation: Option<Citation>,
     pub features: Vec<Feature>,
+    /// The damage-relevant features it does not model; any makes it a Partial encoding.
+    #[serde(default)]
+    pub unmodelled: Vec<Unmodelled>,
 }
 
-/// A feature of a record without levels: a species trait, a feat, a mastery property.
+/// A feature of a record without levels: a species trait, a feat, a mastery property, a
+/// spell.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Feature {
@@ -129,6 +198,41 @@ pub struct Feature {
     pub riders: Vec<Rider>,
     #[serde(default)]
     pub grants: Vec<Grant>,
+}
+
+/// A damage-relevant feature of a record without levels that its encoding does not model,
+/// as the engine cannot yet express it (GLOSSARY.md, **Partial encoding**).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unmodelled {
+    /// The feature, named in our own words; no two of an encoding's are the same.
+    pub feature: String,
+    /// What the engine lacks to model it; never empty.
+    pub reason: String,
+}
+
+/// A damage-relevant feature gained at a class level that its encoding does not model, as
+/// [`Unmodelled`] is for a record without levels.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LevelUnmodelled {
+    /// The class level that grants it, from 1.
+    pub level: u8,
+    /// The feature, named in our own words; no two of an encoding's are the same.
+    pub feature: String,
+    /// What the engine lacks to model it; never empty.
+    pub reason: String,
+}
+
+/// A Partial encoding a Build read, with the features it declares unmodelled that the
+/// Build has, in the order declared. A result names each, so its reader knows which of its
+/// numbers leave something out; no fingerprint covers it, as it changes no number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartialRead {
+    /// The record the encoding encodes.
+    pub id: ContentId,
+    pub unmodelled: Vec<String>,
 }
 
 /// A standing change to how the character attacks, rather than an effect at a stage.
@@ -183,11 +287,14 @@ pub enum Pred {
     Not(Box<Pred>),
 }
 
-/// A fact about an attack.
+/// A fact about an attack. It declares no metamorphic relation of its own
+/// (`mm_testkit::relations` says why).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Fact {
     /// The attack's weapon has this property.
     WeaponProperty(WeaponProperty),
+    /// The attack's weapon is a Ranged weapon; `Not` it for a Melee one.
+    RangedWeapon,
     /// The attack is made as part of the Attack action.
     AttackAction,
 }
@@ -217,18 +324,52 @@ pub enum Op {
     ProficiencyBonusDamage,
     /// Damage equal to the attack's ability modifier.
     AbilityModifierDamage,
+    /// Damage dice added to the attack's damage, doubled on a crit or not as `crit` says.
+    /// A minimum die roll leaves them alone, as it changes only the weapon's own dice. Its
+    /// rider declares the metamorphic relations any damage rider does (`mm-testkit`'s
+    /// `relations` module doc), as a crit pays at least a hit either way.
+    DamageDice {
+        dice: DiceTerm,
+        #[serde(default)]
+        crit: CritDice,
+    },
     /// Each weapon damage die that rolls lower than this counts as this.
     MinimumDieRoll(u32),
     /// One attack with the same weapon as a Bonus Action, taken immediately after this
     /// stage or not at all.
     BonusActionAttack,
     /// Damage dice that grow with the spell slot spent: `dice` with a level-1 slot, and
-    /// `per_level_above_1` more for each level above 1. A crit doubles them, as it does
-    /// every damage die of the attack. The rider must cost a [`Cost::SpellSlot`].
+    /// `per_level_above_1` more for each level above 1, doubled on a crit or not as `crit`
+    /// says. The rider must cost a [`Cost::SpellSlot`].
     SlotDice {
         dice: DiceTerm,
         per_level_above_1: DiceTerm,
+        #[serde(default)]
+        crit: CritDice,
     },
     /// The next attack roll, this turn or the next, has advantage.
     AdvantageOnNextAttack,
+}
+
+/// What a crit does to a rider's damage dice. Whether a feature's dice are the attack's,
+/// which a crit doubles, can be a disputed reading (research 02 §8, E1 and E2); an
+/// encoding that reads one writes a rider for each option, each under the Ruling that
+/// chooses it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CritDice {
+    /// A crit doubles them, as it does every damage die of the attack.
+    #[default]
+    Doubled,
+    /// A crit rolls them once, as a hit does.
+    Undoubled,
+}
+
+impl CritDice {
+    /// How many times a crit rolls the dice.
+    pub fn times(self) -> u32 {
+        match self {
+            CritDice::Doubled => 2,
+            CritDice::Undoubled => 1,
+        }
+    }
 }

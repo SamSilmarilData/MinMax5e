@@ -1,0 +1,13 @@
+// Wayfarer: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/wayfarer|xphb",
+    reviewed: Some("01fbfcefed3b068900da35fa2dd201643226a9f301179c1127315f4cd9868286"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Wayfarer (p. 185)",
+    )),
+    features: [],
+))

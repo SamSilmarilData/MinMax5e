@@ -1,0 +1,20 @@
+// fixture: synthetic
+// The synthetic twin of R-XPHB-SMITE-CRIT (research 02 §8, E1): whether a crit doubles
+// the smite's slot dice and Test Radiant Strikes' 1d8, as it does the weapon's (#170).
+(
+    id: "R-TST-SMITE-CRIT",
+    question: "Does a crit double the dice of Test Smite and Test Radiant Strikes?",
+    options: [
+        (
+            id: "doubled",
+            reading: "Yes: they are dice of the attack's damage, and a crit doubles every one.",
+        ),
+        (
+            id: "undoubled",
+            reading: "No: they are the feature's own dice, rolled once whatever the attack roll.",
+        ),
+    ],
+    default: "doubled",
+    reasoning: "The smite's damage is dealt as part of the attack, and a crit doubles every damage die of the attack, the weapon's and any other; research 02 recommends this reading.",
+    citations: [(tier: Synthetic, reference: "research 02 §8, E1")],
+)

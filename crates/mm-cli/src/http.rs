@@ -8,8 +8,8 @@
 //! the owner's Mac (#161's amendment); `mm-host`'s native client replaces this at step 8.
 //!
 //! [`Http::corpus_paths`] lists the files a lock pins at that commit, for `mm-cli lock`
-//! with no folder: the class directory from GitHub's contents API, and the fixed
-//! [`CORPUS_FILES`].
+//! with no folder: the class and spell directories from GitHub's contents API, and the
+//! fixed [`CORPUS_FILES`].
 //!
 //! Not tested in CI, which never fetches the Corpus (spec #150); `cargo xtask
 //! corpus-check` runs it locally.
@@ -19,7 +19,7 @@ use std::fmt::Write as _;
 use std::process::Command;
 
 use anyhow::{Context as _, Result, anyhow};
-use mm_import::{CLASS_DIRECTORY, CORPUS_FILES, Fetcher};
+use mm_import::{CLASS_DIRECTORY, CORPUS_FILES, Fetcher, SPELL_DIRECTORY};
 
 /// How long one request may take, in seconds, connection to last byte.
 const TIMEOUT_SECONDS: &str = "120";
@@ -55,27 +55,35 @@ impl Http {
         ]
     }
 
-    /// The paths at this commit that a lock may pin: every file in the class directory,
-    /// and [`CORPUS_FILES`]. `mm_import::Lock::build` keeps those it reads.
+    /// The paths at this commit that a lock may pin: every file in the class and spell
+    /// directories, and [`CORPUS_FILES`]. `mm_import::Lock::build` keeps those it reads.
     ///
     /// # Errors
-    /// If GitHub's contents API does not answer with the directory's listing.
+    /// If GitHub's contents API does not answer with a directory's listing.
     pub fn corpus_paths(&self) -> Result<Vec<String>> {
+        let mut paths = Vec::new();
+        for directory in [CLASS_DIRECTORY, SPELL_DIRECTORY] {
+            paths.extend(self.listing(directory)?);
+        }
+        paths.extend(CORPUS_FILES.map(str::to_owned));
+        Ok(paths)
+    }
+
+    /// The path of every file in `directory` at this commit, from GitHub's contents API.
+    fn listing(&self, directory: &str) -> Result<Vec<String>> {
         let url = format!(
-            "https://api.github.com/repos/{}/contents/{CLASS_DIRECTORY}?ref={}",
+            "https://api.github.com/repos/{}/contents/{directory}?ref={}",
             self.repository, self.commit
         );
         let body = get(&url)
             .map_err(|error| anyhow!(error))
-            .with_context(|| format!("listing {CLASS_DIRECTORY} at {}", self.commit))?;
+            .with_context(|| format!("listing {directory} at {}", self.commit))?;
         let listing: Vec<serde_json::Value> = serde_json::from_slice(&body)
-            .with_context(|| format!("reading GitHub's listing of {CLASS_DIRECTORY}"))?;
-        let mut paths: Vec<String> = listing
+            .with_context(|| format!("reading GitHub's listing of {directory}"))?;
+        Ok(listing
             .iter()
             .filter_map(|entry| entry.get("path")?.as_str().map(str::to_owned))
-            .collect();
-        paths.extend(CORPUS_FILES.map(str::to_owned));
-        Ok(paths)
+            .collect())
     }
 }
 

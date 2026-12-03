@@ -1,0 +1,11 @@
+// Musician: instrument proficiencies, and Heroic Inspiration for allies after a rest.
+// Neither changes the character's own damage, so the Encoding is empty.
+Feat((
+    id: "2024:feat/musician|xphb",
+    reviewed: Some("80f9546eaa62c8aa637e13e1350055c1bea69211ddce7023200a188472187569"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Musician (p. 201)",
+    )),
+    features: [],
+))

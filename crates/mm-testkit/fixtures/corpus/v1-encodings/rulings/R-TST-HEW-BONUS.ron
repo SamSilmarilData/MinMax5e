@@ -1,7 +1,8 @@
 // fixture: synthetic
 // The synthetic disputed Ruling of research 03 §7.2 (Open question 2): the heavy-weapon
 // feat's +PB names hits made as part of the Attack action, and its crit-gated attack is
-// a Bonus Action.
+// a Bonus Action. It is the synthetic twin of the real R-XPHB-HEW-BONUS, on XPHB's Great
+// Weapon Master (`data/rules-2024/rulings/`).
 (
     id: "R-TST-HEW-BONUS",
     question: "Does the heavy-weapon feat's +PB reach its crit-gated Bonus Action attack?",

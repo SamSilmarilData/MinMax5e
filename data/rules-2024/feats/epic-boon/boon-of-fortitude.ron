@@ -1,0 +1,11 @@
+// Boon of Fortitude: more Hit Points and more healing change no damage, so the
+// Encoding is empty.
+Feat((
+    id: "2024:feat/boon-of-fortitude|xphb",
+    reviewed: Some("844bfb02959e2e3fdd574cd4fd35695598e636325a22b49a4c53e7c58a47f4a5"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Epic Boon Feats: Boon of Fortitude (p. 210)",
+    )),
+    features: [],
+))

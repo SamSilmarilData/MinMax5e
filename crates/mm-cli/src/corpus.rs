@@ -255,6 +255,7 @@ fn write_report(out: &mut String, report: &Report) {
             ),
             (dropped.reskins, "reskinned class"),
             (dropped.reskin_subclasses, "subclass of a reskinned class"),
+            (dropped.versioned_bases, "base of a record with versions"),
         ],
     );
     let scope = &report.out_of_scope;
@@ -263,6 +264,7 @@ fn write_report(out: &mut String, report: &Report) {
         "Out of the class scope",
         [(scope.classes, "class"), (scope.subclasses, "subclass")],
     );
+    part(out, "Not in the spell list", [(scope.spells, "spell")]);
     part(out, "Drift, keys not recognised", by_name(&report.drift));
     let _ = writeln!(
         out,

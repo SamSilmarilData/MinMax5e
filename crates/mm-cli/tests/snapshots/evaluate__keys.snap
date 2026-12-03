@@ -4,16 +4,20 @@ expression: keys
 ---
 {
   "crusader-1": Keys(
-    shape_key: "5110c3f9c34f5eb098fba4fb3acb3999",
-    params_fp: "a90680c698e526f8d430585b9c1a8a87",
+    shape_key: "5b17cb4148690cc46d19b8e1902c9ff1",
+    params_fp: "494288af89bcddb19e83dca4fbc3dfb4",
+  ),
+  "crusader-11": Keys(
+    shape_key: "769316ca849df6d173b2db7e32357c59",
+    params_fp: "57065aea28ef83192e7b79b5bcc35a7d",
   ),
   "crusader-5": Keys(
-    shape_key: "05d323a4dd77ef12427219b598300bb4",
-    params_fp: "a1a6ed08ce00a8121bfcf4688a199ef0",
+    shape_key: "09ddb7f1511fa4d0af8b4ac5c8d40e07",
+    params_fp: "e799bdf1a4a1d929ae7df56725dd2cf1",
   ),
   "crusader-5-sideblade": Keys(
-    shape_key: "dda67c0c71900d15768d59f6d13f9542",
-    params_fp: "66a61ac98c8a960b2d622bbfadb30e96",
+    shape_key: "98f3e63b6743866956580e80e4e75857",
+    params_fp: "dfbdc92691c3ac6ba778873be6f59ece",
   ),
   "warrior-1": Keys(
     shape_key: "27f6874e2ec981b55d0f48ff410290f7",

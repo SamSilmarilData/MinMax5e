@@ -5,6 +5,9 @@ expression: report
 crusader-1, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 197 → reduced 93, canonical 197 → reduced 93; peak live slots plain 10 → 7, canonical 10 → 7
 crusader-1, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 197 → reduced 93, canonical 197 → reduced 93; peak live slots plain 11 → 8, canonical 11 → 8
 crusader-1, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 197 → reduced 93, canonical 197 → reduced 93; peak live slots plain 10 → 7, canonical 10 → 7
+crusader-11, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 12990 → reduced 4581, canonical 5238 → reduced 2613; peak live slots plain 165 → 104, canonical 165 → 103
+crusader-11, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 12990 → reduced 4581, canonical 5238 → reduced 2613; peak live slots plain 166 → 105, canonical 166 → 104
+crusader-11, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 12990 → reduced 4581, canonical 5238 → reduced 2613; peak live slots plain 165 → 104, canonical 165 → 103
 crusader-5, Nova to 2 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 4880 → reduced 1455, canonical 3684 → reduced 1312; peak live slots plain 44 → 41, canonical 44 → 47
 crusader-5, Nova to 3 rounds, day of 4×3 rounds, short rests after [2]: nodes plain 4880 → reduced 1455, canonical 3684 → reduced 1312; peak live slots plain 45 → 42, canonical 45 → 48
 crusader-5, Nova to 2 rounds, day of 3×4 rounds, short rests after [1]: nodes plain 4880 → reduced 1455, canonical 3684 → reduced 1312; peak live slots plain 44 → 41, canonical 44 → 47

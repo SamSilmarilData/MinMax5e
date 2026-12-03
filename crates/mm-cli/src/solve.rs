@@ -22,14 +22,15 @@
 //! Reliability Band, its E row across AC 10–25 at the Query's horizon, advantage state and
 //! resistance, its DPR-neutral alternatives (per factor, the other values that give the
 //! same kit, each origin by what it changes), and its Sidegrades: the Builds of its
-//! signature within a tenth of it. A Build shown below the Quality floor, only to fill the
-//! list, says so with its relevance. The last lines say whether the top K by E are proven
-//! optimal, or, if `--budget` cut the Solve short, the Optimality gap; then the S2′ counters
-//! ([`mm_solver::Counters`]), with the Base arrays generated and left after the K-skyband and
-//! the bound slack at the Query's grid point, and the
-//! wall-clock time, which is advisory: no test reads it, and `--format ron` leaves it out
-//! (ADR-0050). `--format ron` prints the result, then the counters as its last field,
-//! `counters`.
+//! signature within a tenth of it. It names the Partial encodings it read, if any, each
+//! with the unmodelled features it has, in the text and in `Exact`'s `partial`. A Build
+//! shown below the Quality floor, only to fill the list, says so with its relevance. The
+//! last lines say whether the top K by E are proven optimal, or, if `--budget` cut the
+//! Solve short, the Optimality gap; then the S2′ counters ([`mm_solver::Counters`]), with
+//! the Base arrays generated and left after the K-skyband and the bound slack at the
+//! Query's grid point, and the wall-clock time, which is advisory: no test reads it, and
+//! `--format ron` leaves it out (ADR-0050). `--format ron` prints the result, then the
+//! counters as its last field, `counters`.
 //!
 //! Without a file, the target comes from the Encounter Baseline at the level, after
 //! `--level` is applied; with one, from the file. `solve` loads the 2024 Ruleset, as
@@ -60,7 +61,7 @@ use mm_solver::{
 };
 use serde::Serialize;
 
-use crate::{Format, load_pack, read_rulings};
+use crate::{Format, load_pack, read_rulings, render_partial};
 
 #[derive(Debug, clap::Args)]
 pub struct SolveArgs {
@@ -449,7 +450,8 @@ fn render_counters(out: &mut String, counters: &Counters) {
     let _ = writeln!(out, "    exact      {} finalists", work.exact);
 }
 
-/// One shown Build: its figures, its choices and the Rulings it read.
+/// One shown Build: its figures, its choices, the Rulings it read and the Partial encodings
+/// its exact tier names.
 fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
     let _ = match &ranked.exact {
         Some(Exact { sd, band, .. }) => writeln!(
@@ -509,20 +511,25 @@ fn render_ranked(out: &mut String, rank: usize, ranked: &Ranked) {
         read.join(", ")
     };
     let _ = writeln!(out, "    Rulings read: {read}");
+    if let Some(exact) = &ranked.exact {
+        render_partial(out, "    ", &exact.partial);
+    }
 }
 
 /// The other values of each factor that give `ranked`'s kit, each origin as its difference
-/// from the shown Build, as [`Entry::alternatives`] gives them; the RON format holds the
-/// rows themselves.
+/// from the shown Build, as [`Entry::alternatives_within`] gives them, at most
+/// [`ORIGINS_LISTED`] origins and a line saying when there are more; the RON format holds
+/// the rows themselves.
 ///
-/// [`Entry::alternatives`]: mm_solver::lattice::Entry::alternatives
+/// [`Entry::alternatives_within`]: mm_solver::lattice::Entry::alternatives_within
 fn render_alternatives(out: &mut String, ranked: &Ranked) {
     let Alternatives {
         class_picks,
         species,
         origins,
         weapons,
-    } = ranked.entry.alternatives();
+        more_origins,
+    } = ranked.entry.alternatives_within(ORIGINS_LISTED);
     let class_picks = class_picks.into_iter().map(|pick| {
         let mut text = pick.class.to_string();
         for subclass in &pick.subclasses {
@@ -535,7 +542,7 @@ fn render_alternatives(out: &mut String, ranked: &Ranked) {
         .chain(origins.iter().map(|o| ("origin", origin_change_text(o))))
         .chain(weapons.iter().map(|w| ("weapon", w.to_string())))
         .collect();
-    if lines.is_empty() {
+    if lines.is_empty() && !more_origins {
         let _ = writeln!(out, "    DPR-neutral alternatives: none");
         return;
     }
@@ -543,7 +550,16 @@ fn render_alternatives(out: &mut String, ranked: &Ranked) {
     for (factor, value) in lines {
         let _ = writeln!(out, "      {factor:<8} {value}");
     }
+    if more_origins {
+        let _ = writeln!(out, "      origin   more than {ORIGINS_LISTED}, not listed");
+    }
 }
+
+/// The most origins a shown Build lists as DPR-neutral alternatives: on real content one
+/// factor class can hold billions (#176). The number is a choice, not a measure: about a
+/// terminal screen of lines per Build, and more than any fixture Query's Build has, so the
+/// goldens list every origin. #176's owner ruling keeps it until the GUI.
+const ORIGINS_LISTED: usize = 32;
 
 /// An origin's difference from the shown Build on one line: its background, its scores,
 /// then each feat taken for one replaced, by their paths.

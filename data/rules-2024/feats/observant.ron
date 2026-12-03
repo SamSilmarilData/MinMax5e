@@ -1,0 +1,12 @@
+// Observant. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is a skill (or Expertise in it) and the Search action as a Bonus
+// Action. No damage. So the Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/observant|xphb",
+    reviewed: Some("239001536f1db982f25c4eeee1d02a38740309dd10805e998a51081c9f7dff9d"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Observant (p. 205)",
+    )),
+    features: [],
+))

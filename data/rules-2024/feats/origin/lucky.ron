@@ -1,0 +1,18 @@
+// Lucky: a pool of Luck Points, one spent for advantage on a d20 Test. Spent on attack
+// rolls they raise damage, but the pool is not modelled, so the Encoding is Partial. Their
+// other use, disadvantage on an attack against the character, changes no damage it deals.
+Feat((
+    id: "2024:feat/lucky|xphb",
+    reviewed: Some("73f823985522cd26b0b96c0f9c7485b10d7f1c83c79e85fd4c676b3fd29c0c6d"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Lucky (p. 201)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Luck Points spent for advantage on attack rolls",
+            reason: "Luck Points are a resource the engine has no kind for",
+        ),
+    ],
+))

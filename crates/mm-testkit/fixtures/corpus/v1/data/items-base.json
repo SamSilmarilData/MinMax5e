@@ -62,6 +62,31 @@
 			"value": 1000
 		},
 		{
+			"name": "Test Staff",
+			"group": [
+				"Arcane Focus"
+			],
+			"source": "TST",
+			"page": 9,
+			"edition": "one",
+			"type": "SCF|TST",
+			"scfType": "arcane",
+			"rarity": "none",
+			"weight": 4,
+			"weaponCategory": "simple",
+			"property": [
+				"V"
+			],
+			"mastery": [
+				"Test Vex|TST"
+			],
+			"dmg1": "1d6",
+			"dmgType": "B",
+			"dmg2": "1d8",
+			"staff": true,
+			"value": 500
+		},
+		{
 			"name": "Test Buckler",
 			"source": "TST",
 			"page": 9,

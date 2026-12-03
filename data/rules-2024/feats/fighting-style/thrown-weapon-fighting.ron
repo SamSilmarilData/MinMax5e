@@ -1,0 +1,32 @@
+// Thrown Weapon Fighting: 2 more damage on a ranged hit with a Thrown weapon. A
+// Ranged weapon with the Thrown property is always thrown; a Melee one the engine never
+// throws, so that half is unmodelled and the Encoding is Partial.
+Feat((
+    id: "2024:feat/thrown-weapon-fighting|xphb",
+    reviewed: Some("60c0ca9d2fee1af2dfb1f4aa132dd8bc87605a17e4e92b8e416f6d55cb67bb48"),
+    features: [
+        (
+            name: "Thrown Weapon Fighting",
+            citation: (
+                tier: Corpus,
+                reference: "XPHB, chapter 5, Fighting Style Feats: Thrown Weapon Fighting (p. 210)",
+            ),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(All([
+                        Fact(RangedWeapon),
+                        Fact(WeaponProperty(Thrown)),
+                    ])),
+                    effect: FlatDamage(2),
+                ),
+            ],
+        ),
+    ],
+    unmodelled: [
+        (
+            feature: "2 more damage when a Melee weapon with the Thrown property is thrown",
+            reason: "the engine attacks with a Melee weapon in hand only, never throws it",
+        ),
+    ],
+))

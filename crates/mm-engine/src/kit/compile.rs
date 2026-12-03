@@ -7,8 +7,16 @@
 //! a step of its own because it is optional, limited or costly) enters the `ShapeKey`;
 //! one read to decide a rider whose numbers fold into a row's damage enters the
 //! `ParamsFp`.
+//!
+//! It also notes the Partial encodings read: each whose unmodelled features the Build has,
+//! with those features, for the Kit Labels, which no fingerprint covers.
 
-use mm_core::effect::{Cost, Fact, Grant, LevelFeature, Op, Pred, Rider, Spellcasting, Stage};
+use std::collections::BTreeMap;
+
+use mm_core::effect::{
+    Cost, CritDice, Fact, Grant, LevelUnmodelled, Op, PartialRead, Pred, Rider, Spellcasting,
+    Stage, SubclassEncoding,
+};
 use mm_core::kind::{self, Kind};
 use mm_core::records::{DiceTerm, WeaponRecord};
 use mm_core::{
@@ -181,18 +189,22 @@ pub fn compile<R: Ruleset>(
         labels: KitLabels {
             rows: row_labels,
             riders: rider_labels,
+            partial: (gained.unmodelled.into_iter())
+                .map(|(id, unmodelled)| PartialRead { id, unmodelled })
+                .collect(),
         },
     })
 }
 
 /// Adds the features each class level of `build` grants to `gained`, its class's and then
-/// its subclass's, and returns the spell slots its spellcasting class gives.
+/// its subclass's, each followed by the features of the spells it grants, and returns the
+/// spell slots its spellcasting class gives.
 fn gain_class_levels<R: Ruleset>(
     pack: &Pack<R>,
     build: &Build,
     gained: &mut Gained,
 ) -> Result<SlotShape, CompileError> {
-    let subclasses = subclass_features(pack, build)?;
+    let subclasses = subclass_encodings(pack, build)?;
     let mut casting: Option<(&ContentId, &Spellcasting)> = None;
     for (index, class_id) in build.levels.iter().enumerate() {
         let class = pack
@@ -203,14 +215,23 @@ fn gain_class_levels<R: Ruleset>(
             .as_ref()
             .ok_or_else(|| CompileError::Unencoded(class_id.clone()))?;
         let class_level = build.class_level(index);
-        let own = subclasses
-            .iter()
+        gained.add_unmodelled(class_id, unmodelled_at(&encoding.unmodelled, class_level));
+        let own: Vec<&SubclassEncoding> = (subclasses.iter())
             .filter(|(class, _)| *class == class_id)
-            .flat_map(|(_, features)| features.iter());
-        for feature in encoding.features.iter().chain(own) {
+            .map(|&(_, subclass)| subclass)
+            .collect();
+        let own_features = own.iter().flat_map(|subclass| subclass.features.iter());
+        for feature in encoding.features.iter().chain(own_features) {
             if usize::from(feature.level) == class_level {
                 gained.add(&feature.name, &feature.riders, &feature.grants)?;
+                for spell in &feature.spells {
+                    gained.add_features_of::<R, kind::Spell>(pack, spell)?;
+                }
             }
+        }
+        for subclass in own {
+            let unmodelled = unmodelled_at(&subclass.unmodelled, class_level);
+            gained.add_unmodelled(&subclass.subclass, unmodelled);
         }
         if let Some(spellcasting) = &encoding.spellcasting {
             match casting {
@@ -233,11 +254,18 @@ fn gain_class_levels<R: Ruleset>(
     })
 }
 
-/// Each subclass of `build`, as its class and its features.
-fn subclass_features<'p, R: Ruleset>(
+/// The features of `unmodelled` gained at class level `level`.
+fn unmodelled_at(unmodelled: &[LevelUnmodelled], level: usize) -> impl Iterator<Item = &str> {
+    (unmodelled.iter())
+        .filter(move |u| usize::from(u.level) == level)
+        .map(|u| u.feature.as_str())
+}
+
+/// Each subclass of `build`, as its class and its encoding.
+fn subclass_encodings<'p, R: Ruleset>(
     pack: &'p Pack<R>,
     build: &Build,
-) -> Result<Vec<(&'p ContentId, &'p [LevelFeature])>, CompileError> {
+) -> Result<Vec<(&'p ContentId, &'p SubclassEncoding)>, CompileError> {
     build
         .subclasses
         .iter()
@@ -256,7 +284,7 @@ fn subclass_features<'p, R: Ruleset>(
                 .encoding
                 .as_ref()
                 .ok_or_else(|| CompileError::Unencoded(id.clone()))?;
-            Ok((class, encoding.features.as_slice()))
+            Ok((class, encoding))
         })
         .collect()
 }
@@ -300,6 +328,7 @@ fn is_stepped(rider: &Rider) -> bool {
         Op::FlatDamage(_)
         | Op::ProficiencyBonusDamage
         | Op::AbilityModifierDamage
+        | Op::DamageDice { .. }
         | Op::SlotDice { .. } => true,
         Op::MinimumDieRoll(_) | Op::BonusActionAttack | Op::AdvantageOnNextAttack => false,
     };
@@ -320,6 +349,7 @@ fn decides_shape(rider: &Rider) -> bool {
         Op::FlatDamage(_)
         | Op::ProficiencyBonusDamage
         | Op::AbilityModifierDamage
+        | Op::DamageDice { .. }
         | Op::MinimumDieRoll(_)
         | Op::SlotDice { .. } => false,
     }
@@ -459,6 +489,8 @@ struct Gained {
     rider_features: Vec<String>,
     attacks_per_action: u8,
     weapon_mastery: bool,
+    /// The unmodelled features gained, by the Content ID of the encoding that declares them.
+    unmodelled: BTreeMap<ContentId, Vec<String>>,
 }
 
 impl Default for Gained {
@@ -468,12 +500,24 @@ impl Default for Gained {
             rider_features: Vec::new(),
             attacks_per_action: 1,
             weapon_mastery: false,
+            unmodelled: BTreeMap::new(),
         }
     }
 }
 
 impl Gained {
-    /// Adds the features of the species, background, feat or mastery property `id`.
+    /// Notes that the Build has `features`, which `id`'s encoding declares unmodelled.
+    fn add_unmodelled<'f>(&mut self, id: &ContentId, features: impl IntoIterator<Item = &'f str>) {
+        let mut features = features.into_iter().map(str::to_owned).peekable();
+        if features.peek().is_some() {
+            self.unmodelled
+                .entry(id.clone())
+                .or_default()
+                .extend(features);
+        }
+    }
+
+    /// Adds the features of the species, background, feat, mastery property or spell `id`.
     fn add_features_of<R: Ruleset, K: FeaturesKind>(
         &mut self,
         pack: &Pack<R>,
@@ -488,6 +532,10 @@ impl Gained {
             .ok_or_else(|| CompileError::Unencoded(id.clone()))?;
         for feature in &encoding.features {
             self.add(&feature.name, &feature.riders, &feature.grants)?;
+        }
+        // A feat taken twice is one Partial encoding read.
+        if !self.unmodelled.contains_key(id) {
+            self.add_unmodelled(id, encoding.unmodelled.iter().map(|u| u.feature.as_str()));
         }
         Ok(())
     }
@@ -523,7 +571,10 @@ impl Gained {
 fn supported(rider: &Rider) -> Result<(), &'static str> {
     let plain = !rider.optional && rider.limit.is_none() && rider.costs.is_empty();
     match rider.effect {
-        Op::FlatDamage(_) | Op::ProficiencyBonusDamage | Op::AbilityModifierDamage => {
+        Op::FlatDamage(_)
+        | Op::ProficiencyBonusDamage
+        | Op::AbilityModifierDamage
+        | Op::DamageDice { .. } => {
             if !rider.costs.is_empty() && !rider.optional {
                 Err("a rider with a cost is the player's choice, so it is optional")
             } else {
@@ -589,6 +640,7 @@ impl Attack<'_> {
     fn holds<R: Ruleset>(&self, pred: &Pred, rulings: &mut Reader<'_, '_, R>) -> bool {
         match pred {
             Pred::Fact(Fact::WeaponProperty(property)) => self.weapon.properties.contains(property),
+            Pred::Fact(Fact::RangedWeapon) => self.weapon.ranged,
             Pred::Fact(Fact::AttackAction) => self.source == AttackSource::AttackAction,
             Pred::Ruling(id, option) => rulings.is(id, option),
             Pred::All(preds) => preds.iter().all(|p| self.holds(p, rulings)),
@@ -599,19 +651,44 @@ impl Attack<'_> {
 
     /// The row's numbers, with `riders` (those whose predicates hold) applied.
     fn params(&self, riders: &[&Rider]) -> RowParams {
-        // The weapon's dice plus the ability modifier on a hit; a crit doubles the dice,
-        // not the flat damage.
+        // The weapon's dice plus the ability modifier on a hit; a crit doubles the weapon's
+        // dice, and each rider's dice as its `CritDice` says (doubled or rolled once), never
+        // the flat damage.
         let mut flat = FlatDamage {
             miss: 0,
             hit: self.ability,
             crit: self.ability,
         };
         let mut minimum_roll = 1;
+        let mut extra = OutcomeDamage {
+            miss: Pmf::point(0),
+            hit: Pmf::point(0),
+            crit: Pmf::point(0),
+        };
         for rider in riders {
             let amount = match rider.effect {
                 Op::FlatDamage(amount) => amount,
                 Op::ProficiencyBonusDamage => self.proficiency,
                 Op::AbilityModifierDamage => self.ability,
+                Op::DamageDice { dice: term, crit } => {
+                    let added = dice_damage(term, crit);
+                    extra = match rider.on {
+                        Stage::AttackMiss => OutcomeDamage {
+                            miss: extra.miss.convolve(&added.miss),
+                            ..extra
+                        },
+                        Stage::AttackHit => OutcomeDamage {
+                            miss: extra.miss,
+                            hit: extra.hit.convolve(&added.hit),
+                            crit: extra.crit.convolve(&added.crit),
+                        },
+                        Stage::AttackCrit => OutcomeDamage {
+                            crit: extra.crit.convolve(&added.crit),
+                            ..extra
+                        },
+                    };
+                    continue;
+                }
                 Op::MinimumDieRoll(roll) => {
                     minimum_roll = minimum_roll.max(roll);
                     continue;
@@ -634,9 +711,9 @@ impl Attack<'_> {
         RowParams {
             to_hit: self.ability + self.proficiency,
             crit_on: 20,
-            miss: Pmf::point(flat.miss),
-            hit: die.sum_of(count).shift(flat.hit),
-            crit: die.sum_of(count * 2).shift(flat.crit),
+            miss: extra.miss.shift(flat.miss),
+            hit: die.sum_of(count).convolve(&extra.hit).shift(flat.hit),
+            crit: die.sum_of(count * 2).convolve(&extra.crit).shift(flat.crit),
         }
     }
     /// The damage a stepped rider adds, at each slot level of the kit's `slot_levels` if
@@ -651,9 +728,11 @@ impl Attack<'_> {
             Op::FlatDamage(amount) => flat(amount),
             Op::ProficiencyBonusDamage => flat(self.proficiency),
             Op::AbilityModifierDamage => flat(self.ability),
+            Op::DamageDice { dice, crit } => dice_damage(dice, crit),
             Op::SlotDice {
                 dice,
                 per_level_above_1,
+                crit,
             } => {
                 let roll = |doubling: u32| {
                     let dice_of = |term: DiceTerm, count: u32| {
@@ -664,7 +743,7 @@ impl Attack<'_> {
                 OutcomeDamage {
                     miss: roll(1),
                     hit: roll(1),
-                    crit: roll(2),
+                    crit: roll(crit.times()),
                 }
             }
             Op::MinimumDieRoll(_) | Op::BonusActionAttack | Op::AdvantageOnNextAttack => {
@@ -688,4 +767,15 @@ struct FlatDamage {
     miss: i32,
     hit: i32,
     crit: i32,
+}
+
+/// What [`Op::DamageDice`] of `term` adds to each outcome: `term` on a miss or a hit, and
+/// on a crit as `crit` says.
+fn dice_damage(term: DiceTerm, crit: CritDice) -> OutcomeDamage {
+    let die = Pmf::die(term.sides);
+    OutcomeDamage {
+        miss: die.sum_of(term.count),
+        hit: die.sum_of(term.count),
+        crit: die.sum_of(term.count * crit.times()),
+    }
 }

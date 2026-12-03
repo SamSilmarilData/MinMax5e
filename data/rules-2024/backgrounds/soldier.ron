@@ -1,0 +1,13 @@
+// Soldier: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/soldier|xphb",
+    reviewed: Some("4111ca9ca392eb7a5b2749c849cae88e76b3441faa7f58f7683b0216532081c8"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Soldier (p. 185)",
+    )),
+    features: [],
+))

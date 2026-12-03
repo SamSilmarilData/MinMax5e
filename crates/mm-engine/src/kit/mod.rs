@@ -11,6 +11,7 @@ mod compile;
 mod params;
 mod shape;
 
+use mm_core::effect::PartialRead;
 use mm_core::{AdvantageState, FpHasher, Resistance, RulingSet};
 
 pub use compile::{CompileError, compile};
@@ -26,14 +27,18 @@ pub struct CombatKit {
     pub labels: KitLabels,
 }
 
-/// What to call the rows and riders of a [`KitShape`] when showing a Turn Plan. Neither
-/// fingerprint covers them: they change no result (ADR-0047 amendment).
+/// What to call the rows and riders of a [`KitShape`] when showing a Turn Plan, and the
+/// Partial encodings to name beside its results. Neither fingerprint covers them: they
+/// change no result (ADR-0047 amendment).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KitLabels {
     /// One per row of the shape: how its attack is made.
     pub rows: Vec<String>,
     /// One per rider of the shape: the feature that grants it.
     pub riders: Vec<String>,
+    /// Each Partial encoding the Build read whose unmodelled features it has, in Content ID
+    /// order.
+    pub partial: Vec<PartialRead>,
 }
 
 impl KitLabels {

@@ -1,0 +1,26 @@
+// fixture: synthetic
+// The level-11 synthetic crusader with the two-handed plainblade and no feat: two 2d6 + 4
+// attacks at +8 (Str 18 gives +4, proficiency bonus +4), each adding 1d8 on a hit (Test
+// Radiant Strikes, after the Paladin's Radiant Strikes, #170), and the smite with four
+// level-1, three level-2 and three level-3 slots.
+Build(
+    species: "2024:species/test-folk|tst",
+    background: "2024:background/test-drillhand|tst",
+    origin_feat: "2024:feat/test-steady|tst",
+    abilities: (str: 18, dex: 10, con: 14, int: 8, wis: 12, cha: 10),
+    levels: [
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+        "2024:class/test-crusader|tst",
+    ],
+    feats: [],
+    loadout: (main_hand: "2024:item/test-plainblade|tst"),
+)

@@ -1,0 +1,13 @@
+// Ritual Caster. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is ritual spells always prepared and one quick ritual a day. None
+// in the spell list (Divine Smite only, spec #152) deals damage. So the Encoding is empty,
+// and its citation is the claim to check.
+Feat((
+    id: "2024:feat/ritual-caster|xphb",
+    reviewed: Some("de48bcc39c285563f5f349633947ec532e8c082543ef4ad26c240a95f04a6b49"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Ritual Caster (p. 206)",
+    )),
+    features: [],
+))

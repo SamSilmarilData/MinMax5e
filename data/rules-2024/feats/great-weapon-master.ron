@@ -1,0 +1,53 @@
+// Great Weapon Master. Its +1 to Str is the record's imported field (ADR-0002's
+// amendment). Heavy Weapon Mastery adds the proficiency bonus to Heavy weapon hits made as
+// part of the Attack action; the feat says the character can, and since it costs nothing
+// it is always taken. Whether that damage reaches Hew's Bonus Action attack is the Ruling
+// R-XPHB-HEW-BONUS (its synthetic twin is R-TST-HEW-BONUS on `test-heavy-hitter`); Heavy
+// and the Attack action are tested first, so only an attack outside the Attack action
+// reads it. Hew follows a crit with a Melee weapon, so it reads `Not(Fact(RangedWeapon))`.
+// Hew after dropping a creature to 0 Hit Points is unmodelled.
+Feat((
+    id: "2024:feat/great-weapon-master|xphb",
+    reviewed: Some("41ef3b1ac5e1754f8c46ce9e2a6453fa508afca557cd48a0290d7ac5c4c507e7"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Great Weapon Master (p. 204)",
+    )),
+    features: [
+        (
+            name: "Heavy Weapon Mastery",
+            citation: (tier: Corpus, reference: "XPHB, chapter 5, General Feats: Great Weapon Master, Heavy Weapon Mastery (p. 204)"),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(All([
+                        Fact(WeaponProperty(Heavy)),
+                        Any([
+                            Fact(AttackAction),
+                            Ruling("R-XPHB-HEW-BONUS", "bonus-action-too"),
+                        ]),
+                    ])),
+                    effect: ProficiencyBonusDamage,
+                ),
+            ],
+        ),
+        (
+            name: "Hew",
+            citation: (tier: Corpus, reference: "XPHB, chapter 5, General Feats: Great Weapon Master, Hew (p. 204)"),
+            riders: [
+                (
+                    on: AttackCrit,
+                    when: Some(Not(Fact(RangedWeapon))),
+                    optional: true,
+                    effect: BonusActionAttack,
+                ),
+            ],
+        ),
+    ],
+    unmodelled: [
+        (
+            feature: "Hew after reducing a creature to 0 Hit Points",
+            reason: "the engine tracks no target Hit Points",
+        ),
+    ],
+))

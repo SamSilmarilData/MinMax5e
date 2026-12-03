@@ -66,6 +66,9 @@ path = "crates/mm-testkit/fixtures/builds/crusader-5.ron"
 path = "crates/mm-testkit/fixtures/builds/crusader-5-sideblade.ron"
 
 [[build]]
+path = "crates/mm-testkit/fixtures/builds/crusader-11.ron"
+
+[[build]]
 path = "crates/mm-testkit/fixtures/builds/warrior-1-sideblade.ron"
 
 [[build]]

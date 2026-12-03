@@ -18,6 +18,7 @@ pub enum Record {
     Feat(FeatRecord),
     MasteryProperty(NamedRecord),
     Weapon(WeaponRecord),
+    Spell(SpellRecord),
 }
 
 impl Record {
@@ -29,6 +30,7 @@ impl Record {
             Record::Background(r) => &r.id,
             Record::Feat(r) => &r.id,
             Record::Weapon(r) => &r.id,
+            Record::Spell(r) => &r.id,
         }
     }
 
@@ -41,6 +43,7 @@ impl Record {
             Record::Background(r) => r.upstream.as_ref(),
             Record::Feat(r) => r.upstream.as_ref(),
             Record::Weapon(r) => r.upstream.as_ref(),
+            Record::Spell(r) => r.upstream.as_ref(),
         }
     }
 }
@@ -166,12 +169,29 @@ pub struct AbilityMinimum {
     pub score: i32,
 }
 
-/// An increase of `amount` to one of `abilities`, chosen when the feat is taken.
+/// The increase a half-feat grants: one of its `alternatives`, chosen when the feat is
+/// taken. Most have one; XPHB's Ability Score Improvement has two (+2 to one ability, or
+/// +1 to each of two).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityIncrease {
+    pub alternatives: Vec<IncreaseAlternative>,
+}
+
+/// An increase of `amount` to each of `count` different abilities among `abilities`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IncreaseAlternative {
     pub abilities: Vec<Ability>,
     pub amount: i32,
+    /// How many different abilities it raises; one unless written.
+    #[serde(default = "one")]
+    pub count: u8,
+}
+
+/// The default [`IncreaseAlternative::count`].
+fn one() -> u8 {
+    1
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,6 +205,10 @@ pub struct WeaponRecord {
     /// The weapon's damage dice; the wielder's ability modifier is added on a hit.
     pub damage: DiceTerm,
     pub properties: Vec<WeaponProperty>,
+    /// Whether it is a Ranged weapon rather than a Melee one. An encoding reads it
+    /// (`Fact::RangedWeapon`); the engine attacks with either in hand, with Strength.
+    #[serde(default)]
+    pub ranged: bool,
     /// The mastery property Weapon Mastery unlocks for it, if it has one.
     #[serde(default)]
     pub mastery_property: Option<ContentId>,
@@ -198,11 +222,29 @@ pub struct DiceTerm {
     pub sides: u32,
 }
 
-/// A weapon property that changes how a weapon is used. Melee Strength weapons only, for now.
+/// A weapon property that changes how a weapon is used, or that an encoding reads. The
+/// engine attacks with every weapon in hand, with Strength, for now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WeaponProperty {
     Heavy,
     /// Light. The extra attack it allows is not modelled yet.
     Light,
     TwoHanded,
+    /// Thrown. Throwing a Melee weapon, a ranged attack, is not modelled yet.
+    Thrown,
+}
+
+/// A spell: its level. What it does in combat is its encoding; a class or subclass
+/// feature grants it by Content ID.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpellRecord {
+    pub id: ContentId,
+    pub name: String,
+    /// The Upstream record it was imported from, if any; `mm-load` says which sources need one.
+    #[serde(default)]
+    pub upstream: Option<UpstreamRecord>,
+    /// Its level: 0 for a cantrip, else the least slot level it is cast with, to 9. Only a
+    /// level-1 spell's encoding may spend a slot (`mm-load`'s module doc says why).
+    pub level: u8,
 }

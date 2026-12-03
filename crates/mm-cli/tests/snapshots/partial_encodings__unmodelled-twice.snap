@@ -1,0 +1,16 @@
+---
+source: crates/mm-cli/tests/partial_encodings.rs
+expression: stderr
+---
+error: the pack has 1 problem(s)
+    Diagnostic severity: error
+
+Error: 2024:subclass/test-warrior/test-tactician|tst declares `Test Gambits: superiority dice spent on maneuvers` unmodelled twice
+    Diagnostic severity: error
+
+Begin snippet for malformed/unmodelled-twice/encodings/test-tactician.ron starting at line 14, column 1
+
+snippet line 14:             level: 7,
+snippet line 15:             feature: "Test Gambits: superiority dice spent on maneuvers",
+    label at line 15, columns 22 to 72: here
+snippet line 16:             reason: "the engine has no resource kind for superiority dice",

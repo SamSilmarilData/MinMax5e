@@ -1,0 +1,40 @@
+// The Oath of Devotion (XPHB, chapter 3, pp. 113-114). Aura of Devotion wards off a
+// condition and Smite of Protection grants cover, so neither changes our damage. Sacred
+// Weapon (p. 113) spends Channel Divinity and adds to attack rolls, and Holy Nimbus
+// (p. 114) deals damage on the enemy's turn: both unmodelled, as are the oath spells
+// (p. 113).
+Subclass((
+    subclass: "2024:subclass/paladin/devotion|xphb",
+    reviewed: Some("08d7bdf20125ff76efe94ae34262b898afee7e7aae5bb09d66e2cddb5015dc21"),
+    features: [
+        (
+            level: 7,
+            name: "Aura of Devotion",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of Devotion, Aura of Devotion (p. 114)"),
+            riders: [],
+        ),
+        (
+            level: 15,
+            name: "Smite of Protection",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of Devotion, Smite of Protection (p. 114)"),
+            riders: [],
+        ),
+    ],
+    unmodelled: [
+        (
+            level: 3,
+            feature: "Oath of Devotion Spells: the oath's spells always prepared",
+            reason: "the turn state casts no spell but a smite rider",
+        ),
+        (
+            level: 3,
+            feature: "Sacred Weapon: Charisma added to attack rolls with one weapon",
+            reason: "no Channel Divinity uses, and no rider adds to the attack roll",
+        ),
+        (
+            level: 20,
+            feature: "Holy Nimbus: Radiant damage to each enemy starting its turn in the aura",
+            reason: "the turn state has no enemy turns, and no once-a-Long-Rest use",
+        ),
+    ],
+))

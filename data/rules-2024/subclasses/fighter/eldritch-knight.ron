@@ -1,0 +1,51 @@
+// The Eldritch Knight. Its spells are outside spec #152's scope (the pack's only spell is
+// Divine Smite), and the turn state casts none as an action or in place of an attack, so
+// Spellcasting and each feature that builds on it is declared unmodelled. Features that
+// change no damage are encoded with no riders.
+Subclass((
+    subclass: "2024:subclass/fighter/eldritch-knight|xphb",
+    reviewed: Some("825a338e8b8f598bad7c538eb41eac683774105fb53457dbf44618046425fbb5"),
+    features: [
+        // Bonding with a weapon and summoning it: no damage.
+        (
+            level: 3,
+            name: "War Bond",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Eldritch Knight: War Bond (p. 98)"),
+            riders: [],
+        ),
+        // A teleport with Action Surge: no damage.
+        (
+            level: 15,
+            name: "Arcane Charge",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Eldritch Knight: Arcane Charge (p. 98)"),
+            riders: [],
+        ),
+    ],
+    // Each cites its section in a comment, as an unmodelled feature has no citation field.
+    unmodelled: [
+        // XPHB, chapter 3, Fighter Subclasses: Eldritch Knight: Spellcasting (p. 96).
+        (
+            level: 3,
+            feature: "Spellcasting: Wizard cantrips and spells, with spell slots",
+            reason: "the turn state casts no spell as an action, and the pack holds no Wizard spell",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Eldritch Knight: War Magic (p. 98).
+        (
+            level: 7,
+            feature: "War Magic: a cantrip in place of one attack of the Attack action",
+            reason: "the turn state cannot replace an attack with a spell",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Eldritch Knight: Eldritch Strike (p. 98).
+        (
+            level: 10,
+            feature: "Eldritch Strike: a weapon hit gives disadvantage on the target's next save against a spell",
+            reason: "no spell with a saving throw is modelled",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Eldritch Knight: Improved War Magic (p. 98).
+        (
+            level: 18,
+            feature: "Improved War Magic: a level 1 or 2 spell in place of two attacks of the Attack action",
+            reason: "the turn state cannot replace an attack with a spell",
+        ),
+    ],
+))

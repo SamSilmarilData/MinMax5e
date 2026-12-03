@@ -1,0 +1,17 @@
+// Dragonborn, Green ancestry: only Breath Weapon changes damage dealt; its resistance,
+// darkvision and, from character level 5, Draconic Flight change no damage dealt.
+Species((
+    id: "2024:species/dragonborn-green|xphb",
+    reviewed: Some("22949a4d0eeadfe7c59b62cfb08f75dd88dd3cdc4ca96bf8e77fd855b4d9da8a"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Dragonborn, Green ancestry (p. 187)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Breath Weapon: an area of damage in place of one attack",
+            reason: "a save-for-half area, a proficiency bonus number of times per Long Rest: the turn state has no saving-throw damage and no area, and the engine no uses regained on a rest",
+        ),
+    ],
+))

@@ -1,0 +1,29 @@
+// fixture: synthetic
+// A Partial encoding: a warrior subclass after the Champion, whose wider crit ranges the
+// engine cannot express (its d20 tables crit on a natural 20 only), so each is declared
+// unmodelled. Its level-3 athletics feature deals no damage, so it is encoded with no
+// riders. A Build with the subclass has the same kit, and the same numbers, as one
+// without it.
+Subclass((
+    subclass: "2024:subclass/test-warrior/test-keen-edge|tst",
+    features: [
+        (
+            level: 3,
+            name: "Test Nimble Athlete",
+            citation: (tier: Synthetic, reference: "#175, after Remarkable Athlete"),
+            riders: [],
+        ),
+    ],
+    unmodelled: [
+        (
+            level: 3,
+            feature: "Test Keen Edge: an attack crits on a 19 or 20",
+            reason: "the d20 tables crit on a natural 20 only",
+        ),
+        (
+            level: 15,
+            feature: "Test Keener Edge: an attack crits on an 18 to 20",
+            reason: "the d20 tables crit on a natural 20 only",
+        ),
+    ],
+))

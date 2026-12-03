@@ -1,0 +1,18 @@
+// Magic Initiate, the Cleric version: its cantrips and level 1 spell would deal damage, but casting them
+// is not modelled, so the Encoding is Partial. Its free cast and its spell swaps go with
+// them.
+Feat((
+    id: "2024:feat/magic-initiate-cleric|xphb",
+    reviewed: Some("32ee2238723b2fcb91d3e88d9dcf8dd7682fdec14e6353dd5c73eeaf095cce02"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Magic Initiate (p. 201)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Two Cleric cantrips and a level 1 Cleric spell",
+            reason: "the turn state has no action that casts a spell in place of attacking, and no spell but Divine Smite is imported",
+        ),
+    ],
+))

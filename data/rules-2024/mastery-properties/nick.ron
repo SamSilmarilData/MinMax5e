@@ -1,0 +1,19 @@
+// Nick: the extra attack the Light property allows can be made within the Attack action
+// rather than with the Bonus Action, once per turn, which frees the Bonus Action. The
+// engine does not model the Light property's extra attack yet, so there is nothing for Nick
+// to move, and the Encoding is Partial.
+MasteryProperty((
+    id: "2024:mastery-property/nick|xphb",
+    reviewed: Some("a83dccf16bc8ce19d2a1bf4ff120689d3b2df68192ace0300b9025af7d67ea08"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 6, Weapons, Mastery Properties: Nick (p. 214)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Nick: the Light property's extra attack made within the Attack action, once per turn",
+            reason: "the Light property's extra attack is not modelled",
+        ),
+    ],
+))

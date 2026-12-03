@@ -1,6 +1,7 @@
 // fixture: synthetic
-// A fighting style after Dueling: a weapon held in one hand deals 2 more damage on a hit.
-// The Loadout holds one weapon, so any weapon that is not Two-Handed qualifies (#98).
+// A fighting style after Dueling: a Melee weapon held in one hand deals 2 more damage on
+// a hit. The Loadout holds one weapon, so any Melee weapon that is not Two-Handed
+// qualifies (#98, #171).
 Feat((
     id: "2024:feat/test-duelist|tst",
     features: [
@@ -10,7 +11,10 @@ Feat((
             riders: [
                 (
                     on: AttackHit,
-                    when: Some(Not(Fact(WeaponProperty(TwoHanded)))),
+                    when: Some(All([
+                        Not(Fact(RangedWeapon)),
+                        Not(Fact(WeaponProperty(TwoHanded))),
+                    ])),
                     effect: FlatDamage(2),
                 ),
             ],

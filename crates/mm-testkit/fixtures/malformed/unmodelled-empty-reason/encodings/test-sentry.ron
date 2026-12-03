@@ -1,0 +1,9 @@
+// fixture: synthetic
+// A feat after Sentinel, whose Reaction attack is declared unmodelled with no reason.
+Feat((
+    id: "2024:feat/test-sentry|tst",
+    features: [],
+    unmodelled: [
+        (feature: "Test Sentry Strike: a Reaction attack when a foe nearby attacks another", reason: ""),
+    ],
+))

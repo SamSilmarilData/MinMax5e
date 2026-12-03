@@ -1,0 +1,27 @@
+// Great Weapon Master's disputed reading (research 02 §1 item 6, research 03 §7.2 and its
+// Open question 2): its extra damage equal to the proficiency bonus is for Heavy weapon
+// hits made as part of the Attack action, and its Hew attack is a Bonus Action. The
+// synthetic twin is `R-TST-HEW-BONUS` on `test-heavy-hitter`, whose Rulings-matrix
+// scenario guards the delta between the options.
+(
+    id: "R-XPHB-HEW-BONUS",
+    question: "Does Great Weapon Master's proficiency-bonus damage reach its Hew attack?",
+    options: [
+        (
+            id: "attack-action-only",
+            reading: "No: Hew's attack is a Bonus Action, not part of the Attack action.",
+        ),
+        (
+            id: "bonus-action-too",
+            reading: "Yes: Hew is the feat's own attack, so the feat's extra damage applies to it.",
+        ),
+    ],
+    default: "attack-action-only",
+    reasoning: "The extra damage names hits made as part of the Attack action, and Hew's attack is a Bonus Action; this reading is also the lower DPR (ADR-0006's conservative default).",
+    citations: [
+        (
+            tier: Corpus,
+            reference: "XPHB, chapter 5, General Feats: Great Weapon Master, Heavy Weapon Mastery and Hew (p. 204)",
+        ),
+    ],
+)

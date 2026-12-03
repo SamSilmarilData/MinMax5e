@@ -1,0 +1,18 @@
+// Archery: a bonus to attack rolls with Ranged weapons. The engine attacks with
+// every weapon in hand, with Strength, and no rider adds to an attack roll, so the
+// Encoding is Partial.
+Feat((
+    id: "2024:feat/archery|xphb",
+    reviewed: Some("0594075e4aadd1bd5bae8c60641876b5b9614b0660f4fc1e78b62b7444d8fad6"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Fighting Style Feats: Archery (p. 209)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "+2 to attack rolls with a Ranged weapon",
+            reason: "the engine makes every attack with Strength, in hand, and no rider adds to an attack roll",
+        ),
+    ],
+))

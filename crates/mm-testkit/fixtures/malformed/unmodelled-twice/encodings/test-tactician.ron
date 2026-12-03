@@ -1,0 +1,19 @@
+// fixture: synthetic
+// A warrior subclass after the Battle Master, whose superiority dice are declared
+// unmodelled twice.
+Subclass((
+    subclass: "2024:subclass/test-warrior/test-tactician|tst",
+    features: [],
+    unmodelled: [
+        (
+            level: 3,
+            feature: "Test Gambits: superiority dice spent on maneuvers",
+            reason: "the engine has no resource kind for superiority dice",
+        ),
+        (
+            level: 7,
+            feature: "Test Gambits: superiority dice spent on maneuvers",
+            reason: "the engine has no resource kind for superiority dice",
+        ),
+    ],
+))

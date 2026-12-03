@@ -15,7 +15,8 @@
 //!    range and roll mode, and carried to one less AC by
 //!    `one_more_to_hit_equals_one_less_ac_bit_for_bit`.
 //! 2. **A crit pays at least a hit.** Every row and rider deals at least as much on a crit
-//!    as on a hit, in E (crits double dice).
+//!    as on a hit, in E: a crit doubles the weapon's dice, and a rider's dice are doubled or
+//!    rolled once as its `CritDice` says, never fewer.
 //! 3. **One Attack-action row.** A kit has exactly one row whose source is the Attack
 //!    action.
 //!
@@ -51,6 +52,10 @@
 //! - **The spell-slot resource** ([`of_slots`]), read from the kit's [`SlotShape`]: the
 //!   spend cap, order and refresh point its `ResourceDecl` gives a kit, with the slots the
 //!   kit has. It declares every kit-wide relation, but outlasts a turn if there are any slots.
+//!
+//! - **Facts** (`mm_core::effect::Fact`) declare nothing of their own. A Fact is fixed
+//!   when the Build compiles, so it only decides which rows trigger a rider, and those
+//!   rows and riders declare theirs.
 //!
 //! A kit-wide relation runs on a kit only if every row, every rider some row triggers and
 //! the slots declare it ([`of_kit`]): a rider no row triggers is never applied. One about a

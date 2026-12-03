@@ -1,0 +1,37 @@
+// fixture: synthetic
+// Ranged weapons and a fighting style that reads them, kept out of `pack/` so the fixture
+// search space and its goldens stay as they are: load this directory beside `pack/`.
+[
+    // After Thrown Weapon Fighting: a fighting style for a Ranged weapon that is thrown.
+    Feat((
+        id: "2024:feat/test-thrown-style|tst",
+        name: "Test Thrown Style",
+        category: Some(FightingStyle),
+    )),
+    // After the Hand Crossbow: a Light Ranged weapon held in one hand, which Dueling's
+    // mirror must not reach, as it reads a Melee weapon.
+    Weapon((
+        id: "2024:item/test-handbow|tst",
+        name: "Test Handbow",
+        damage: (count: 1, sides: 6),
+        properties: [Light],
+        ranged: true,
+    )),
+    // After the Longbow: a Two-Handed Ranged weapon, which Great Weapon Fighting's mirror
+    // must not reach, as it reads a Melee weapon.
+    Weapon((
+        id: "2024:item/test-greatbow|tst",
+        name: "Test Greatbow",
+        damage: (count: 1, sides: 8),
+        properties: [Heavy, TwoHanded],
+        ranged: true,
+    )),
+    // After the Dart: a Ranged weapon with the Thrown property.
+    Weapon((
+        id: "2024:item/test-darts|tst",
+        name: "Test Darts",
+        damage: (count: 1, sides: 4),
+        properties: [Thrown],
+        ranged: true,
+    )),
+]

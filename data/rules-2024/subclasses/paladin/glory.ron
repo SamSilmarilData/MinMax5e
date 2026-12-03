@@ -1,0 +1,46 @@
+// The Oath of Glory (XPHB, chapter 3, pp. 114-115). Inspiring Smite hands out Temporary
+// Hit Points, Peerless Athlete helps checks and jumps, and Aura of Alacrity adds Speed,
+// so none changes our damage. Glorious Defense (p. 115) attacks as a Reaction and Living
+// Legend (p. 115) can turn a miss into a hit: both unmodelled, as are the oath spells
+// (p. 115).
+Subclass((
+    subclass: "2024:subclass/paladin/glory|xphb",
+    reviewed: Some("0bd5c993aee1e7790b5f0a2d27c4f5ec9fbf38b200b25a5a01904b99ee15ede9"),
+    features: [
+        (
+            level: 3,
+            name: "Inspiring Smite",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of Glory, Inspiring Smite (p. 115)"),
+            riders: [],
+        ),
+        (
+            level: 3,
+            name: "Peerless Athlete",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of Glory, Peerless Athlete (p. 115)"),
+            riders: [],
+        ),
+        (
+            level: 7,
+            name: "Aura of Alacrity",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of Glory, Aura of Alacrity (p. 115)"),
+            riders: [],
+        ),
+    ],
+    unmodelled: [
+        (
+            level: 3,
+            feature: "Oath of Glory Spells: the oath's spells always prepared",
+            reason: "the turn state casts no spell but a smite rider",
+        ),
+        (
+            level: 15,
+            feature: "Glorious Defense: a weapon attack as a Reaction when an attack misses",
+            reason: "the turn state has no Reactions",
+        ),
+        (
+            level: 20,
+            feature: "Living Legend: once a turn, a missed weapon attack hits instead",
+            reason: "no rider turns a miss into a hit, and no once-a-Long-Rest use",
+        ),
+    ],
+))

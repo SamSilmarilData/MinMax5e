@@ -1,0 +1,7 @@
+// fixture: synthetic
+[
+    Feat((
+        id: "2024:feat/test-sentry|tst",
+        name: "Test Sentry",
+    )),
+]

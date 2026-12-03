@@ -1,0 +1,13 @@
+// Scribe: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/scribe|xphb",
+    reviewed: Some("83390cf2510395241c5c94dc8ba0c903f04b832e46d91af1ebe76e214060979e"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Scribe (p. 184)",
+    )),
+    features: [],
+))

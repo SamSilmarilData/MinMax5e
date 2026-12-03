@@ -1,0 +1,11 @@
+// Protection: a Reaction that imposes disadvantage on attacks against an ally changes
+// no damage the character deals, so the Encoding is empty.
+Feat((
+    id: "2024:feat/protection|xphb",
+    reviewed: Some("d8c9b455a79c49ed5c92aa19fcd8c6e91ff3a3d074e58f25c7f5c330955ab69b"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Fighting Style Feats: Protection (p. 209)",
+    )),
+    features: [],
+))

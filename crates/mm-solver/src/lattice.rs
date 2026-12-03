@@ -13,8 +13,9 @@
 //! - **class plus subclass**: the riders and grants each class level gains, in compile's
 //!   order, the slot table row at the level, and the feat slots up to it;
 //! - **species**: its features' riders and grants;
-//! - **Loadout**: the weapon's dice and properties, and its mastery property's riders and
-//!   grants, the one mastery pick a Loadout of one weapon has;
+//! - **Loadout**: the weapon's dice and properties, whether it is a Ranged weapon, and its
+//!   mastery property's riders and grants, the one mastery pick a Loadout of one weapon
+//!   has;
 //! - **origin and feats** (the `origin` module): the background's and Origin feat's
 //!   riders and grants, the Origin feat itself if a feat slot could take it again, the
 //!   feats' riders and grants in the Build's feat order (compile's), and the Str modifier.
@@ -32,10 +33,14 @@
 //! the background's increases give the scores before any feat (projected exactly, Str
 //! parity included); then the class's feat slots are filled in order, where legality (a
 //! slot's categories, a prerequisite at its slot's level and the scores so far, no retaking
-//! a non-repeatable feat) first meets the scores. Its result is then joined with the class,
+//! a non-repeatable feat) first meets the scores. It is walked one slot at a time, with the
+//! scores clamped to what the slots to come read and feats grouped by kind, and gives each
+//! factor class's least member alone; the rest are listed on demand, for the entries a
+//! result shows (the `origin` module doc, #176). Its result is then joined with the class,
 //! species and Loadout classes, keeping the rows whose classes together name every
-//! required Content ID. Each row's least Build is compiled, and rows with the same
-//! `ShapeKey` and `ParamsFp` are one entry.
+//! required Content ID; a row refers to its origin class rather than copying its members
+//! ([`Origins`]). Each row's least Build is compiled, and rows with the same `ShapeKey` and
+//! `ParamsFp` are one entry.
 //!
 //! # The skyline
 //!
@@ -66,7 +71,7 @@
 //! without) is not pruned: two such dominators can share a kit, or tie the row they
 //! dominate, so K of them do not keep a row out of the top K.
 
-use std::collections::{BTreeMap, btree_map};
+use std::collections::{BTreeMap, BTreeSet, btree_map};
 
 use mm_core::{Ability, Build, ContentId, Fp, Loadout, Ruleset};
 use mm_load::Pack;
@@ -75,7 +80,7 @@ use serde::{Deserialize, Serialize};
 pub use crate::factor::ClassPick;
 use crate::factor::{Projector, Required};
 use crate::job::{Options, SolveError};
-pub use crate::origin::OriginAndFeats;
+pub use crate::origin::{OriginAndFeats, Origins};
 
 /// The kit lattice of a Query: each distinct kit once, in canonical Build order, and what
 /// building it counted.
@@ -137,30 +142,35 @@ pub struct Entry {
 pub struct FactorClasses {
     pub class_picks: Vec<ClassPick>,
     pub species: Vec<ContentId>,
-    pub origins: Vec<OriginAndFeats>,
+    pub origins: Origins,
     pub weapons: Vec<ContentId>,
 }
 
 impl FactorClasses {
-    /// Every Build of the row at character level `level`: each member of each class.
+    /// Every Build of the row at character level `level`: each member of each class. The
+    /// Builds are gathered before the first is returned, since a joined origin class is
+    /// rebuilt in one pass ([`Origins`]).
     pub fn builds(&self, level: usize) -> impl Iterator<Item = Build> + '_ {
-        self.species.iter().flat_map(move |species| {
-            self.origins.iter().flat_map(move |origin| {
-                self.class_picks.iter().flat_map(move |class| {
-                    self.weapons
-                        .iter()
-                        .map(move |weapon| assemble(species, origin, class, weapon, level))
-                })
-            })
-        })
+        let origins = self.origins.members();
+        let mut builds = Vec::new();
+        for species in &self.species {
+            for origin in &origins {
+                for class in &self.class_picks {
+                    for weapon in &self.weapons {
+                        builds.push(assemble(species, origin, class, weapon, level));
+                    }
+                }
+            }
+        }
+        builds.into_iter()
     }
 
     /// The row's least Build. Each class's members are sorted, and an
-    /// [`OriginAndFeats`] orders as its fields do in a Build, so the first of each makes it.
+    /// [`OriginAndFeats`] orders as its fields do in a Build, so the least of each makes it.
     fn least(&self, level: usize) -> Option<Build> {
         Some(assemble(
             self.species.first()?,
-            self.origins.first()?,
+            self.origins.least(),
             self.class_picks.first()?,
             self.weapons.first()?,
             level,
@@ -178,6 +188,9 @@ pub struct Alternatives {
     pub species: Vec<ContentId>,
     pub origins: Vec<OriginChange>,
     pub weapons: Vec<ContentId>,
+    /// Whether origins were left out of `origins`: never from [`Entry::alternatives`], and
+    /// from [`Entry::alternatives_within`] when the rows hold more than it lists.
+    pub more_origins: bool,
 }
 
 /// An origin-and-feats value as its difference from the canonical Build's.
@@ -243,9 +256,22 @@ fn push_new<T: PartialEq>(list: &mut Vec<T>, value: T) {
 impl Entry {
     /// The DPR-neutral alternatives of its canonical Build ([`Alternatives`]).
     pub fn alternatives(&self) -> Alternatives {
+        self.alternatives_within(usize::MAX)
+    }
+
+    /// The DPR-neutral alternatives of its canonical Build, as [`alternatives`] gives them,
+    /// but with at most `most` origins: a row whose origin class has more than `most + 1`
+    /// members lists none of them, and [`Alternatives::more_origins`] says whether any
+    /// origin was left out. On real content one class can hold billions (#176).
+    ///
+    /// [`alternatives`]: Self::alternatives
+    pub fn alternatives_within(&self, most: usize) -> Alternatives {
         let build = &self.canonical;
         let (class, origin) = (ClassPick::of(build), OriginAndFeats::of(build));
         let mut alternatives = Alternatives::default();
+        // A class's least member is in no other class, so it names the class: a class
+        // listed from another row adds nothing.
+        let mut listed: BTreeSet<&OriginAndFeats> = BTreeSet::new();
         for row in &self.rows {
             for pick in row
                 .class_picks
@@ -257,11 +283,23 @@ impl Entry {
             for species in row.species.iter().filter(|&s| *s != build.species) {
                 push_new(&mut alternatives.species, species.clone());
             }
-            for other in row.origins.iter().filter(|&o| *o != origin) {
-                push_new(
-                    &mut alternatives.origins,
-                    OriginChange::between(&origin, other),
-                );
+            if listed.insert(row.origins.least()) {
+                match row.origins.members_within(most.saturating_add(1)) {
+                    None => alternatives.more_origins = true,
+                    Some(members) => {
+                        for other in members.iter().filter(|&o| *o != origin) {
+                            let change = OriginChange::between(&origin, other);
+                            if alternatives.origins.contains(&change) {
+                                continue;
+                            }
+                            if alternatives.origins.len() < most {
+                                alternatives.origins.push(change);
+                            } else {
+                                alternatives.more_origins = true;
+                            }
+                        }
+                    }
+                }
             }
             for weapon in (row.weapons.iter()).filter(|&w| *w != build.loadout.main_hand) {
                 push_new(&mut alternatives.weapons, weapon.clone());
@@ -283,7 +321,8 @@ impl Entry {
             rows: vec![FactorClasses {
                 class_picks: ClassPick::of(build).into_iter().collect(),
                 species: vec![build.species.clone()],
-                origins: vec![OriginAndFeats::of(build)],
+                origins: Origins::listed(vec![OriginAndFeats::of(build)])
+                    .unwrap_or_else(|| unreachable!("a list of one")),
                 weapons: vec![build.loadout.main_hand.clone()],
             }],
         }
@@ -364,13 +403,14 @@ pub fn lattice<R: Ruleset>(
             btree_map::Entry::Occupied(found) => found.into_mut(),
             btree_map::Entry::Vacant(slot) => {
                 let slots = projector.slot_list(class_key.slots).to_vec();
-                let (table, skyline_dropped) =
+                let (table, join, skyline_dropped) =
                     crate::origin::origins(pack, &mut projector, &slots, &arrays, k);
                 dropped += skyline_dropped;
-                slot.insert(table)
+                slot.insert((table, join))
             }
         };
-        for (origin_key, origin_members) in &*origins {
+        let (table, join) = &*origins;
+        for (origin_key, least) in table {
             for (species_key, species_members) in &species {
                 for (weapon_key, weapon_members) in &weapons {
                     let required = [
@@ -385,7 +425,7 @@ pub fn lattice<R: Ruleset>(
                     let row = FactorClasses {
                         class_picks: class_members.iter().cloned().collect(),
                         species: species_members.iter().cloned().collect(),
-                        origins: origin_members.iter().cloned().collect(),
+                        origins: Origins::joined(least.clone(), join.clone(), origin_key.clone()),
                         weapons: weapon_members.iter().cloned().collect(),
                     };
                     add(&mut kits, pack, options, row, level)?;

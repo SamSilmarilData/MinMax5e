@@ -15,8 +15,12 @@
 //! - `background`: the abilities its `ability` choices name, and the Origin feat in `feats`.
 //! - `feat`: `category`, `prerequisite`'s levels and ability scores (other prerequisites,
 //!   such as a feature, are not modelled), `ability`'s increase, `repeatable`.
-//! - `baseitem` with `weapon: true`: `dmg1`, the Heavy, Light and Two-Handed properties
-//!   (the others are not modelled yet, `mm_core::records::WeaponProperty`), `mastery`.
+//! - `baseitem` with `weapon: true` or a `weaponCategory` (two XPHB staffs have only the
+//!   category): `dmg1`, the Heavy, Light, Two-Handed and Thrown properties (the others are
+//!   not modelled yet, `mm_core::records::WeaponProperty`), `type` (a Ranged weapon's is
+//!   `R`), `mastery`.
+//! - `spell`: `level`. Its casting time, components and damage are what its encoding
+//!   states, reviewed against the record's hash (ADR-0002's amendment, ADR-0031).
 //!
 //! It runs on the records the `select` module kept, the 2024 ones and the Legacy-compatible
 //! 2014 ones, and gives each a `2024:` Content ID. A subclass belongs to the kept class
@@ -27,11 +31,13 @@
 
 use std::collections::BTreeSet;
 
-use mm_core::kind::{Background, Class, Feat, Item, Kind, MasteryProperty, Species, Subclass};
+use mm_core::kind::{
+    Background, Class, Feat, Item, Kind, MasteryProperty, Species, Spell, Subclass,
+};
 use mm_core::records::{
     AbilityIncrease, AbilityMinimum, BackgroundRecord, ClassRecord, DiceTerm, FeatCategory,
-    FeatRecord, FeatSlot, NamedRecord, Prerequisite, Record, SubclassRecord, WeaponProperty,
-    WeaponRecord,
+    FeatRecord, FeatSlot, IncreaseAlternative, NamedRecord, Prerequisite, Record, SpellRecord,
+    SubclassRecord, WeaponProperty, WeaponRecord,
 };
 use mm_core::{Ability, ContentId, UpstreamKey, UpstreamRecord};
 use serde_json::{Map, Value};
@@ -53,11 +59,17 @@ pub struct Gathered {
     pub(crate) feat: Vec<Value>,
     pub(crate) baseitem: Vec<Value>,
     pub(crate) item_mastery: Vec<Value>,
+    pub(crate) spell: Vec<Value>,
+    /// How many bases of records with `_versions` were left out.
+    pub(crate) versioned_bases: usize,
 }
 
 impl Gathered {
     /// Adds a Corpus file's records, each of a source `rulesets` lists with its `_versions`
-    /// resolved (the `versions` module). A record of an unlisted source is added as it is,
+    /// resolved (the `versions` module) into its versions alone: its base, a species with
+    /// no lineage chosen or Magic Initiate with no spell list, is no choice of its own, as
+    /// a character chooses a version (the owner's ruling on #171), so it is left out and
+    /// counted. A record of an unlisted source is added as it is,
     /// to be counted as ignored: its versions may build on a `_copy`, which is not
     /// resolved. Keys the import does not read, such as `_meta`, the fixtures' `_fixture`
     /// marker or `itemProperty`, are skipped.
@@ -69,6 +81,7 @@ impl Gathered {
         file: Map<String, Value>,
         rulesets: &Rulesets,
     ) -> Result<(), ImportError> {
+        let mut bases = 0;
         for (key, value) in file {
             let Value::Array(records) = value else {
                 continue;
@@ -77,18 +90,24 @@ impl Gathered {
                 for record in records {
                     let source = record.get("source").and_then(Value::as_str);
                     if source.and_then(|s| rulesets.ruleset(s)).is_some() {
-                        list.extend(versions::resolve(record)?);
+                        let mut resolved = versions::resolve(record)?;
+                        if resolved.len() > 1 {
+                            resolved.remove(0);
+                            bases += 1;
+                        }
+                        list.extend(resolved);
                     } else {
                         list.push(record);
                     }
                 }
             }
         }
+        self.versioned_bases += bases;
         Ok(())
     }
 
     /// Each list, with the 5e.tools key its records are gathered from.
-    pub(crate) fn lists_mut(&mut self) -> [(&'static str, &mut Vec<Value>); 9] {
+    pub(crate) fn lists_mut(&mut self) -> [(&'static str, &mut Vec<Value>); 10] {
         [
             ("class", &mut self.class),
             ("subclass", &mut self.subclass),
@@ -99,6 +118,7 @@ impl Gathered {
             ("feat", &mut self.feat),
             ("baseitem", &mut self.baseitem),
             ("itemMastery", &mut self.item_mastery),
+            ("spell", &mut self.spell),
         ]
     }
 
@@ -130,9 +150,9 @@ impl Gathered {
         kind(each(&self.item_mastery, |r| {
             Ok(Record::MasteryProperty(r.named::<MasteryProperty>()?))
         })?);
-        let weapons = (self.baseitem.iter())
-            .filter(|r| r.get("weapon").and_then(Value::as_bool) == Some(true));
+        let weapons = (self.baseitem.iter()).filter(|r| is_weapon(r));
         kind(each(weapons, |r| cx.weapon(r))?);
+        kind(each(&self.spell, Upstream::spell)?);
         Ok(records)
     }
 }
@@ -280,6 +300,20 @@ impl Upstream<'_> {
             repeatable: self.get("repeatable").and_then(Value::as_bool) == Some(true),
         }))
     }
+
+    fn spell(&self) -> Result<Record, ImportError> {
+        let name = self.str("name")?;
+        let level = (self.get("level").and_then(Value::as_u64))
+            .and_then(|level| u8::try_from(level).ok())
+            .filter(|level| *level <= 9)
+            .ok_or_else(|| self.error("has no `level` from 0 to 9"))?;
+        Ok(Record::Spell(SpellRecord {
+            id: self.id::<Spell>(&[name], self.str("source")?)?,
+            name: name.to_owned(),
+            upstream: self.upstream_record(&[])?,
+            level,
+        }))
+    }
 }
 
 struct Deriver<'a> {
@@ -386,6 +420,7 @@ impl Deriver<'_> {
                 Some("H") => Some(WeaponProperty::Heavy),
                 Some("L") => Some(WeaponProperty::Light),
                 Some("2H") => Some(WeaponProperty::TwoHanded),
+                Some("T") => Some(WeaponProperty::Thrown),
                 _ => None,
             })
             .collect();
@@ -406,6 +441,7 @@ impl Deriver<'_> {
             upstream: upstream.upstream_record(&[])?,
             damage,
             properties,
+            ranged: upstream.str("type")?.split('|').next() == Some("R"),
             mastery_property,
         }))
     }
@@ -477,6 +513,13 @@ fn field_is(json: &Value, field: &str, expected: &str) -> bool {
     json.get(field)
         .and_then(Value::as_str)
         .is_some_and(|v| v.eq_ignore_ascii_case(expected))
+}
+
+/// Whether a base item is a weapon: flagged `weapon`, or carrying a weapon category, as
+/// XPHB's two staffs do without the flag (#168).
+fn is_weapon(item: &Value) -> bool {
+    item.get("weapon").and_then(Value::as_bool) == Some(true)
+        || item.get("weaponCategory").is_some()
 }
 
 fn array(value: Option<&Value>) -> &[Value] {
@@ -574,37 +617,47 @@ fn prerequisite(upstream: &Upstream<'_>) -> Result<Prerequisite, ImportError> {
     Ok(Prerequisite { level, ability })
 }
 
-/// `ability`: one increase, fixed (`{str: 1}`) or chosen (`{choose: {from: [...],
-/// amount}}`, amount 1 by default). Of several alternatives, as XPHB's Ability Score
-/// Improvement offers (+2 to one, or +1 to each of two), the first is taken:
-/// [`AbilityIncrease`] holds one, so the others are not modelled yet (#161's amendment).
+/// `ability`: the increase's alternatives, each fixed (`{str: 1}`) or chosen (`{choose:
+/// {from: [...], amount, count}}`, amount and count 1 by default), as XPHB's Ability Score
+/// Improvement offers +2 to one ability or +1 to each of two.
 fn ability_increase(upstream: &Upstream<'_>) -> Result<Option<AbilityIncrease>, ImportError> {
-    let Some(increase) = array(upstream.get("ability")).first() else {
-        return Ok(None);
-    };
-    let (abilities, amount) = if let Some(choose) = increase.get("choose") {
+    let alternatives = (array(upstream.get("ability")).iter())
+        .map(|alternative| increase_alternative(upstream, alternative))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((!alternatives.is_empty()).then_some(AbilityIncrease { alternatives }))
+}
+
+/// One alternative of an `ability` list.
+fn increase_alternative(
+    upstream: &Upstream<'_>,
+    increase: &Value,
+) -> Result<IncreaseAlternative, ImportError> {
+    let (abilities, amount, count) = if let Some(choose) = increase.get("choose") {
         let abilities = (array(choose.get("from")).iter())
             .filter_map(Value::as_str)
             .map(|code| ability(code).ok_or_else(|| upstream.error(format!("increases `{code}`"))))
             .collect::<Result<Vec<_>, _>>()?;
-        (
-            abilities,
-            choose.get("amount").and_then(Value::as_i64).unwrap_or(1),
-        )
+        let number = |key: &str| choose.get(key).and_then(Value::as_i64).unwrap_or(1);
+        (abilities, number("amount"), number("count"))
     } else {
         let fixed: Vec<(Ability, i64)> = (increase.as_object().into_iter().flatten())
             .filter_map(|(code, amount)| Some((ability(code)?, amount.as_i64()?)))
             .collect();
         match fixed.as_slice() {
-            [(ability, amount)] => (vec![*ability], *amount),
+            [(ability, amount)] => (vec![*ability], *amount, 1),
             _ => return Err(upstream.error("has a fixed increase to other than one ability")),
         }
     };
-    Ok(Some(AbilityIncrease {
+    let count = u8::try_from(count)
+        .ok()
+        .filter(|&count| count >= 1 && usize::from(count) <= abilities.len())
+        .ok_or_else(|| upstream.error("chooses more abilities to increase than it lists"))?;
+    Ok(IncreaseAlternative {
         abilities,
         amount: i32::try_from(amount)
             .map_err(|_| upstream.error("has an out-of-range ability increase"))?,
-    }))
+        count,
+    })
 }
 
 #[cfg(test)]
@@ -642,5 +695,35 @@ mod tests {
         gathered.add(file("TSTX"), &rulesets).unwrap();
         assert_eq!(gathered.race, [record("TSTX")]);
         assert!(gathered.add(file("TST"), &rulesets).is_err());
+    }
+
+    #[test]
+    fn a_weapon_is_ranged_by_its_type_and_keeps_the_thrown_property() {
+        // After the Dart and the Javelin: a Ranged and a Melee weapon, both Thrown.
+        let weapon = |name: &str, kind: &str| {
+            serde_json::json!({
+                "name": name, "source": "TST", "type": kind, "weapon": true,
+                "dmg1": "1d4", "property": ["F|TST", "T|TST"],
+            })
+        };
+        let gathered = Gathered {
+            baseitem: vec![weapon("Test Darts", "R|TST"), weapon("Test Javelin", "M")],
+            ..Gathered::default()
+        };
+        let weapons: Vec<(String, bool, Vec<WeaponProperty>)> = (gathered.derive().unwrap())
+            .into_iter()
+            .map(|record| match record {
+                Record::Weapon(w) => (w.name, w.ranged, w.properties),
+                other => panic!("not a weapon: {other:?}"),
+            })
+            .collect();
+        let thrown = vec![WeaponProperty::Thrown];
+        assert_eq!(
+            weapons,
+            [
+                ("Test Darts".to_owned(), true, thrown.clone()),
+                ("Test Javelin".to_owned(), false, thrown),
+            ]
+        );
     }
 }

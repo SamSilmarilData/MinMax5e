@@ -1,0 +1,12 @@
+// Telepathic. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is telepathic speech and Detect Thoughts. No damage. So the
+// Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/telepathic|xphb",
+    reviewed: Some("47645207e9bddc5dc0c31ef8306fffbea0cc4c84e2a8498f27ceb89e499746f9"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Telepathic (p. 208)",
+    )),
+    features: [],
+))

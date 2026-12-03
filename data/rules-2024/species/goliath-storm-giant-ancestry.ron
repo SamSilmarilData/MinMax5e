@@ -1,0 +1,17 @@
+// Goliath, Storm Giant ancestry: its boon deals damage as a Reaction when the character
+// is damaged, a proficiency bonus number of times per Long Rest.
+Species((
+    id: "2024:species/goliath-storm-giant-ancestry|xphb",
+    reviewed: Some("05b03cc550661aaead5a4ad573837e21591d85c04ae91fd977bf47b61efe9a13"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Goliath, Storm Giant ancestry (p. 192)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Storm's Thunder: 1d8 Thunder damage as a Reaction",
+            reason: "a proficiency bonus number of times per Long Rest: the turn state has no Reaction, and models no attack made against the character, and the engine no uses regained on a rest",
+        ),
+    ],
+))

@@ -9,6 +9,7 @@ expression: ron
     target_hp: 95,
     rulings: {
         "R-TST-HEW-BONUS": "attack-action-only",
+        "R-TST-SMITE-CRIT": "doubled",
     },
     nova: Some((
         rounds: 2,

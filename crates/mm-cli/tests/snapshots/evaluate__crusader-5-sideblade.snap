@@ -7,7 +7,9 @@ expression: ron
     params_fp: "[params_fp]",
     target_ac: 15,
     target_hp: 95,
-    rulings: {},
+    rulings: {
+        "R-TST-SMITE-CRIT": "doubled",
+    },
     nova: Some((
         rounds: 2,
         encounters: 1,

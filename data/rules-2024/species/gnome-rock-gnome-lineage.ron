@@ -1,0 +1,11 @@
+// Gnome, Rock Gnome lineage: Mending, Prestidigitation and its clockwork devices change
+// no damage dealt, nor do the base traits. So the Encoding is empty.
+Species((
+    id: "2024:species/gnome-rock-gnome-lineage|xphb",
+    reviewed: Some("1a96e4faf7ed88aa25eb361fcadf536feb34530e384b017408fc8038a23374d3"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Gnome, Rock Gnome lineage (p. 191)",
+    )),
+    features: [],
+))

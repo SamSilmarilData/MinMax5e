@@ -1,0 +1,16 @@
+---
+source: crates/mm-cli/tests/partial_encodings.rs
+expression: stderr
+---
+error: the pack has 1 problem(s)
+    Diagnostic severity: error
+
+Error: 2024:feat/test-sentry|tst declares `Test Sentry Strike: a Reaction attack when a foe nearby attacks another` unmodelled without a reason
+    Diagnostic severity: error
+
+Begin snippet for malformed/unmodelled-empty-reason/encodings/test-sentry.ron starting at line 6, column 1
+
+snippet line 6:     unmodelled: [
+snippet line 7:         (feature: "Test Sentry Strike: a Reaction attack when a foe nearby attacks another", reason: ""),
+    label at line 7, columns 102 to 103: here
+snippet line 8:     ],

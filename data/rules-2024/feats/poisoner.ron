@@ -1,0 +1,22 @@
+// Poisoner. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Brewing doses takes time and gold outside combat. What it adds to damage the
+// engine cannot express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/poisoner|xphb",
+    reviewed: Some("aee7df51a2c66dc3a8bb03eec6d9d01de80b0ea7afc562879de979ac53f9feca"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Poisoner (p. 206)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Potent Poison: Poison damage ignores resistance to it",
+            reason: "the engine has no damage types or resistance",
+        ),
+        (
+            feature: "Brew Poison: a dose applied as a Bonus Action deals 2d8 Poison on a failed Constitution save",
+            reason: "the engine has no saving throws, and doses are a resource kind it lacks",
+        ),
+    ],
+))

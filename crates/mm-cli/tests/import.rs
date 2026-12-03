@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::{stderr_of_failure, stdout_of};
+use mm_core::ContentId;
 use mm_core::records::Record;
 use mm_testkit::fixtures;
 use scratch::{RULESETS, Scratch, pack_dir, path_str};
@@ -116,11 +117,12 @@ fn the_imported_records_are_the_fixture_packs_each_with_its_upstream_record() {
         (imported.drain(..)).partition(|r| fixture_ids.contains(r.id().as_str()));
     let beyond: Vec<&str> = beyond.iter().map(|r| r.id().as_str()).collect();
     let mut expected: Vec<&str> = VERSIONS.iter().map(|(id, _)| *id).collect();
-    expected.push(INITIATE);
+    expected.extend([INITIATE, ABILITY_BOOST, STAFF]);
     expected.sort_unstable();
     assert_eq!(
         beyond, expected,
-        "only `_versions`' records and the background naming one go beyond the fixture pack"
+        "only `_versions`' records, the background naming one, the feat with two \
+         increases and the staff go beyond the fixture pack"
     );
     let keys: Vec<String> = (imported.iter())
         .map(|r| r.upstream().expect("an Upstream record").key.to_string())
@@ -136,6 +138,7 @@ fn the_imported_records_are_the_fixture_packs_each_with_its_upstream_record() {
             Record::Background(r) => r.upstream = None,
             Record::Feat(r) => r.upstream = None,
             Record::Weapon(r) => r.upstream = None,
+            Record::Spell(r) => r.upstream = None,
         }
     }
     assert_eq!(
@@ -170,7 +173,7 @@ fn the_imported_records_validate_with_the_corpus_encodings() {
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 29 of 29 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 28 of 28 in-scope records encoded"),
         "{stdout}"
     );
 }
@@ -181,7 +184,7 @@ fn a_second_fetch_skips_the_files_already_verified() {
     scratch.lock_folder(&v1());
     let first = stdout_of(&scratch.fetch(&v1()));
     assert!(
-        first.starts_with("8 file(s) fetched and verified, 0 already verified"),
+        first.starts_with("9 file(s) fetched and verified, 0 already verified"),
         "{first}"
     );
     // The folder is not read again: an empty one serves the second fetch.
@@ -189,7 +192,7 @@ fn a_second_fetch_skips_the_files_already_verified() {
     fs::create_dir_all(&empty).expect("an empty folder");
     let second = stdout_of(&scratch.fetch(&empty));
     assert!(
-        second.starts_with("0 file(s) fetched and verified, 8 already verified"),
+        second.starts_with("0 file(s) fetched and verified, 9 already verified"),
         "{second}"
     );
 }
@@ -295,9 +298,8 @@ fn imported_ids(stdout: &str) -> Vec<String> {
 // `_implementations` and `_variables`, after the Dragonborn) and Test Magic Adept (after
 // Magic Initiate).
 
-/// The Content IDs and keys of the records `_versions` adds to `v1`, each after its base.
-const VERSIONS: [(&str, &str); 9] = [
-    ("2024:species/test-sylvan|tst", "Test Sylvan|TST"),
+/// The Content IDs and keys of the records `_versions` adds to `v1`.
+const VERSIONS: [(&str, &str); 6] = [
     (
         "2024:species/test-sylvan-dusk-lineage|tst",
         "Test Sylvan; Dusk Lineage|TST",
@@ -306,7 +308,6 @@ const VERSIONS: [(&str, &str); 9] = [
         "2024:species/test-sylvan-grove-lineage|tst",
         "Test Sylvan; Grove Lineage|TST",
     ),
-    ("2024:species/test-wyrmkin|tst", "Test Wyrmkin|TST"),
     (
         "2024:species/test-wyrmkin-ember|tst",
         "Test Wyrmkin; Ember|TST",
@@ -315,7 +316,6 @@ const VERSIONS: [(&str, &str); 9] = [
         "2024:species/test-wyrmkin-frost|tst",
         "Test Wyrmkin; Frost|TST",
     ),
-    ("2024:feat/test-magic-adept|tst", "Test Magic Adept|TST"),
     (
         "2024:feat/test-magic-adept-crusader|tst",
         "Test Magic Adept; Crusader|TST",
@@ -335,6 +335,31 @@ fn each_version_is_imported_as_a_record_with_its_own_content_id_and_key() {
     for (id, key) in VERSIONS {
         assert!(stdout.contains(&format!("  {id}  {key}\n")), "{stdout}");
     }
+}
+
+/// The Content IDs the bases of `v1`'s records with `_versions` would have.
+const BASES: [&str; 3] = [
+    "2024:species/test-sylvan|tst",
+    "2024:species/test-wyrmkin|tst",
+    "2024:feat/test-magic-adept|tst",
+];
+
+// The owner's ruling of 2026-12-03 (#171): a base is no choice of its own, as a character
+// chooses one of its versions, so the import leaves it out and counts it.
+#[test]
+fn the_base_of_a_record_with_versions_is_dropped_and_counted() {
+    let scratch = Scratch::new("versions-bases");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let stdout = stdout_of(&scratch.import());
+    let ids = imported_ids(&stdout);
+    for base in BASES {
+        assert!(!ids.contains(&base.to_owned()), "{base} in {ids:?}");
+    }
+    assert!(
+        stdout.contains("\n     3 base of a record with versions\n"),
+        "{stdout}"
+    );
 }
 
 /// Test Wyrmkin as `v1` resolves it, written out by hand: the base without its
@@ -411,8 +436,12 @@ fn a_version_is_hashed_after_resolution_as_if_written_out_flat() {
     stdout_of(&flat.fetch(&corpus));
     let written = species_upstream(&pack_dir(&stdout_of(&flat.import())));
 
+    // Written out flat, the base is a record of its own; resolved, it is dropped.
     assert_eq!(written.len(), 3, "{written:?}");
-    for record in &written {
+    for record in written
+        .iter()
+        .filter(|(id, _)| !BASES.contains(&id.as_str()))
+    {
         assert!(versioned.contains(record), "{record:?} in {versioned:?}");
     }
     let hashes: std::collections::BTreeSet<&str> = (versioned.iter())
@@ -468,6 +497,43 @@ fn a_solve_requiring_a_version_names_it_in_the_winning_build() {
         winner.contains("\"2024:feat/test-magic-adept-crusader|tst\""),
         "{stdout}"
     );
+}
+
+/// `v1`'s feat after XPHB's Ability Score Improvement, whose increase has two
+/// alternatives (#172); it goes beyond the fixture pack, so the solver's fixtures keep
+/// their search space.
+const ABILITY_BOOST: &str = "2024:feat/test-ability-boost|tst";
+
+#[test]
+fn a_feat_offering_two_increases_is_imported_with_both() {
+    use mm_core::Ability::{Cha, Con, Dex, Int, Str, Wis};
+    use mm_core::records::{AbilityIncrease, IncreaseAlternative};
+
+    let scratch = Scratch::new("increase-alternatives");
+    scratch.lock_folder(&v1());
+    stdout_of(&scratch.fetch(&v1()));
+    let pack = pack_dir(&stdout_of(&scratch.import()));
+    let increase =
+        (records_in(&pack.join("records")).into_iter()).find_map(|record| match record {
+            Record::Feat(r) if r.id.as_str() == ABILITY_BOOST => Some(r.ability_increase),
+            _ => None,
+        });
+    let every = vec![Str, Dex, Con, Int, Wis, Cha];
+    let expected = AbilityIncrease {
+        alternatives: vec![
+            IncreaseAlternative {
+                abilities: every.clone(),
+                amount: 2,
+                count: 1,
+            },
+            IncreaseAlternative {
+                abilities: every,
+                amount: 1,
+                count: 2,
+            },
+        ],
+    };
+    assert_eq!(increase, Some(Some(expected)));
 }
 
 /// `v1`'s background granting a version (#158's criterion 6), which goes beyond the
@@ -631,8 +697,9 @@ fn synthetic_copies_and_reskins_are_dropped_and_counted() {
     let stdout = stdout_of(&scratch.import_folder(&v1()));
     assert!(
         stdout.contains(
-            "Dropped: 3 record(s)\n     1 synthetic copy of a subclass on another class\n     \
-             1 reskinned class\n     1 subclass of a reskinned class\n"
+            "Dropped: 6 record(s)\n     1 synthetic copy of a subclass on another class\n     \
+             1 reskinned class\n     1 subclass of a reskinned class\n     \
+             3 base of a record with versions\n"
         ),
         "{stdout}"
     );
@@ -683,7 +750,7 @@ fn upstream_keys_compare_case_insensitively() {
 
     let scratch = Scratch::new("case-scope");
     scratch.rulesets(
-        "classes = [\"test warrior|tst\", \"TEST CRUSADER|tst\"]\n\n[sources]\ntst = \"2024\"\nTSTL = \"2014\"\n",
+        "classes = [\"test warrior|tst\", \"TEST CRUSADER|tst\"]\nspells = [\"test SMITE|Tst\"]\n\n[sources]\ntst = \"2024\"\nTSTL = \"2014\"\n",
     );
     let stdout = stdout_of(&scratch.import_folder(&v1()));
     assert_eq!(imported_ids(&stdout), as_listed);
@@ -789,7 +856,7 @@ fn a_listed_2014_subclass_is_imported_under_the_2024_prefix_with_its_own_upstrea
         .expect("mm-cli runs");
     let stdout = stdout_of(&output);
     assert!(
-        stdout.starts_with("Coverage, Ruleset 2024: 30 of 30 in-scope records encoded"),
+        stdout.starts_with("Coverage, Ruleset 2024: 29 of 29 in-scope records encoded"),
         "{stdout}"
     );
 }
@@ -868,4 +935,157 @@ fn a_listed_class_or_a_subclass_whose_class_has_no_2024_version_fails_the_import
     let stderr = stderr_of_failure(&scratch.import_folder(&v1()));
     assert!(stderr.contains(CHAMPION_2014), "{stderr}");
     assert!(stderr.contains("no 2024 version"), "{stderr}");
+}
+
+// The spell kind (#167): `v1`'s spell file holds Test Smite, after Divine Smite, which
+// `RULESETS` lists and Test Crusader grants, and Test Spark, which it does not list.
+
+/// `v1`'s staff: a spellcasting focus with a weapon category and no `weapon` flag, as
+/// XPHB's Staff and Wooden Staff are (#168).
+const STAFF: &str = "2024:item/test-staff|tst";
+
+#[test]
+fn a_base_item_with_a_weapon_category_is_imported_as_a_weapon() {
+    let scratch = Scratch::new("staff");
+    let stdout = stdout_of(&scratch.import_folder(&v1()));
+    let records = records_in(&pack_dir(&stdout).join("records"));
+    let Some(Record::Weapon(staff)) = records.iter().find(|r| r.id().as_str() == STAFF) else {
+        panic!("{STAFF} in {records:?}");
+    };
+    assert_eq!((staff.damage.count, staff.damage.sides), (1, 6));
+    assert_eq!(
+        staff.mastery_property.as_ref().map(ContentId::as_str),
+        Some("2024:mastery-property/test-vex|tst")
+    );
+    assert!(
+        !imported_ids(&stdout)
+            .iter()
+            .any(|id| id.contains("buckler")),
+        "an item with no weapon category is still no weapon: {stdout}"
+    );
+}
+
+/// The spell `v1` lists, by Content ID and key.
+const SMITE: (&str, &str) = ("2024:spell/test-smite|tst", "Test Smite|TST");
+
+#[test]
+fn a_listed_spell_is_imported_as_a_spell_record_with_its_own_hash() {
+    let scratch = Scratch::new("spell-listed");
+    let stdout = stdout_of(&scratch.import_folder(&v1()));
+    let (id, key) = SMITE;
+    assert!(stdout.contains(&format!("  {id}  {key}\n")), "{stdout}");
+    assert!(
+        stdout.contains("Not in the spell list: 1 record(s)\n     1 spell\n"),
+        "Test Spark is left out: {stdout}"
+    );
+    assert!(!stdout.contains("test-spark"), "{stdout}");
+
+    let records = records_in(&pack_dir(&stdout).join("records"));
+    let Some(Record::Spell(smite)) = records.iter().find(|r| r.id().as_str() == id) else {
+        panic!("{id} in {records:?}");
+    };
+    assert_eq!(smite.level, 1);
+    let upstream = smite.upstream.as_ref().expect("an Upstream record");
+    assert_eq!(upstream.key.as_str(), key);
+    let sharing = (records.iter())
+        .filter_map(Record::upstream)
+        .filter(|u| u.hash == upstream.hash)
+        .count();
+    assert_eq!(sharing, 1, "its own hash, covering no other record");
+}
+
+#[test]
+fn an_unlisted_spell_is_not_imported() {
+    let scratch = Scratch::new("spell-unlisted");
+    scratch.rulesets(
+        "classes = [\"Test Warrior|TST\"]\n\n[sources]\nTST = \"2024\"\nTSTL = \"2014\"\n",
+    );
+    let stdout = stdout_of(&scratch.import_folder(&v1()));
+    assert!(
+        !imported_ids(&stdout)
+            .iter()
+            .any(|id| id.contains(":spell/")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("Not in the spell list: 2 record(s)\n     2 spell\n"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn a_spell_list_naming_no_2024_spell_fails_the_import() {
+    let scratch = Scratch::new("spell-unknown");
+    scratch
+        .rulesets("classes = []\nspells = [\"Test Missing|TST\"]\n\n[sources]\nTST = \"2024\"\n");
+    let stderr = stderr_of_failure(&scratch.import_folder(&v1()));
+    assert!(stderr.contains("Test Missing|TST"), "{stderr}");
+    assert!(stderr.contains("spell list"), "{stderr}");
+}
+
+/// `validate-packs` on `pack` with `v1-encodings`.
+fn validate_with_v1_encodings(pack: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mm-cli"))
+        .arg("validate-packs")
+        .arg("--pack-dir")
+        .arg(pack)
+        .arg("--pack-dir")
+        .arg(fixtures::dir().join("corpus").join("v1-encodings"))
+        .output()
+        .expect("mm-cli runs")
+}
+
+#[test]
+fn the_class_granting_the_imported_spell_loads_and_the_spell_needs_its_own_encoding() {
+    let scratch = Scratch::new("spell-granted");
+    let pack = pack_dir(&stdout_of(&scratch.import_folder(&v1())));
+    let stdout = stdout_of(&validate_with_v1_encodings(&pack));
+    assert!(
+        stdout.contains(&format!("encoded  {}", SMITE.0)),
+        "{stdout}"
+    );
+
+    // Without its encoding, the spell is a missing in-scope record.
+    let encodings = scratch.root.join("encodings");
+    copy_tree(
+        &fixtures::dir().join("corpus").join("v1-encodings"),
+        &encodings,
+    );
+    fs::remove_file(encodings.join("test-smite.ron")).expect("the spell's encoding");
+    let output = Command::new(env!("CARGO_BIN_EXE_mm-cli"))
+        .arg("validate-packs")
+        .arg("--pack-dir")
+        .arg(&pack)
+        .arg("--pack-dir")
+        .arg(&encodings)
+        .output()
+        .expect("mm-cli runs");
+    let stderr = stderr_of_failure(&output);
+    assert!(
+        stderr.contains(&format!("missing  {}", SMITE.0)),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_change_to_the_spells_record_makes_its_encoding_stale() {
+    let scratch = Scratch::new("spell-stale");
+    let corpus = scratch.root.join("corpus");
+    copy_tree(&v1(), &corpus);
+    let spells = corpus.join("data").join("spells").join("spells-tst.json");
+    let text = fs::read_to_string(&spells).expect("spells-tst.json");
+    // An erratum to Test Smite alone: its page.
+    let edited = text.replacen("\"page\": 11", "\"page\": 12", 1);
+    assert_ne!(edited, text, "the edit applies");
+    fs::write(&spells, edited).expect("spells-tst.json");
+    let pack = pack_dir(&stdout_of(&scratch.import_folder(&corpus)));
+
+    let stderr = stderr_of_failure(&validate_with_v1_encodings(&pack));
+    assert!(stderr.contains("Stale encoding"), "{stderr}");
+    assert!(stderr.contains(SMITE.0), "{stderr}");
+    assert_eq!(
+        stderr.matches("Stale encoding:").count(),
+        1,
+        "only the spell's: {stderr}"
+    );
 }

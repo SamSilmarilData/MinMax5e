@@ -1,0 +1,18 @@
+// Magic Initiate, the Druid version: its cantrips and level 1 spell would deal damage, but casting them
+// is not modelled, so the Encoding is Partial. Its free cast and its spell swaps go with
+// them.
+Feat((
+    id: "2024:feat/magic-initiate-druid|xphb",
+    reviewed: Some("7d9d3ea14f65d0086f1f8de5cfaaff20e9798d30a79a60eded5e35eaafd02c3d"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, Origin Feats: Magic Initiate (p. 201)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Two Druid cantrips and a level 1 Druid spell",
+            reason: "the turn state has no action that casts a spell in place of attacking, and no spell but Divine Smite is imported",
+        ),
+    ],
+))

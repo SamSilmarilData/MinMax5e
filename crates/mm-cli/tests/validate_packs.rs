@@ -33,7 +33,7 @@ fn the_good_fixtures_validate_with_every_in_scope_id_encoded() {
     ] {
         assert!(stdout.contains(&format!("encoded  {id}")), "{stdout}");
     }
-    assert!(!stdout.contains("missing"), "{stdout}");
+    assert!(!stdout.contains("  missing  "), "{stdout}");
 }
 
 #[test]
@@ -130,6 +130,43 @@ fn a_background_with_an_unknown_origin_feat_is_a_diagnostic() {
         "\"2024:feat/test-nowhere|tst\"",
     );
     insta::assert_snapshot!("unknown-origin-feat", stderr);
+}
+
+#[test]
+fn a_class_granting_a_spell_the_pack_lacks_is_a_diagnostic() {
+    let stderr = diagnostic_for(
+        "unknown-granted-spell",
+        "encodings/test-forsaken.ron",
+        "\"2024:spell/test-nowhere|tst\"",
+    );
+    assert!(
+        stderr.contains(
+            "2024:class/test-forsaken|tst has granted spell 2024:spell/test-nowhere|tst, \
+             which is not a spell in the pack"
+        ),
+        "{stderr}"
+    );
+    insta::assert_snapshot!("unknown-granted-spell", stderr);
+}
+
+#[test]
+fn a_spell_above_level_1_spending_a_slot_is_a_diagnostic() {
+    let stderr = diagnostic_for(
+        "slot-spell-above-level-1",
+        "encodings/test-greater-smite.ron",
+        "\"2024:spell/test-greater-smite|tst\"",
+    );
+    assert!(stderr.contains("is a level-3 spell"), "{stderr}");
+    insta::assert_snapshot!("slot-spell-above-level-1", stderr);
+}
+
+#[test]
+fn the_granted_spell_is_an_in_scope_record() {
+    let stdout = stdout_of(&validate_packs(&["pack"]));
+    assert!(
+        stdout.contains("encoded  2024:spell/test-smite|tst"),
+        "{stdout}"
+    );
 }
 
 #[test]
@@ -288,4 +325,46 @@ fn each_malformed_ruling_is_a_diagnostic() {
         assert!(stderr.contains(message), "{case}: {stderr}");
         insta::assert_snapshot!(case, stderr);
     }
+}
+
+#[test]
+fn a_load_of_synthetic_records_never_reads_the_real_encodings() {
+    // The fixture pack holds `tst` records only, so the Encodings under `data/rules-2024/`
+    // are not read: none is listed, and none fails for want of its record (#166).
+    let stdout = stdout_of(&validate_packs(&["pack"]));
+    assert!(!stdout.contains("|xphb"), "{stdout}");
+}
+
+#[test]
+fn a_load_holding_a_record_from_another_corpus_source_does_not_read_the_real_encodings() {
+    // A Corpus source the real Encodings don't encode, as the synthetic corpus's `TSTL`
+    // imports: the load reads none of them, so it fails on nothing but its own record.
+    let stderr = diagnostic_for_records(
+        "other-corpus-record",
+        r#"[Feat((id: "2024:feat/test-imported|corp", name: "Test Imported"))]"#,
+    );
+    assert!(!stderr.contains("|xphb"), "{stderr}");
+    assert!(stderr.contains("the pack has 1 problem(s)"), "{stderr}");
+}
+
+#[test]
+fn a_load_holding_a_record_from_their_source_reads_the_real_encodings() {
+    // One record from the source the real Encodings encode beside the fixture pack, as an
+    // import writes them: the real Encodings are read, and each whose record is absent
+    // still fails the load.
+    let stderr = diagnostic_for_records(
+        "corpus-record",
+        r#"[Feat((
+            id: "2024:feat/test-imported|xphb",
+            name: "Test Imported",
+            upstream: Some((
+                key: "Test Imported|XPHB",
+                hash: "3333333333333333333333333333333333333333333333333333333333333333",
+            )),
+        ))]"#,
+    );
+    assert!(
+        stderr.contains("2024:background/acolyte|xphb encodes no loaded background record"),
+        "{stderr}"
+    );
 }

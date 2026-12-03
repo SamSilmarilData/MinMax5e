@@ -1,0 +1,47 @@
+// Divine Smite (XPHB, chapter 7, p. 265), which the Paladin's level-2 Paladin's Smite
+// grants (classes/paladin.ron). Cast as a Bonus Action right after a hit, on a level-1
+// slot or higher: 2d8 Radiant, plus 1d8 for each slot level above 1, doubled on a crit or
+// not as R-XPHB-SMITE-CRIT says (one rider per option). The spell sets no once-a-turn
+// limit of its own: its Bonus Action is the limit, so the riders carry none. The record
+// restricts it to a hit with a Melee weapon or an Unarmed Strike, so neither rider applies
+// to a Ranged weapon (#171's `RangedWeapon` Fact). Its extra die against a Fiend or an
+// Undead is unmodelled.
+Spell((
+    id: "2024:spell/divine-smite|xphb",
+    reviewed: Some("474b07a7e9dbb9387d851ee530a9cd2a950c683e548046a4b580beb5e1c6a08b"),
+    features: [
+        (
+            name: "Divine Smite",
+            citation: (tier: Corpus, reference: "XPHB, chapter 7, Spell Descriptions: Divine Smite (p. 265)"),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(All([Not(Fact(RangedWeapon)), Ruling("R-XPHB-SMITE-CRIT", "doubled")])),
+                    costs: [BonusAction, SpellSlot],
+                    optional: true,
+                    effect: SlotDice(
+                        dice: (count: 2, sides: 8),
+                        per_level_above_1: (count: 1, sides: 8),
+                    ),
+                ),
+                (
+                    on: AttackHit,
+                    when: Some(All([Not(Fact(RangedWeapon)), Ruling("R-XPHB-SMITE-CRIT", "undoubled")])),
+                    costs: [BonusAction, SpellSlot],
+                    optional: true,
+                    effect: SlotDice(
+                        dice: (count: 2, sides: 8),
+                        per_level_above_1: (count: 1, sides: 8),
+                        crit: Undoubled,
+                    ),
+                ),
+            ],
+        ),
+    ],
+    unmodelled: [
+        (
+            feature: "Divine Smite: its extra die against a Fiend or an Undead",
+            reason: "the target has no creature type",
+        ),
+    ],
+))

@@ -1,0 +1,13 @@
+// Noble: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/noble|xphb",
+    reviewed: Some("8c37869437e9bd3228c34290127a754c7f220733a28c4309dac6a086e9cefc0f"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Noble (p. 183)",
+    )),
+    features: [],
+))

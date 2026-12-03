@@ -1,0 +1,27 @@
+// Tiefling, Abyssal legacy: Poison Spray is a damage cantrip and Ray of Sickness
+// (character level 3) a damage spell, each cast in place of an attack. Hold Person
+// (character level 5) paralyses, so attacks against the target have advantage and a hit
+// from close by is a crit. The resistance changes no damage dealt.
+Species((
+    id: "2024:species/tiefling-abyssal-legacy|xphb",
+    reviewed: Some("66faad16c30dea41019337d48efbe873662ac76207e471d20c6ff9eb448b8a3b"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Tiefling, Abyssal legacy (p. 197)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Poison Spray, a damage cantrip cast in place of an attack",
+            reason: "a ranged spell attack with the spellcasting ability, its Poison dice growing with character level: the turn state attacks only by the Attack action, with the weapon's own ability, and casts no cantrip",
+        ),
+        (
+            feature: "Ray of Sickness (character level 3), a damage spell cast in place of an attack",
+            reason: "a ranged spell attack with the spellcasting ability, cast free once per Long Rest or with a slot: the turn state attacks only by the Attack action, casts no spell but a rider's smite, and has no uses regained on a rest",
+        ),
+        (
+            feature: "Hold Person (character level 5): attacks on a paralysed target",
+            reason: "advantage, and a crit on a hit from within 5 feet; cast free once per Long Rest or with a slot: the turn state casts no spell but a rider's smite, and has no uses regained on a rest",
+        ),
+    ],
+))

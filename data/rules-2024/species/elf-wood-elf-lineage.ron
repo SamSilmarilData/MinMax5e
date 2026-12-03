@@ -1,0 +1,11 @@
+// Elf, Wood Elf lineage: its speed, Druidcraft, Longstrider (level 3) and Pass without
+// Trace (level 5) change no damage dealt. So the Encoding is empty.
+Species((
+    id: "2024:species/elf-wood-elf-lineage|xphb",
+    reviewed: Some("3bb670bc088b2b4c313770e5dd09a7c9002357b448d6b95f1b9dd5faa26e5114"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Elf, Wood Elf lineage (p. 189)",
+    )),
+    features: [],
+))

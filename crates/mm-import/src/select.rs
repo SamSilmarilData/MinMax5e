@@ -7,15 +7,17 @@
 //!    its source's Ruleset (`one` is 2024, `classic` 2014), or the import fails.
 //! 2. **Drops.** A subclass whose `_copy.classSource` differs from its `classSource` (5e.tools'
 //!    synthetic copy of a subclass onto another edition's class), a class with `reskinOf`
-//!    and the subclasses of such a class are dropped (research 08 §5.1).
+//!    and the subclasses of such a class are dropped (research 08 §5.1). The bases of
+//!    records with `_versions`, left out as they are gathered ([`Gathered::add`]), are
+//!    counted with them.
 //! 3. **Slugs.** Two 2024 classes whose names give one slug fail the import: their
 //!    subclasses' Content IDs, `subclass/<class-slug>/<subclass-slug>|<source>`, could
 //!    collide. Only the 2024 Ruleset is checked, as it is the only one written.
 //! 4. **2014.** Records of 2014 sources are read up to here (Ruleset assignment, `edition`,
 //!    drift) and then set aside: no 2014 pack is written yet.
-//! 5. **Class scope.** Only the classes `rulesets.toml` lists are kept, each with its
-//!    subclasses and their features; every species, background, feat, weapon and mastery
-//!    property is kept.
+//! 5. **Class scope and spell list.** Only the classes `rulesets.toml` lists are kept, each
+//!    with its subclasses and their features, and only the spells it lists (#167); every
+//!    species, background, feat, weapon and mastery property is kept.
 //! 6. **Legacy-compatible** (ADR-0009). Each 2014 record `rulesets.toml`'s
 //!    `legacy_compatible` list names is taken back from those set aside and kept, for the
 //!    2024 pack, a subclass with its features. The import fails if a listed key names no
@@ -23,8 +25,8 @@
 //!    `reprintedAs`, a class or a feature, or a subclass whose class has no 2024 version
 //!    kept: a kept class of the same name. The 2014 subclasses still set aside that have
 //!    no `reprintedAs` and whose class has a 2024 version kept are the candidates, listed
-//!    by key for the owner to decide on. Only subclasses can be candidates until spells
-//!    are imported.
+//!    by key for the owner to decide on. Only subclasses are candidates: a 2014 spell is
+//!    not listed as one.
 //! 7. **`_copy`.** A record still kept, or a feature its class or subclass covers, that
 //!    has a `_copy` fails the import: copies are not resolved yet, and XPHB has none
 //!    (research 08 §3.3).
@@ -56,7 +58,8 @@ pub struct Report {
     pub legacy_candidates: Vec<String>,
 }
 
-/// Records dropped as 5e.tools' cross-edition copies and reskins (ADR-0030).
+/// Records dropped as 5e.tools' cross-edition copies and reskins (ADR-0030), and the bases
+/// of records with `_versions`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Dropped {
     /// Subclasses whose `_copy.classSource` differs from their `classSource`.
@@ -65,31 +68,37 @@ pub struct Dropped {
     pub reskins: usize,
     /// Subclasses of a class with `reskinOf`.
     pub reskin_subclasses: usize,
+    /// Bases of records with `_versions`, which no character chooses: it chooses a version.
+    pub versioned_bases: usize,
 }
 
-/// Records left out by the class scope.
+/// Records left out by the class scope and the spell list.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OutOfScope {
     pub classes: usize,
     pub subclasses: usize,
+    pub spells: usize,
 }
 
 /// The gathered records the 2024 pack is derived from, and what was left out.
 ///
 /// # Errors
 /// If a record's `edition` disagrees with its source's Ruleset, two 2024 classes share a
-/// slug, the class scope lists a class the Corpus has no 2024 record of, a Legacy-compatible
+/// slug, the class scope lists a class or the spell list a spell the Corpus has no 2024
+/// record of, a Legacy-compatible
 /// key names no eligible 2014 record, or a kept record has a `_copy`.
 pub(crate) fn select(
     mut gathered: Gathered,
     rulesets: &Rulesets,
 ) -> Result<(Gathered, Report), ImportError> {
     let mut report = Report::default();
+    report.dropped.versioned_bases = gathered.versioned_bases;
     assign_rulesets(&mut gathered, rulesets, &mut report)?;
     drop_copies_and_reskins(&mut gathered, &mut report);
     check_class_slugs(&gathered, rulesets)?;
     let set_aside = set_aside_2014(&mut gathered, rulesets, &mut report);
     class_scope(&mut gathered, rulesets, &mut report)?;
+    spell_list(&mut gathered, rulesets, &mut report)?;
     legacy_compatible(&mut gathered, set_aside, rulesets, &mut report)?;
     refuse_copies(&mut gathered)?;
     Ok((gathered, report))
@@ -243,6 +252,32 @@ fn class_scope(
     Ok(())
 }
 
+/// Keeps the listed spells.
+fn spell_list(
+    gathered: &mut Gathered,
+    rulesets: &Rulesets,
+    report: &mut Report,
+) -> Result<(), ImportError> {
+    let listed = |spell: &Value| {
+        let key = key_of(spell);
+        (rulesets.spells().iter()).any(|l| l.eq_ignore_ascii_case(&key))
+    };
+    if let Some(missing) = (rulesets.spells().iter()).find(|l| {
+        !gathered
+            .spell
+            .iter()
+            .any(|s| key_of(s).eq_ignore_ascii_case(l))
+    }) {
+        return Err(ImportError::SpellList {
+            key: missing.clone(),
+        });
+    }
+    let before = gathered.spell.len();
+    gathered.spell.retain(listed);
+    report.out_of_scope.spells = before - gathered.spell.len();
+    Ok(())
+}
+
 /// Takes the listed 2014 records back from `set_aside` into `gathered`, and lists the
 /// candidates among the 2014 subclasses left.
 fn legacy_compatible(
@@ -344,6 +379,7 @@ fn recognised(kind: &str, key: &str) -> bool {
         "background" => BACKGROUND_KEYS,
         "feat" => FEAT_KEYS,
         "baseitem" => BASEITEM_KEYS,
+        "spell" => SPELL_KEYS,
         _ => &[],
     };
     EVERY_KIND_KEYS.contains(&key) || of_kind.contains(&key)
@@ -506,6 +542,33 @@ const FEAT_KEYS: &[&str] = &[
     "bonusSenses",
     "optionalfeatureProgression",
     "traitTags",
+];
+
+/// A spell's own keys.
+const SPELL_KEYS: &[&str] = &[
+    "level",
+    "school",
+    "subschools",
+    "time",
+    "range",
+    "components",
+    "duration",
+    "meta",
+    "entriesHigherLevel",
+    "scalingLevelDice",
+    "damageInflict",
+    "damageResist",
+    "damageImmune",
+    "damageVulnerable",
+    "conditionInflict",
+    "conditionImmune",
+    "savingThrow",
+    "spellAttack",
+    "abilityCheck",
+    "affectsCreatureType",
+    "miscTags",
+    "areaTags",
+    "alias",
 ];
 
 /// A base item's own keys.

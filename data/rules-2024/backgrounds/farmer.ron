@@ -1,0 +1,13 @@
+// Farmer: its ability score increases and its Origin feat are the record's imported
+// fields (ADR-0002's amendment); the rest it grants (skill and tool proficiencies,
+// starting equipment) changes no damage. So the Encoding is empty, and its citation is
+// the claim to check.
+Background((
+    id: "2024:background/farmer|xphb",
+    reviewed: Some("2f6a3dd381a44eb05ead995763e20c9b220bae60a4ab02164133dd1e5e5e323a"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Background Descriptions: Farmer (p. 180)",
+    )),
+    features: [],
+))

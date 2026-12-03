@@ -1,0 +1,39 @@
+// The Oath of Vengeance (XPHB, chapter 3, pp. 116-117). Relentless Avenger slows a
+// creature hit by an Opportunity Attack, which changes no damage the engine models. Vow
+// of Enmity (p. 117) gives Advantage against one creature for a minute, Soul of Vengeance
+// (p. 117) attacks as a Reaction, and Avenging Angel (p. 117) frightens creatures so that
+// attacks against them have Advantage: all unmodelled, as are the oath spells (p. 116).
+Subclass((
+    subclass: "2024:subclass/paladin/vengeance|xphb",
+    reviewed: Some("966c35918202bd8ac643503039cb0b91f3d6a59d49db8942941f88025ec2d9dd"),
+    features: [
+        (
+            level: 7,
+            name: "Relentless Avenger",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Subclasses: Oath of Vengeance, Relentless Avenger (p. 117)"),
+            riders: [],
+        ),
+    ],
+    unmodelled: [
+        (
+            level: 3,
+            feature: "Oath of Vengeance Spells: the oath's spells always prepared",
+            reason: "the turn state casts no spell but a smite rider",
+        ),
+        (
+            level: 3,
+            feature: "Vow of Enmity: Advantage on attack rolls against one creature",
+            reason: "no Channel Divinity uses, and no Advantage that lasts past the next attack",
+        ),
+        (
+            level: 15,
+            feature: "Soul of Vengeance: a melee attack as a Reaction against the vowed creature",
+            reason: "the turn state has no Reactions",
+        ),
+        (
+            level: 20,
+            feature: "Avenging Angel: Advantage on attacks against creatures its aura frightens",
+            reason: "no saving throws or conditions on the target, and no once-a-Long-Rest use",
+        ),
+    ],
+))

@@ -1,0 +1,11 @@
+// Orc: Adrenaline Rush (a Bonus Action Dash with temporary hit points), darkvision and
+// Relentless Endurance change no damage dealt. So the Encoding is empty.
+Species((
+    id: "2024:species/orc|xphb",
+    reviewed: Some("465348a0246ecf9478864ca87cc2ca12cdaf9415acba5968aef15df5cada959b"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Orc (p. 195)",
+    )),
+    features: [],
+))

@@ -1,0 +1,180 @@
+// The Paladin (XPHB, chapter 3, pp. 108-111). Every class feature the record carries is
+// listed at its level, with no riders where it changes no damage the engine models: Lay
+// on Hands heals, Divine Sense and the auras protect or detect, Abjure Foes frightens (a
+// Frightened target attacks worse, so our damage is unchanged), and Restoring Touch
+// removes conditions. The Fighting Style feat (level 2) and the Ability Score
+// Improvement feats (levels 4, 8, 12, 16) come through the record's feat slots, not from
+// here; the record has no slot for the Epic Boon at 19, so it is unmodelled, as the
+// Fighter's is (#169). The four subclass levels (3, 7, 15, 20) are the Oaths'
+// Encodings.
+//
+// Paladin's Smite grants Divine Smite (spells/divine-smite.ron) at level 2, so every
+// Paladin Build of level 2 or more has it. Radiant Strikes adds 1d8 to every hit, doubled
+// on a crit or not as R-XPHB-SMITE-CRIT says (one rider per option); the record limits it,
+// as Divine Smite, to a Melee weapon or an Unarmed Strike, so neither rider applies to a
+// Ranged weapon (#171's `RangedWeapon` Fact).
+Class((
+    class: "2024:class/paladin|xphb",
+    reviewed: Some("f54571f64d4084ca7b529a4186f559177fedff363fddcda178cc395385a8eab6"),
+    features: [
+        (
+            level: 1,
+            name: "Lay on Hands",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Lay on Hands (p. 109)"),
+            riders: [],
+        ),
+        (
+            level: 1,
+            name: "Spellcasting",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Spellcasting (p. 109)"),
+            riders: [],
+        ),
+        (
+            level: 1,
+            name: "Weapon Mastery",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Weapon Mastery (p. 110)"),
+            riders: [],
+            grants: [WeaponMastery],
+        ),
+        (
+            level: 2,
+            name: "Fighting Style",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Fighting Style (p. 110)"),
+            riders: [],
+        ),
+        (
+            level: 2,
+            name: "Paladin's Smite",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Paladin's Smite (p. 110)"),
+            riders: [],
+            spells: ["2024:spell/divine-smite|xphb"],
+        ),
+        (
+            level: 3,
+            name: "Channel Divinity",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Channel Divinity (p. 110)"),
+            riders: [],
+        ),
+        (
+            level: 4,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Ability Score Improvement (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 5,
+            name: "Extra Attack",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Extra Attack (p. 111)"),
+            riders: [],
+            grants: [ExtraAttack(2)],
+        ),
+        (
+            level: 5,
+            name: "Faithful Steed",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Faithful Steed (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 6,
+            name: "Aura of Protection",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Aura of Protection (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 8,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Ability Score Improvement (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 9,
+            name: "Abjure Foes",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Abjure Foes (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 10,
+            name: "Aura of Courage",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Aura of Courage (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 11,
+            name: "Radiant Strikes",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Radiant Strikes (p. 111)"),
+            riders: [
+                (
+                    on: AttackHit,
+                    when: Some(All([Not(Fact(RangedWeapon)), Ruling("R-XPHB-SMITE-CRIT", "doubled")])),
+                    effect: DamageDice(dice: (count: 1, sides: 8)),
+                ),
+                (
+                    on: AttackHit,
+                    when: Some(All([Not(Fact(RangedWeapon)), Ruling("R-XPHB-SMITE-CRIT", "undoubled")])),
+                    effect: DamageDice(dice: (count: 1, sides: 8), crit: Undoubled),
+                ),
+            ],
+        ),
+        (
+            level: 12,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Ability Score Improvement (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 14,
+            name: "Restoring Touch",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Restoring Touch (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 16,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Ability Score Improvement (p. 111)"),
+            riders: [],
+        ),
+        (
+            level: 18,
+            name: "Aura Expansion",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin Class Features: Aura Expansion (p. 111)"),
+            riders: [],
+        ),
+    ],
+    spellcasting: Some((
+        citation: (tier: Corpus, reference: "XPHB, chapter 3, Paladin: Paladin Features table, Spell Slots per Spell Level (p. 109)"),
+        // Class levels 1 to 20; each row lists the slots of spell level 1, 2, ...
+        slots: [
+            [2], [2], [3], [3], [4, 2],
+            [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2],
+            [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2],
+            [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2],
+        ],
+    )),
+    // Each cites its section in a comment, as an unmodelled feature has no citation field.
+    unmodelled: [
+        // XPHB, chapter 3, Paladin Class Features: Spellcasting (p. 109).
+        (
+            level: 1,
+            feature: "Spellcasting: the prepared Paladin spells other than Divine Smite",
+            reason: "the turn state casts no spell but a smite rider; no other spell is in the spell list",
+        ),
+        // XPHB, chapter 3, Paladin Class Features: Paladin's Smite (p. 110).
+        (
+            level: 2,
+            feature: "Paladin's Smite: one Divine Smite a Long Rest with no slot spent",
+            reason: "no resource but spell slots; every smite spends one",
+        ),
+        // XPHB, chapter 3, Paladin Class Features: Faithful Steed (p. 111).
+        (
+            level: 5,
+            feature: "Faithful Steed: the summoned steed's own attacks",
+            reason: "no creature but the character acts in the turn state",
+        ),
+        // XPHB, chapter 3, Paladin Class Features: Epic Boon (p. 111).
+        (
+            level: 19,
+            feature: "Epic Boon: an Epic Boon feat or another feat",
+            reason: "the imported record has no feat slot for it, as an Epic Boon has no feat category",
+        ),
+    ],
+))

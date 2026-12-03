@@ -1,0 +1,14 @@
+// War Caster. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is advantage on concentration saves, casting with hands full, and a
+// spell in place of an Opportunity Attack; no spell in scope (Divine Smite only, spec
+// #152) is cast that way, and the engine models no attack off the character's turn. So the
+// Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/war-caster|xphb",
+    reviewed: Some("71b3d6d63fa9cf8b0c3cdbae5943896d33a2186a5826932a8e7d34f24d641102"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: War Caster (p. 209)",
+    )),
+    features: [],
+))

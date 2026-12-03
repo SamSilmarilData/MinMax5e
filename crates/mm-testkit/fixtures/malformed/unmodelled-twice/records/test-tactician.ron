@@ -1,0 +1,8 @@
+// fixture: synthetic
+[
+    Subclass((
+        id: "2024:subclass/test-warrior/test-tactician|tst",
+        name: "Test Tactician",
+        class: "2024:class/test-warrior|tst",
+    )),
+]

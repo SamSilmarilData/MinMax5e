@@ -445,12 +445,12 @@ fn a_pack_with_no_class_is_refused_and_pointed_at_pack_dir() {
 
 #[test]
 fn a_class_whose_encoding_stops_below_the_level_is_left_out() {
-    // The fixture classes are encoded through level 8: the crusader's slot table has 8
-    // rows, and the warrior casts no spells, so at level 9 only the warrior is left.
-    let text = stdout_of(&solve(&["--level", "9", "--ac", "17", "--hp", "100"]));
-    assert!(text.contains("2024:class/test-warrior|tst 9"), "{text}");
+    // The crusader's slot table has 11 rows, and the warrior casts no spells, so at level
+    // 12 only the warrior is left.
+    let text = stdout_of(&solve(&["--level", "12", "--ac", "17", "--hp", "100"]));
+    assert!(text.contains("2024:class/test-warrior|tst 12"), "{text}");
     assert!(!text.contains("test-crusader"), "{text}");
-    let mut crusader = headline_at("9");
+    let mut crusader = headline_at("12");
     crusader.extend(["--class", "2024:class/test-crusader|tst"]);
     insta::assert_snapshot!("no-class-at-level", refusal(&crusader));
     let mut forbidden = headline_at("8");

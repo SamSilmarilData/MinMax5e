@@ -480,6 +480,7 @@ fn at_target(evaluation: &Evaluation, mode: Mode) -> Result<Exact, SolveError> {
         sd: lane.sd,
         band: lane.band,
         rulings: evaluation.rulings.clone(),
+        partial: evaluation.partial.clone(),
     })
 }
 

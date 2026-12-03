@@ -1,0 +1,20 @@
+// Weapon Master. Its increase is the record's imported field (ADR-0002's amendment). It
+// unlocks the mastery property of one kind of weapon the character is proficient with,
+// chosen anew after each Long Rest: a Loadout holds one weapon, so that kind is always
+// the one held, which the Weapon Mastery grant models exactly.
+Feat((
+    id: "2024:feat/weapon-master|xphb",
+    reviewed: Some("5fd404f12d21c63cb24ec88d67708f539a68570851136f827de74acb1add2ff7"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Weapon Master (p. 209)",
+    )),
+    features: [
+        (
+            name: "Mastery Property",
+            citation: (tier: Corpus, reference: "XPHB, chapter 5, General Feats: Weapon Master, Mastery Property (p. 209)"),
+            riders: [],
+            grants: [WeaponMastery],
+        ),
+    ],
+))

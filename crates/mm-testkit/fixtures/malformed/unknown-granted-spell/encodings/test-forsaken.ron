@@ -1,0 +1,15 @@
+// fixture: synthetic
+// Grants a spell the pack lacks, as a Paladin encoding would name Divine Smite with no
+// spell record imported: a load error.
+Class((
+    class: "2024:class/test-forsaken|tst",
+    features: [
+        (
+            level: 1,
+            name: "Test Forsaken Smite",
+            citation: (tier: Synthetic, reference: "#167, a spell granted by Content ID"),
+            riders: [],
+            spells: ["2024:spell/test-nowhere|tst"],
+        ),
+    ],
+))
