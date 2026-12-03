@@ -42,7 +42,8 @@ fn problems(text: &str) -> Vec<String> {
     if let Encoding::Species(e)
     | Encoding::Background(e)
     | Encoding::Feat(e)
-    | Encoding::MasteryProperty(e) = &encoding
+    | Encoding::MasteryProperty(e)
+    | Encoding::Spell(e) = &encoding
         && let FeaturesEncoding {
             citation: None,
             features,
@@ -65,7 +66,8 @@ fn citations(encoding: &Encoding) -> Vec<&Citation> {
         Encoding::Species(e)
         | Encoding::Background(e)
         | Encoding::Feat(e)
-        | Encoding::MasteryProperty(e) => (e.citation.iter())
+        | Encoding::MasteryProperty(e)
+        | Encoding::Spell(e) => (e.citation.iter())
             .chain(e.features.iter().map(|f| &f.citation))
             .collect(),
     }
