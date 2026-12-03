@@ -658,7 +658,7 @@ impl Attack<'_> {
             crit: self.ability,
         };
         let mut minimum_roll = 1;
-        let mut dice = OutcomeDamage {
+        let mut extra = OutcomeDamage {
             miss: Pmf::point(0),
             hit: Pmf::point(0),
             crit: Pmf::point(0),
@@ -670,19 +670,19 @@ impl Attack<'_> {
                 Op::AbilityModifierDamage => self.ability,
                 Op::DamageDice { dice: term, crit } => {
                     let added = dice_damage(term, crit);
-                    dice = match rider.on {
+                    extra = match rider.on {
                         Stage::AttackMiss => OutcomeDamage {
-                            miss: dice.miss.convolve(&added.miss),
-                            ..dice
+                            miss: extra.miss.convolve(&added.miss),
+                            ..extra
                         },
                         Stage::AttackHit => OutcomeDamage {
-                            miss: dice.miss,
-                            hit: dice.hit.convolve(&added.hit),
-                            crit: dice.crit.convolve(&added.crit),
+                            miss: extra.miss,
+                            hit: extra.hit.convolve(&added.hit),
+                            crit: extra.crit.convolve(&added.crit),
                         },
                         Stage::AttackCrit => OutcomeDamage {
-                            crit: dice.crit.convolve(&added.crit),
-                            ..dice
+                            crit: extra.crit.convolve(&added.crit),
+                            ..extra
                         },
                     };
                     continue;
@@ -709,9 +709,9 @@ impl Attack<'_> {
         RowParams {
             to_hit: self.ability + self.proficiency,
             crit_on: 20,
-            miss: dice.miss.shift(flat.miss),
-            hit: die.sum_of(count).convolve(&dice.hit).shift(flat.hit),
-            crit: die.sum_of(count * 2).convolve(&dice.crit).shift(flat.crit),
+            miss: extra.miss.shift(flat.miss),
+            hit: die.sum_of(count).convolve(&extra.hit).shift(flat.hit),
+            crit: die.sum_of(count * 2).convolve(&extra.crit).shift(flat.crit),
         }
     }
     /// The damage a stepped rider adds, at each slot level of the kit's `slot_levels` if
