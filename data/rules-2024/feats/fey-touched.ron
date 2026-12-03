@@ -1,0 +1,18 @@
+// Fey-Touched. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Misty Step changes no damage. What it adds to damage the engine cannot
+// express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/fey-touched|xphb",
+    reviewed: Some("089b1d284a0fa4c5b93779dd97e340bb6da68d07ada0699d7a62fe16a46dd130"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Fey-Touched (p. 204)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Fey Magic: a chosen level-1 Divination or Enchantment spell, some of which add damage, cast once a day free or with slots",
+            reason: "the spell list holds Divine Smite only (spec #152), and the engine has no free daily cast or concentration effect",
+        ),
+    ],
+))

@@ -169,12 +169,29 @@ pub struct AbilityMinimum {
     pub score: i32,
 }
 
-/// An increase of `amount` to one of `abilities`, chosen when the feat is taken.
+/// The increase a half-feat grants: one of its `alternatives`, chosen when the feat is
+/// taken. Most have one; XPHB's Ability Score Improvement has two (+2 to one ability, or
+/// +1 to each of two).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityIncrease {
+    pub alternatives: Vec<IncreaseAlternative>,
+}
+
+/// An increase of `amount` to each of `count` different abilities among `abilities`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IncreaseAlternative {
     pub abilities: Vec<Ability>,
     pub amount: i32,
+    /// How many different abilities it raises; one unless written.
+    #[serde(default = "one")]
+    pub count: u8,
+}
+
+/// The default [`IncreaseAlternative::count`].
+fn one() -> u8 {
+    1
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

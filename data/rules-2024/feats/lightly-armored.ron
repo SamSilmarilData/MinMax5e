@@ -1,0 +1,12 @@
+// Lightly Armored. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is training with Light armor and Shields. No damage. So the
+// Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/lightly-armored|xphb",
+    reviewed: Some("0ad32f1bb9b3593cb2ffe085a972c17ccd97ad626f33e3311db5a95955fb53bc"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Lightly Armored (p. 205)",
+    )),
+    features: [],
+))

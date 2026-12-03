@@ -1,0 +1,19 @@
+// Crossbow Expert. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Loading, and shooting with an enemy within 5 feet, are penalties the engine
+// never applies. What it adds to damage the engine cannot express yet, so the Encoding is
+// Partial.
+Feat((
+    id: "2024:feat/crossbow-expert|xphb",
+    reviewed: Some("da605f83efcc2e8491060a8d0b6cb35e5be388f6bf989deaa8b0bb2b04d8b71f"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Crossbow Expert (p. 203)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Dual Wielding: the ability modifier added to a Light crossbow's extra attack",
+            reason: "the engine has no ranged attacks and does not model the Light property's extra attack",
+        ),
+    ],
+))

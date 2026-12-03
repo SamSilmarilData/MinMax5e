@@ -19,7 +19,8 @@ pub trait Ruleset: Debug + Send + Sync + 'static {
 
     /// The edition's own Encodings, embedded at build time (ADR-0035). They encode Corpus
     /// records, so `mm-load` reads them only in a load that holds a record from a source
-    /// they encode: never beside synthetic content alone (#166).
+    /// they encode: never beside synthetic content alone (#166). The Rulings they read
+    /// come with them, as `SourceRole::Ruling` sources (#172).
     fn encodings() -> Sources;
 }
 

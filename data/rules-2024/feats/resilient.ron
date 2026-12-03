@@ -1,0 +1,12 @@
+// Resilient. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is proficiency in the saving throw of the ability it increases. No
+// damage. So the Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/resilient|xphb",
+    reviewed: Some("41b5c774468f0d2bf5ce5defd6368227666af57e97255e875f098d3d42750950"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Resilient (p. 206)",
+    )),
+    features: [],
+))

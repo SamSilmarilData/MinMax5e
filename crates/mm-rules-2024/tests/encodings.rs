@@ -3,11 +3,13 @@
 //! has, so this reads each file alone: it parses as an [`Encoding`], its Content ID is a
 //! 2024 one from source `xphb`, it carries the `reviewed` hash ADR-0031 asks for, every
 //! citation is at a published tier (ADR-0007: errata, SRD or Corpus, never `Synthetic`),
-//! and an empty Encoding carries its own citation (spec #152, story 3). Whether each hash
-//! matches its record is the local load's to check (`cargo xtask corpus-check`).
+//! and an empty Encoding carries its own citation (spec #152, story 3). A Ruling under
+//! `rulings/` parses as a [`Ruling`] and cites at a published tier too (#172). Whether each
+//! hash matches its record, and each Ruling an Encoding reads exists, is the local load's
+//! to check (`cargo xtask corpus-check`).
 
 use mm_core::effect::{Encoding, FeaturesEncoding};
-use mm_core::{Citation, Ruleset as _, SourceTier};
+use mm_core::{Citation, Ruleset as _, Ruling, SourceRole, SourceTier};
 use mm_rules_2024::Rules2024;
 
 /// The Ruleset and source every real Encoding's Content ID carries.
@@ -56,6 +58,23 @@ fn problems(text: &str) -> Vec<String> {
     problems
 }
 
+/// Each rule `text`, one Ruling file, breaks.
+fn ruling_problems(text: &str) -> Vec<String> {
+    let ruling: Ruling = match ron::Options::default().from_str(text) {
+        Ok(ruling) => ruling,
+        Err(error) => return vec![format!("does not parse as a Ruling: {error}")],
+    };
+    (ruling.citations.iter())
+        .filter(|citation| citation.tier == SourceTier::Synthetic)
+        .map(|citation| {
+            format!(
+                "{} cites `{}` at the Synthetic tier (ADR-0007)",
+                ruling.id, citation.reference
+            )
+        })
+        .collect()
+}
+
 /// Every citation in `encoding`.
 fn citations(encoding: &Encoding) -> Vec<&Citation> {
     match encoding {
@@ -78,7 +97,11 @@ fn every_real_encoding_keeps_the_rules_ci_can_check() {
     let files = Rules2024::encodings().files;
     assert!(!files.is_empty(), "data/rules-2024/ holds Encodings");
     for file in &files {
-        assert_eq!(problems(&file.text), Vec::<String>::new(), "{}", file.name);
+        let found = match file.role {
+            SourceRole::Ruling => ruling_problems(&file.text),
+            SourceRole::Encoding | SourceRole::Records => problems(&file.text),
+        };
+        assert_eq!(found, Vec::<String>::new(), "{}", file.name);
     }
 }
 
@@ -139,4 +162,22 @@ fn a_feature_cited_at_the_synthetic_tier_is_reported() {
         found.len() == 1 && found[0].contains("cites `Test` at the Synthetic tier"),
         "{found:?}"
     );
+}
+
+#[test]
+fn a_ruling_cited_at_the_synthetic_tier_is_reported() {
+    let ruling = Rules2024::encodings()
+        .files
+        .into_iter()
+        .find(|file| file.role == SourceRole::Ruling)
+        .expect("data/rules-2024/rulings/ holds a Ruling");
+    assert_eq!(ruling_problems(&ruling.text), Vec::<String>::new());
+    let text = ruling.text.replace("tier: Corpus", "tier: Synthetic");
+    assert_ne!(text, ruling.text);
+    let found = ruling_problems(&text);
+    assert!(
+        found.len() == 1 && found[0].contains("at the Synthetic tier"),
+        "{found:?}"
+    );
+    assert!(ruling_problems("(id: \"R-X\")")[0].contains("does not parse as a Ruling"));
 }

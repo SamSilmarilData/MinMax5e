@@ -1,0 +1,12 @@
+// Keen Mind. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is a skill (or Expertise in it) and the Study action as a Bonus
+// Action. No damage. So the Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/keen-mind|xphb",
+    reviewed: Some("e90f1c1991e26a049a180c76872454a784f096cc0c36192690430085e280ed63"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Keen Mind (p. 205)",
+    )),
+    features: [],
+))

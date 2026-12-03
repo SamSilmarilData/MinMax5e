@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mm_core::kind;
-use mm_core::records::{BackgroundRecord, FeatRecord, FeatSlot};
+use mm_core::records::{AbilityIncrease, BackgroundRecord, FeatRecord, FeatSlot};
 use mm_core::{Ability, AbilityScores, ContentId, Ruleset};
 use mm_load::Pack;
 use serde::{Deserialize, Serialize};
@@ -223,8 +223,9 @@ pub(crate) fn str_headroom(slots: &[FeatSlot], feats: &[&FeatRecord]) -> i32 {
                         .is_some_and(|category| slot.categories.contains(&category))
                 })
                 .filter_map(|feat| feat.ability_increase.as_ref())
-                .filter(|increase| increase.abilities.contains(&Ability::Str))
-                .map(|increase| increase.amount.max(0))
+                .flat_map(|increase| &increase.alternatives)
+                .filter(|alternative| alternative.abilities.contains(&Ability::Str))
+                .map(|alternative| alternative.amount.max(0))
                 .max()
                 .unwrap_or(0)
         })
@@ -272,6 +273,44 @@ fn raise(mut scores: AbilityScores, ability: Ability, by: i32) -> AbilityScores 
     scores
 }
 
+/// `scores` after each way of taking `increase`: any of its alternatives, raising each
+/// choice of that alternative's `count` different abilities by its amount. Each result
+/// once, in order.
+fn increased(increase: &AbilityIncrease, scores: AbilityScores) -> Vec<AbilityScores> {
+    let mut out = Vec::new();
+    for alternative in &increase.alternatives {
+        raise_each(
+            &alternative.abilities,
+            alternative.count,
+            alternative.amount,
+            scores,
+            &mut out,
+        );
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Pushes `scores` with each choice of `count` different abilities of `abilities` raised
+/// by `amount`.
+fn raise_each(
+    abilities: &[Ability],
+    count: u8,
+    amount: i32,
+    scores: AbilityScores,
+    out: &mut Vec<AbilityScores>,
+) {
+    let Some(left) = count.checked_sub(1) else {
+        out.push(scores);
+        return;
+    };
+    for (i, &ability) in abilities.iter().enumerate() {
+        let raised = raise(scores, ability, amount);
+        raise_each(&abilities[i + 1..], left, amount, raised, out);
+    }
+}
+
 /// Takes a feat in each of `slots` in turn, after the feats `taken`, at `scores`, and
 /// calls `done` with the feats this call took and the final scores of each complete
 /// choice.
@@ -307,8 +346,7 @@ fn fill_from<'p>(
         match &feat.ability_increase {
             None => fill_from(feats, later, taken, from, scores, done),
             Some(increase) => {
-                for &ability in &increase.abilities {
-                    let raised = raise(scores, ability, increase.amount);
+                for raised in increased(increase, scores) {
                     fill_from(feats, later, taken, from, raised, done);
                 }
             }
@@ -332,4 +370,47 @@ fn takes(slot: &FeatSlot, feat: &FeatRecord, taken: &[&ContentId], scores: Abili
                 .any(|&ability| scores.get(ability) >= needs.score)
         })
         && (feat.repeatable || !taken.contains(&&feat.id))
+}
+
+#[cfg(test)]
+mod tests {
+    use mm_core::records::IncreaseAlternative;
+
+    use super::*;
+
+    fn scores(str: i32, dex: i32) -> AbilityScores {
+        AbilityScores {
+            str,
+            dex,
+            con: 10,
+            int: 10,
+            wis: 10,
+            cha: 10,
+        }
+    }
+
+    #[test]
+    fn an_increase_with_two_alternatives_is_taken_either_way() {
+        // After XPHB's Ability Score Improvement, over Str and Dex: +2 to one, or +1 to both.
+        let both = vec![Ability::Str, Ability::Dex];
+        let increase = AbilityIncrease {
+            alternatives: vec![
+                IncreaseAlternative {
+                    abilities: both.clone(),
+                    amount: 2,
+                    count: 1,
+                },
+                IncreaseAlternative {
+                    abilities: both,
+                    amount: 1,
+                    count: 2,
+                },
+            ],
+        };
+        assert_eq!(
+            increased(&increase, scores(15, 19)),
+            [scores(15, 20), scores(16, 20), scores(17, 19)],
+            "Dex stops at 20, so +2 to it gives 20 and +1 to both gives Str 16 Dex 20"
+        );
+    }
 }

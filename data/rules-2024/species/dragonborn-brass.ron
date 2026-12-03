@@ -1,0 +1,17 @@
+// Dragonborn, Brass ancestry: only Breath Weapon changes damage dealt; its resistance,
+// darkvision and, from character level 5, Draconic Flight change no damage dealt.
+Species((
+    id: "2024:species/dragonborn-brass|xphb",
+    reviewed: Some("35a46410042fd4fcf823b8df3f6c3d346a756dd0cbc953cd39195bbe1a9f486f"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Dragonborn, Brass ancestry (p. 187)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Breath Weapon: an area of damage in place of one attack",
+            reason: "a save-for-half area, a proficiency bonus number of times per Long Rest: the turn state has no saving-throw damage and no area, and the engine no uses regained on a rest",
+        ),
+    ],
+))

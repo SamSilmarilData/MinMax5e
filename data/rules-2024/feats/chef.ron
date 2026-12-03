@@ -1,0 +1,12 @@
+// Chef. Its ability score increase is the record's imported field (ADR-0002's amendment).
+// The rest is healing and Temporary Hit Points for the party at rests and from treats. No
+// damage. So the Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/chef|xphb",
+    reviewed: Some("4e009717034fcf4b5535148aec4968c9b9a6989ef34be677b25010f3a84e7e06"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Chef (p. 202)",
+    )),
+    features: [],
+))

@@ -1,0 +1,22 @@
+// Grappler. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Moving a grappled creature changes no damage. What it adds to damage the
+// engine cannot express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/grappler|xphb",
+    reviewed: Some("fae8e46e2eb82f730ddc728d86d9f62f3c4dc20bc6f4a46ec5e890813d193e56"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Grappler (p. 204)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Punch and Grab: an Unarmed Strike that both damages and grapples, once a turn",
+            reason: "the engine has no Unarmed Strike or grapple",
+        ),
+        (
+            feature: "Attack Advantage: advantage on attacks against a creature the character grapples",
+            reason: "the turn state has no grappled target",
+        ),
+    ],
+))

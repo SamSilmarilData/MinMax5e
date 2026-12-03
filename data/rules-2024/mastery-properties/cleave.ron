@@ -1,0 +1,19 @@
+// Cleave: once per turn, a melee hit with the weapon allows one more attack roll with it
+// against a second creature beside the first, whose damage leaves out a positive ability
+// modifier. That damage lands on another creature, and the engine attacks one, so the
+// Encoding is Partial.
+MasteryProperty((
+    id: "2024:mastery-property/cleave|xphb",
+    reviewed: Some("b03a0effcdad79f4c119db61b8b4a1b44b8c771e25ab3b55969e6d3d6cc617b5"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 6, Weapons, Mastery Properties: Cleave (p. 214)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Cleave: after a melee hit, one attack against a second creature, once per turn",
+            reason: "the engine attacks a single target",
+        ),
+    ],
+))

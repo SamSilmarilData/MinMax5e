@@ -1,0 +1,18 @@
+// Elf, High Elf lineage: its cantrip can be swapped on each Long Rest for any Wizard
+// cantrip, among them one that makes a weapon attack with the spellcasting ability and
+// adds damage. Detect Magic (level 3) and Misty Step (level 5) change no damage.
+Species((
+    id: "2024:species/elf-high-elf-lineage|xphb",
+    reviewed: Some("a5901861c07ce6bc54dac09f4cd28260e4d4a635c99934f1c15ecd838f6de713"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Elf, High Elf lineage (p. 189)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "A Wizard cantrip such as True Strike in place of an attack",
+            reason: "a weapon attack with the spellcasting ability, adding Radiant dice from character level 5: the turn state attacks only by the Attack action, with the weapon's own ability, and casts no cantrip",
+        ),
+    ],
+))

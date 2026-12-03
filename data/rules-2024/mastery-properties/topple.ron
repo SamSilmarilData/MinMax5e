@@ -1,0 +1,19 @@
+// Topple: a hit with the weapon can make the target save with Constitution against a DC of
+// 8 plus the attack's ability modifier and the proficiency bonus, or fall Prone, which gives
+// advantage to attacks from within 5 feet. The engine neither tracks a condition on the
+// target nor rolls the target's saves, so the Encoding is Partial.
+MasteryProperty((
+    id: "2024:mastery-property/topple|xphb",
+    reviewed: Some("d62f67368f4931c0569c87fa96d88294975a6bcec762f6b6fe7d70c3254ad3af"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 6, Weapons, Mastery Properties: Topple (p. 214)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Topple: a hit can knock the target Prone on a failed Constitution save",
+            reason: "the turn state tracks no condition on the target, and no target save is rolled",
+        ),
+    ],
+))

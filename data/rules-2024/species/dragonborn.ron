@@ -1,0 +1,19 @@
+// Dragonborn with no ancestry chosen: the base record #158 left pickable (#173's second
+// criterion). Its Breath Weapon is the same as every ancestry's but for the damage
+// type, which changes no number here; its resistance, darkvision and, from character
+// level 5, Draconic Flight change no damage dealt.
+Species((
+    id: "2024:species/dragonborn|xphb",
+    reviewed: Some("51c762e10a7ef486cbdc02aa9d8e8b44dc3dce9de4efbb541a568056b6e2f3fc"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Dragonborn (p. 187)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Breath Weapon: an area of damage in place of one attack",
+            reason: "a save-for-half area, a proficiency bonus number of times per Long Rest: the turn state has no saving-throw damage and no area, and the engine no uses regained on a rest",
+        ),
+    ],
+))

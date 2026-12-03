@@ -1,0 +1,12 @@
+// Dwarf: darkvision, poison resilience, the extra hit points and Stonecunning's
+// tremorsense change no damage dealt. So the Encoding is empty, and its citation is the
+// claim to check.
+Species((
+    id: "2024:species/dwarf|xphb",
+    reviewed: Some("130f7897751d903688acee84496d8eeb188824f509de43c40245215415a8dfbd"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Dwarf (p. 188)",
+    )),
+    features: [],
+))
