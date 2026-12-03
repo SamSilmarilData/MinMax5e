@@ -1,0 +1,11 @@
+// Gnome, Forest Gnome lineage: Minor Illusion and Speak with Animals change no damage
+// dealt, nor do the base traits. So the Encoding is empty.
+Species((
+    id: "2024:species/gnome-forest-gnome-lineage|xphb",
+    reviewed: Some("b2bbc6becd4bbf95e8185d102b1d7cf77e6ce5afa6234254bff11a37dd4772f3"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Gnome, Forest Gnome lineage (p. 191)",
+    )),
+    features: [],
+))

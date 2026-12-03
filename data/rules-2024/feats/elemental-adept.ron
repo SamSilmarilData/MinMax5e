@@ -1,0 +1,20 @@
+// Elemental Adept. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). It reads spells of a chosen damage type; Divine Smite, the only spell in
+// scope (spec #152), deals none of its types, but the feat is damage-relevant for spells
+// beyond it. What it adds to damage the engine cannot express yet, so the Encoding is
+// Partial.
+Feat((
+    id: "2024:feat/elemental-adept|xphb",
+    reviewed: Some("a6734dd1cfcbdd7f1f51fbcfd6da05a03962992e6b7293572d324fc2254bc13e"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Elemental Adept (p. 203)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Energy Mastery: spells of a chosen damage type ignore resistance to it and treat a 1 on their damage dice as a 2",
+            reason: "the engine has no damage types or resistance, and casts no spell of those types",
+        ),
+    ],
+))

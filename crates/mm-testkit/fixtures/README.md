@@ -93,15 +93,19 @@ feature id it backticks exists. An `xtask` test (`fixtures_readme`) checks both 
   background, feats, base items and spell file carry the fields the importer reads, modelled on the
   XPHB records research 08 §4.1 describes, with `tst` names and our own paraphrase, and a
   few it skips (a page, entries, a buckler that is not a weapon, an item property). It also
-  has three records with `_versions` (#158), which go beyond `pack/`: a species with `_mod`
+  has a staff, a spellcasting focus with a weapon category and no weapon flag, as XPHB's
+  Staff and Wooden Staff are, which it imports as a weapon beyond `pack/` (#168), and
+  three records with `_versions` (#158), which go beyond `pack/`: a species with `_mod`
   lineages after the Elf, one with `_abstract` ancestries after the Dragonborn, and a feat
   per class list after Magic Initiate, with a background, Test Initiate, naming one of
   those feats by its lower-cased key, as XPHB's backgrounds name a Magic Initiate list.
   Every JSON file has the top-level `"_fixture": "synthetic"` marker, which the importer
   ignores. Its spell file also holds Test Spark, a cantrip the tests' spell list leaves
-  out (#167). `v1-encodings/` is `pack/`'s encodings and Ruling, each encoding with the
-  reviewed hash of its `v1` record, plus the encodings of the records `_versions` gives and
-  of Test Initiate, so `mm-cli solve` on the imported pack's records that `pack/` has, plus
+  out (#167), and its feats file Test Ability Boost, after XPHB's Ability Score
+  Improvement, whose increase has two alternatives (+2 to one ability, or +1 to each of
+  two; #172); it goes beyond `pack/`, like the `_versions` records. `v1-encodings/` is `pack/`'s encodings and Ruling, each encoding with the
+  reviewed hash of its `v1` record, plus the encodings of the records `_versions` gives,
+  of Test Initiate and of Test Ability Boost, so `mm-cli solve` on the imported pack's records that `pack/` has, plus
   their encodings here, ranks as on `pack/` (`crates/mm-cli/tests/import.rs`). When a `v1` record changes,
   `mm-cli validate-packs` on the new import names each Stale encoding and its new hash.
   `v2/` is `v1/` after a bump: the warrior's Extra Attack class feature and the Test

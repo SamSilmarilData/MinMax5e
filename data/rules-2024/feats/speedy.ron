@@ -1,0 +1,13 @@
+// Speedy. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is movement: more Speed, Dash over difficult terrain, disadvantage
+// on Opportunity Attacks against the character. No damage. So the Encoding is empty, and
+// its citation is the claim to check.
+Feat((
+    id: "2024:feat/speedy|xphb",
+    reviewed: Some("66f3d3d1f909da2f074bce51aba6e373db9c663739c59d3430397f308bf20b70"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Speedy (p. 208)",
+    )),
+    features: [],
+))

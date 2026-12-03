@@ -1,0 +1,18 @@
+// Shield Master. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Its Reaction against Dexterity saves changes no damage dealt. What it adds
+// to damage the engine cannot express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/shield-master|xphb",
+    reviewed: Some("c74c258e313c722798e3d8d3e9994bb3f83c93ee5bad379b58d7922aa64fedcb"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Shield Master (p. 207)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Shield Bash: once a turn, after a melee hit in the Attack action, a shield shove that can knock the target prone",
+            reason: "the engine has no saving throws, shield or prone target",
+        ),
+    ],
+))

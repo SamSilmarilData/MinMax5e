@@ -1,0 +1,18 @@
+// Shadow-Touched. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Invisibility's advantage on the first attack is not modelled either. What it
+// adds to damage the engine cannot express yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/shadow-touched|xphb",
+    reviewed: Some("a36f05e2af4d01521719b2168aeecd0c8a1ceb96bea7d9d216ee311618099466"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Shadow-Touched (p. 207)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Shadow Magic: Invisibility and a chosen level-1 Illusion or Necromancy spell, some of which deal damage, cast once a day free or with slots",
+            reason: "the spell list holds Divine Smite only (spec #152), and the engine has no free daily cast or invisible attacker",
+        ),
+    ],
+))

@@ -1,0 +1,13 @@
+// Athlete. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is movement: a climb speed, standing from prone cheaply, jumping
+// after a short run-up. No damage. So the Encoding is empty, and its citation is the claim
+// to check.
+Feat((
+    id: "2024:feat/athlete|xphb",
+    reviewed: Some("008eca317c6d6b0d6e2109a6b3110cf3a85c718dfd3df9febc639c6eaf584915"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Athlete (p. 202)",
+    )),
+    features: [],
+))

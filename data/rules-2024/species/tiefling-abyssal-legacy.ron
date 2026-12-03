@@ -1,0 +1,20 @@
+// Tiefling, Abyssal legacy: Hold Person (character level 5) paralyses, so attacks
+// against the target have advantage and a hit from close by is a crit. Poison Spray and
+// Ray of Sickness (level 3) deal damage in place of the Attack action, which deals more
+// for a Fighter or Paladin at the levels they come, so they change no best damage; the
+// resistance changes none.
+Species((
+    id: "2024:species/tiefling-abyssal-legacy|xphb",
+    reviewed: Some("66faad16c30dea41019337d48efbe873662ac76207e471d20c6ff9eb448b8a3b"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Tiefling, Abyssal legacy (p. 197)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Hold Person (character level 5): attacks on a paralysed target",
+            reason: "advantage, and a crit on a hit from within 5 feet; cast free once per Long Rest or with a slot: the turn state casts no spell but a rider's smite, and has no uses regained on a rest",
+        ),
+    ],
+))

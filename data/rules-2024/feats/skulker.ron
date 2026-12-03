@@ -1,0 +1,13 @@
+// Skulker. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is Blindsight, help with hiding, and staying hidden after a missed
+// attack. The engine models no hiding, so it changes no damage it computes. So the
+// Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/skulker|xphb",
+    reviewed: Some("ad690a3dcf6d7183534f33f678dbd0712476616f17e44b3f7d77eedbac42dd18"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Skulker (p. 208)",
+    )),
+    features: [],
+))

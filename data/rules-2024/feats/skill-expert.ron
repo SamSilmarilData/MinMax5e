@@ -1,0 +1,12 @@
+// Skill Expert. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest is a skill proficiency and Expertise in one skill. No damage. So
+// the Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/skill-expert|xphb",
+    reviewed: Some("69a461b100cc9373d842b6d726e0640b5ece897ab1bc161601f5fee126304a66"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Skill Expert (p. 207)",
+    )),
+    features: [],
+))

@@ -1,0 +1,14 @@
+// Martial Weapon Training. Its ability score increase is the record's imported field
+// (ADR-0002's amendment). The rest is proficiency with Martial weapons. The engine assumes
+// proficiency with the weapon in a Loadout, and both classes in scope have it already, so
+// it changes no damage here. So the Encoding is empty, and its citation is the claim to
+// check.
+Feat((
+    id: "2024:feat/martial-weapon-training|xphb",
+    reviewed: Some("22bf24ca89f5a3023ff9978cd1f1947e84783d1e291ccefc4baec759696ded93"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Martial Weapon Training (p. 205)",
+    )),
+    features: [],
+))

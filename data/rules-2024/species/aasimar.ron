@@ -1,0 +1,19 @@
+// Aasimar: only Celestial Revelation, from character level 3, changes damage dealt; its
+// resistances, darkvision, Healing Hands and Light Bearer do not. Revelation is a
+// once-per-Long-Rest transformation, so it is left unmodelled until the engine has uses
+// regained on a rest (test-starborn, its mirror, models the rider always on).
+Species((
+    id: "2024:species/aasimar|xphb",
+    reviewed: Some("b5f1ec0e65d3b187d44a974cfa9f99590046c965f208e57035bf1a854ae56cdf"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Aasimar (p. 186)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Celestial Revelation (character level 3): extra damage once per turn while transformed",
+            reason: "a Bonus Action transformation once per Long Rest, adding the proficiency bonus to one hit a turn (one form also hurts creatures nearby): the engine has no uses regained on a rest, and no damage to creatures but the attack's target",
+        ),
+    ],
+))

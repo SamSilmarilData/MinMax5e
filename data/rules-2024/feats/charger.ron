@@ -1,0 +1,19 @@
+// Charger. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Its dash bonus changes no damage. Its charge adds a die to one melee hit a
+// turn after a straight move. What it adds to damage the engine cannot express yet, so the
+// Encoding is Partial.
+Feat((
+    id: "2024:feat/charger|xphb",
+    reviewed: Some("d5ffd1c99489f43119232cd419ec2c7921febaf35b5eca0dd7eb06d752f26962"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Charger (p. 202)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Charge Attack: 1d8 on one melee hit a turn after moving 10 feet straight at the target",
+            reason: "the turn state has no movement, and no rider adds dice without spending a spell slot",
+        ),
+    ],
+))

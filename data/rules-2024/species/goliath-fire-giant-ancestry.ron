@@ -1,0 +1,18 @@
+// Goliath, Fire Giant ancestry: its boon adds damage to a hit, a proficiency bonus
+// number of times per Long Rest. Whether a crit doubles that die is research 02's
+// disputed reading E2, for the Ruling that comes with modelling it.
+Species((
+    id: "2024:species/goliath-fire-giant-ancestry|xphb",
+    reviewed: Some("1bb22727f0e04b0d6b8a02b901bebc2c91d3cf8c3f50720fa8a6e4546fede075"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Goliath, Fire Giant ancestry (p. 192)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Fire's Burn: 1d10 Fire damage on a hit",
+            reason: "a proficiency bonus number of times per Long Rest: the engine has no resource kind for uses regained on a rest",
+        ),
+    ],
+))

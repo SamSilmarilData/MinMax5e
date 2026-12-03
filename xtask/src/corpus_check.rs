@@ -269,9 +269,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let covered = Covered {
             ruleset: "2024",
-            encoded: 30,
+            encoded: 31,
             partial: 0,
-            total: 30,
+            total: 31,
         };
         assert_eq!(coverage(&validated), Some(covered), "{validated}");
     }

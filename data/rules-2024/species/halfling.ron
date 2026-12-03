@@ -1,0 +1,17 @@
+// Halfling: Luck rerolls a 1 on any d20 test, attack rolls among them; Brave, Halfling
+// Nimbleness and Naturally Stealthy change no damage dealt.
+Species((
+    id: "2024:species/halfling|xphb",
+    reviewed: Some("e012be88553b88e6519d335fea50108c26ab914a2db861944065c2c287bc441f"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Halfling (p. 193)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Luck: a 1 on an attack roll's d20 is rerolled",
+            reason: "the d20 tables have no reroll",
+        ),
+    ],
+))

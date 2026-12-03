@@ -16,7 +16,9 @@
 //! - abilities from one of the Base arrays the Query's variant makes (point buy, the
 //!   standard array, or the arrays it gives: [`mm_core::BaseArrays::expand`]), plus the
 //!   background's increases (+2 to one of its abilities and +1 to another, or +1 to each
-//!   of three), plus the increase each half-feat taken chooses;
+//!   of three), plus the increase each half-feat taken chooses: one of its alternatives,
+//!   raising that many different abilities it lists by its amount (XPHB's Ability Score
+//!   Improvement: +2 to one, or +1 to each of two);
 //! - one feat in each of the class's feat slots up to the level, of a category the slot
 //!   takes, whose prerequisite holds when its slot is reached (character level, and an
 //!   ability score as the increases so far leave it), and not one the character already
@@ -34,7 +36,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mm_core::kind;
-use mm_core::records::{BackgroundRecord, ClassRecord, FeatRecord, FeatSlot};
+use mm_core::records::{AbilityIncrease, BackgroundRecord, ClassRecord, FeatRecord, FeatSlot};
 use mm_core::{Ability, AbilityScores, Build, ContentId, Fp, Loadout, Query, Ruleset, RulingSet};
 use mm_engine::{CombatKit, Engine, Evaluation, Mode, TapeCache};
 use mm_load::Pack;
@@ -178,6 +180,27 @@ fn raised(mut scores: AbilityScores, ability: Ability, amount: i32) -> AbilitySc
     scores
 }
 
+/// `base` with each choice `increase` offers: an alternative, and as many different
+/// abilities as it raises among those it lists. A score may repeat; the caller's set of
+/// Builds keeps each once.
+fn feat_increases(increase: &AbilityIncrease, base: AbilityScores) -> Vec<AbilityScores> {
+    let mut out = Vec::new();
+    for alternative in &increase.alternatives {
+        // Each subset of the listed abilities, by bitmask, of the alternative's size.
+        let listed = &alternative.abilities;
+        for mask in 0u32..(1 << listed.len()) {
+            if mask.count_ones() != u32::from(alternative.count) {
+                continue;
+            }
+            let chosen = (listed.iter().enumerate()).filter(|(i, _)| mask & (1 << i) != 0);
+            out.push(chosen.fold(base, |scores, (_, &ability)| {
+                raised(scores, ability, alternative.amount)
+            }));
+        }
+    }
+    out
+}
+
 /// The feats taken so far, the Origin feat first, and the scores they leave.
 #[derive(Clone)]
 struct Path {
@@ -204,16 +227,14 @@ fn take_feats<R: Ruleset>(
         if !fits(feat, slot, path) {
             continue;
         }
-        let increases: Vec<Option<Ability>> = match &feat.ability_increase {
-            Some(increase) => increase.abilities.iter().copied().map(Some).collect(),
-            None => vec![None],
+        let after: Vec<AbilityScores> = match &feat.ability_increase {
+            Some(increase) => feat_increases(increase, path.scores),
+            None => vec![path.scores],
         };
-        for ability in increases {
+        for scores in after {
             let mut next = path.clone();
             next.taken.push(feat.id.clone());
-            if let (Some(ability), Some(increase)) = (ability, &feat.ability_increase) {
-                next.scores = raised(next.scores, ability, increase.amount);
-            }
+            next.scores = scores;
             take_feats(pack, rest, &mut next, out);
         }
     }
@@ -334,4 +355,43 @@ pub fn ranked_kits(ranked: Vec<Scored>) -> Vec<Scored> {
             seen.insert((scored.keys.shape_key.clone(), scored.keys.params_fp.clone()))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use mm_core::records::IncreaseAlternative;
+
+    use super::*;
+
+    #[test]
+    fn a_feat_with_two_alternatives_offers_each() {
+        // After XPHB's Ability Score Improvement, over Str and Dex: +2 to one, or +1 to both.
+        let both = vec![Ability::Str, Ability::Dex];
+        let increase = AbilityIncrease {
+            alternatives: vec![
+                IncreaseAlternative {
+                    abilities: both.clone(),
+                    amount: 2,
+                    count: 1,
+                },
+                IncreaseAlternative {
+                    abilities: both,
+                    amount: 1,
+                    count: 2,
+                },
+            ],
+        };
+        let base = AbilityScores {
+            str: 15,
+            dex: 19,
+            con: 10,
+            int: 10,
+            wis: 10,
+            cha: 10,
+        };
+        let found: BTreeSet<(i32, i32)> = (feat_increases(&increase, base).iter())
+            .map(|scores| (scores.str, scores.dex))
+            .collect();
+        assert_eq!(found, BTreeSet::from([(15, 20), (16, 20), (17, 19)]));
+    }
 }

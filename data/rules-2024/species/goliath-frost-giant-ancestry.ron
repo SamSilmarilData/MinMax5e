@@ -1,0 +1,17 @@
+// Goliath, Frost Giant ancestry: its boon adds damage to a hit, a proficiency bonus
+// number of times per Long Rest; the speed it takes away changes no damage dealt.
+Species((
+    id: "2024:species/goliath-frost-giant-ancestry|xphb",
+    reviewed: Some("023267f9c1b5baf93d3d65b19a6dcce72e2e4c71f1e25219ebb9329b96000561"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Goliath, Frost Giant ancestry (p. 192)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Frost's Chill: 1d6 Cold damage on a hit",
+            reason: "a proficiency bonus number of times per Long Rest: the engine has no resource kind for uses regained on a rest",
+        ),
+    ],
+))

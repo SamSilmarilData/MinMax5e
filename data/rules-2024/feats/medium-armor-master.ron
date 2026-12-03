@@ -1,0 +1,12 @@
+// Medium Armor Master. Its ability score increase is the record's imported field
+// (ADR-0002's amendment). The rest is defence: more AC from Dexterity in Medium armor. No
+// damage. So the Encoding is empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/medium-armor-master|xphb",
+    reviewed: Some("c7faa8f55c63b9d83a33b69804641d5c29e395684f6e232cf594bb0d40e40cb2"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Medium Armor Master (p. 205)",
+    )),
+    features: [],
+))

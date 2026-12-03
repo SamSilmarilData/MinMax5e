@@ -1,0 +1,18 @@
+// Crusher. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). Its push changes no damage. What it adds to damage the engine cannot express
+// yet, so the Encoding is Partial.
+Feat((
+    id: "2024:feat/crusher|xphb",
+    reviewed: Some("540a8642ac77260769ede4ee7c0dee70c181337e24adfc58aadc1280ae4a99fd"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Crusher (p. 203)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Enhanced Critical: attacks against a creature it crits with Bludgeoning damage have advantage until the character's next turn",
+            reason: "weapon records carry no damage type, and no rider grants advantage to more than the next attack",
+        ),
+    ],
+))

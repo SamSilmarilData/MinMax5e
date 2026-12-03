@@ -1,0 +1,13 @@
+// Slasher. Its ability score increase is the record's imported field (ADR-0002's
+// amendment). The rest slows a creature hit with Slashing damage and, on a crit, gives it
+// disadvantage on its own attacks. Neither raises the damage dealt. So the Encoding is
+// empty, and its citation is the claim to check.
+Feat((
+    id: "2024:feat/slasher|xphb",
+    reviewed: Some("c80d4d4cdaccf96a888a01f4363728b3a5667ea5ef6721abec406430ec7e2719"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 5, General Feats: Slasher (p. 208)",
+    )),
+    features: [],
+))

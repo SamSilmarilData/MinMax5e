@@ -118,6 +118,37 @@
 			]
 		},
 		{
+			"name": "Test Ability Boost",
+			"source": "TST",
+			"page": 8,
+			"category": "G",
+			"prerequisite": [
+				{
+					"level": 4
+				}
+			],
+			"repeatable": true,
+			"ability": [
+				{
+					"choose": {
+						"from": ["str", "dex", "con", "int", "wis", "cha"],
+						"amount": 2
+					},
+					"hidden": true
+				},
+				{
+					"choose": {
+						"from": ["str", "dex", "con", "int", "wis", "cha"],
+						"count": 2
+					},
+					"hidden": true
+				}
+			],
+			"entries": [
+				"Raise one ability by two, or two abilities by one each."
+			]
+		},
+		{
 			"name": "Test Magic Adept",
 			"source": "TST",
 			"page": 8,

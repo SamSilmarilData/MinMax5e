@@ -1,0 +1,21 @@
+// Human: Resourceful gives Heroic Inspiration on each Long Rest, a reroll; Versatile
+// gives an Origin feat, some of which change damage; Skillful does not.
+Species((
+    id: "2024:species/human|xphb",
+    reviewed: Some("3cefd413191895c073b14e93cf08bc955ca861e3d7adc6202540ee25bbba8f3c"),
+    citation: Some((
+        tier: Corpus,
+        reference: "XPHB, chapter 4, Species Descriptions: Human (p. 194)",
+    )),
+    features: [],
+    unmodelled: [
+        (
+            feature: "Resourceful: Heroic Inspiration after each Long Rest",
+            reason: "a reroll of one die: the d20 tables have no reroll, and the engine no uses regained on a rest",
+        ),
+        (
+            feature: "Versatile: an Origin feat of the player's choice",
+            reason: "a species record grants no feat, so a Build takes its one Origin feat from its background",
+        ),
+    ],
+))

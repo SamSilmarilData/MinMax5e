@@ -1,0 +1,10 @@
+// fixture: synthetic
+// v1's feat after XPHB's Ability Score Improvement (#172), reviewed against v1's record.
+// Its increase, +2 to one ability or +1 to each of two, is in its record; it does nothing
+// else, so the encoding is empty. It goes beyond the fixture pack (`pack/`), so the
+// solver's fixture search space stays as it is.
+Feat((
+    id: "2024:feat/test-ability-boost|tst",
+    reviewed: Some("acdaefaff0f8b9ea0079024f7593ca2654dececbf1576a9d4268c40c5cbf4662"),
+    features: [],
+))
