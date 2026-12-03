@@ -1,0 +1,161 @@
+// The Fighter. What the record's imported fields carry is not repeated here: its feat
+// slots (the Fighting Style feat at level 1, a General or Origin feat at each Ability
+// Score Improvement) and its subclass level (ADR-0002's amendment). Its subclass features
+// are the subclass Encodings'.
+//
+// Weapon Mastery's count of weapon kinds (three, rising with level) is not encoded: the
+// engine applies the mastery property of every weapon in the Loadout, which holds fewer.
+// Features that change no damage are encoded with no riders, so each is a cited claim.
+Class((
+    class: "2024:class/fighter|xphb",
+    reviewed: Some("9104cc3d9958c6ef4dd83e5dae442401c09a37f2f3a332f5707b208368ae541b"),
+    features: [
+        (
+            level: 1,
+            name: "Fighting Style",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Fighting Style (p. 91)"),
+            riders: [],
+        ),
+        (
+            level: 1,
+            name: "Second Wind",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Second Wind (p. 91)"),
+            riders: [],
+        ),
+        (
+            level: 1,
+            name: "Weapon Mastery",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Weapon Mastery (p. 91)"),
+            riders: [],
+            grants: [WeaponMastery],
+        ),
+        (
+            level: 2,
+            name: "Tactical Mind",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Tactical Mind (p. 91)"),
+            riders: [],
+        ),
+        (
+            level: 3,
+            name: "Fighter Subclass",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Fighter Subclass (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 4,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Ability Score Improvement (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 5,
+            name: "Extra Attack",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Extra Attack (p. 92)"),
+            riders: [],
+            grants: [ExtraAttack(2)],
+        ),
+        (
+            level: 5,
+            name: "Tactical Shift",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Tactical Shift (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 6,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Ability Score Improvement (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 8,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Ability Score Improvement (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 9,
+            name: "Indomitable",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Indomitable (p. 92)"),
+            riders: [],
+        ),
+        // Swapping a weapon's mastery property for Push, Sap or Slow deals no damage of
+        // its own against one target.
+        (
+            level: 9,
+            name: "Tactical Master",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Tactical Master (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 11,
+            name: "Two Extra Attacks",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Two Extra Attacks (p. 92)"),
+            riders: [],
+            grants: [ExtraAttack(3)],
+        ),
+        (
+            level: 12,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Ability Score Improvement (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 13,
+            name: "Indomitable",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Indomitable (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 14,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Ability Score Improvement (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 16,
+            name: "Ability Score Improvement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Ability Score Improvement (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 17,
+            name: "Indomitable",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Indomitable (p. 92)"),
+            riders: [],
+        ),
+        (
+            level: 20,
+            name: "Three Extra Attacks",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Class Features: Three Extra Attacks (p. 92)"),
+            riders: [],
+            grants: [ExtraAttack(4)],
+        ),
+    ],
+    // Each cites its section in a comment, as an unmodelled feature has no citation field.
+    unmodelled: [
+        // XPHB, chapter 3, Fighter Class Features: Action Surge (p. 91).
+        (
+            level: 2,
+            feature: "Action Surge: one more action on a turn, once per rest",
+            reason: "the turn state has one action per turn",
+        ),
+        // XPHB, chapter 3, Fighter Class Features: Studied Attacks (p. 92).
+        (
+            level: 13,
+            feature: "Studied Attacks: a miss gives advantage on the next attack roll against that target",
+            reason: "advantage on the next attack is granted on a hit only: a Kit Shape's row has no flag for a miss",
+        ),
+        // XPHB, chapter 3, Fighter Class Features: Action Surge (p. 91).
+        (
+            level: 17,
+            feature: "Action Surge, two uses: twice per rest, once on a turn",
+            reason: "the turn state has one action per turn",
+        ),
+        // XPHB, chapter 3, Fighter Class Features: Epic Boon (p. 92).
+        (
+            level: 19,
+            feature: "Epic Boon: an Epic Boon feat or another feat",
+            reason: "the imported record has no feat slot for it, as an Epic Boon has no feat category",
+        ),
+    ],
+))

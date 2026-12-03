@@ -1,0 +1,60 @@
+// The Psi Warrior. Its strikes spend Psionic Energy Dice, a resource kind the engine does
+// not have, so Psionic Strike and each feature that builds on it is declared unmodelled.
+// Features that change no damage (defence, movement, saves) are encoded with no riders.
+Subclass((
+    subclass: "2024:subclass/fighter/psi-warrior|xphb",
+    reviewed: Some("2d62d7bc4c251583596efef0cbaf5533da3ed1df570ba5818cbbc340bfd1bfbf"),
+    features: [
+        (
+            level: 3,
+            name: "Protective Field",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Psionic Power: Protective Field (p. 98)"),
+            riders: [],
+        ),
+        (
+            level: 3,
+            name: "Telekinetic Movement",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Psionic Power: Telekinetic Movement (p. 98)"),
+            riders: [],
+        ),
+        (
+            level: 7,
+            name: "Psi-Powered Leap",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Telekinetic Adept: Psi-Powered Leap (p. 99)"),
+            riders: [],
+        ),
+        (
+            level: 10,
+            name: "Guarded Mind",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Guarded Mind (p. 99)"),
+            riders: [],
+        ),
+        (
+            level: 15,
+            name: "Bulwark of Force",
+            citation: (tier: Corpus, reference: "XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Bulwark of Force (p. 99)"),
+            riders: [],
+        ),
+    ],
+    // Each cites its section in a comment, as an unmodelled feature has no citation field.
+    unmodelled: [
+        // XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Psionic Power: Psionic Strike (p. 98).
+        (
+            level: 3,
+            feature: "Psionic Strike: once a turn, a weapon hit spends a Psionic Energy Die for force damage, the die growing at levels 5, 11 and 17",
+            reason: "Psionic Energy Dice are not a resource kind",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Telekinetic Adept: Telekinetic Thrust (p. 99).
+        (
+            level: 7,
+            feature: "Telekinetic Thrust: a Psionic Strike can knock its target prone",
+            reason: "Psionic Energy Dice are not a resource kind, and the turn state has no prone target",
+        ),
+        // XPHB, chapter 3, Fighter Subclasses: Psi Warrior: Telekinetic Master (p. 99).
+        (
+            level: 18,
+            feature: "Telekinetic Master: Telekinesis, and a weapon attack as a Bonus Action while concentrating on it",
+            reason: "the pack holds no Telekinesis spell, and the turn state offers a Bonus Action attack on a crit only",
+        ),
+    ],
+))

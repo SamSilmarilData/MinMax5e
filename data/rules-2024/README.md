@@ -1,8 +1,9 @@
 # 2024 encodings
 
 Hand-written RON Encodings of 2024-rules mechanics, one file per content item, in a
-folder per kind (`backgrounds/`, `feats/`, whose Origin, Fighting Style and Epic Boon
-feats sit in a folder per category), embedded by `mm-rules-2024` at build time and loaded
+folder per kind (`backgrounds/`, `classes/`, `subclasses/` with a folder per class, and
+`feats/`, whose Origin, Fighting Style and Epic Boon feats sit in a folder per category),
+embedded by `mm-rules-2024` at build time and loaded
 by `mm-load` (ADR-0002, ADR-0010, ADR-0035).
 
 Each encodes a Corpus record, so it loads only beside an import of the real Corpus: a
