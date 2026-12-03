@@ -835,9 +835,8 @@ impl<'s, R: Ruleset> Loader<'s, R> {
                 source,
                 id,
                 format!(
-                    "{id} is a level-{level} spell, but its encoding spends a spell slot: the \
-                     engine's slot cost and slot dice count from a level-1 slot, so only a \
-                     level-1 spell may spend one"
+                    "{id} is a level-{level} spell, but its encoding spends a spell slot, \
+                     which only a level-1 spell's encoding may"
                 ),
             );
         }

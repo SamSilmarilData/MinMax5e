@@ -5,12 +5,12 @@ expression: stderr
 error: the pack has 1 problem(s)
     Diagnostic severity: error
 
-Error: 2024:spell/test-greater-smite|tst is a level-3 spell, but its encoding spends a spell slot: the engine's slot cost and slot dice count from a level-1 slot, so only a level-1 spell may spend one
+Error: 2024:spell/test-greater-smite|tst is a level-3 spell, but its encoding spends a spell slot, which only a level-1 spell's encoding may
     Diagnostic severity: error
 
-Begin snippet for malformed/slot-spell-above-level-1/encodings/test-greater-smite.ron starting at line 5, column 1
+Begin snippet for malformed/slot-spell-above-level-1/encodings/test-greater-smite.ron starting at line 4, column 1
 
-snippet line 5: Spell((
-snippet line 6:     id: "2024:spell/test-greater-smite|tst",
-    label at line 6, columns 9 to 43: here
-snippet line 7:     features: [
+snippet line 4: Spell((
+snippet line 5:     id: "2024:spell/test-greater-smite|tst",
+    label at line 5, columns 9 to 43: here
+snippet line 6:     features: [

@@ -102,7 +102,10 @@ pub(crate) struct OriginKey {
 /// One factor class of the origin-and-feats factor: its least member, and the rest on
 /// demand (the module doc's "Classes, not members").
 ///
-/// It serialises, compares and prints as the list of its members.
+/// Its `PartialEq`, `Debug` and `Serialize` each list every member, as
+/// [`members`](Self::members) gives them. A joined class on real content can hold too
+/// many to list, so none of the three finishes for one there;
+/// [#178](https://github.com/SamSilmarilData/MinMax5e/issues/178) caps them.
 #[derive(Clone)]
 pub struct Origins {
     least: OriginAndFeats,
