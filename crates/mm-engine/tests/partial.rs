@@ -1,5 +1,6 @@
 //! Which Partial encodings `compile` notes a Build read (#175, through the `mm-engine`
-//! facade): the class and feat shapes the seam-1 fixture, a subclass, does not reach.
+//! facade): the class, feat and granted-spell shapes the seam-1 fixture, a subclass, does
+//! not reach.
 
 use mm_core::RulingSet;
 use mm_core::effect::PartialRead;
@@ -14,8 +15,14 @@ const WARRIOR_END: &str = "            grants: [ExtraAttack(2)],\n        ),\n  
 /// The Origin feat's empty features, as `test-steady.ron` writes them.
 const STEADY_FEATURES: &str = "feat/test-steady|tst\",\n    features: [],\n";
 
+/// The smite spell's Content ID and the opening of its features, as `test-smite.ron`
+/// writes them (its record names the spell next, so the record is left alone).
+const SMITE_ID: &str = "spell/test-smite|tst\",\n";
+const SMITE_FEATURES: &str = "    features: [\n";
+
 /// The fixture pack with an unmodelled feature declared on the warrior at level 2, after
-/// the Fighter's Action Surge, and one on the Origin feat every fixture Build takes.
+/// the Fighter's Action Surge, one on the Origin feat every fixture Build takes, and one on
+/// the smite spell the crusader is granted at level 1.
 fn declared() -> Pack<TestRules> {
     fixtures::pack_edited::<TestRules>(|text| {
         text.replace(
@@ -30,6 +37,13 @@ fn declared() -> Pack<TestRules> {
             &format!(
                 "{STEADY_FEATURES}    unmodelled: [(feature: \"Test Poise\", reason: \"no \
                  Reactions\")],\n"
+            ),
+        )
+        .replace(
+            &format!("{SMITE_ID}{SMITE_FEATURES}"),
+            &format!(
+                "{SMITE_ID}    unmodelled: [(feature: \"Test Smite on a fiend\", reason: \"no \
+                 Fact for the target's type\")],\n{SMITE_FEATURES}"
             ),
         )
     })
@@ -64,6 +78,18 @@ fn a_class_feature_is_read_from_its_level_and_a_feat_whenever_it_is_taken() {
     assert_eq!(
         compile(&pack, "warrior-5", 5).labels.partial,
         vec![surge, steady]
+    );
+}
+
+#[test]
+fn a_granted_spell_is_read_from_the_class_level_that_grants_it() {
+    let pack = declared();
+    assert_eq!(
+        compile(&pack, "crusader-1", 1).labels.partial,
+        vec![
+            read("test:feat/test-steady|tst", &["Test Poise"]),
+            read("test:spell/test-smite|tst", &["Test Smite on a fiend"]),
+        ]
     );
 }
 

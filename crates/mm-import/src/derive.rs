@@ -17,6 +17,8 @@
 //!   such as a feature, are not modelled), `ability`'s increase, `repeatable`.
 //! - `baseitem` with `weapon: true`: `dmg1`, the Heavy, Light and Two-Handed properties
 //!   (the others are not modelled yet, `mm_core::records::WeaponProperty`), `mastery`.
+//! - `spell`: `level`. Its casting time, components and damage are what its encoding
+//!   states, reviewed against the record's hash (ADR-0002's amendment, ADR-0031).
 //!
 //! It runs on the records the `select` module kept, the 2024 ones and the Legacy-compatible
 //! 2014 ones, and gives each a `2024:` Content ID. A subclass belongs to the kept class
@@ -27,11 +29,13 @@
 
 use std::collections::BTreeSet;
 
-use mm_core::kind::{Background, Class, Feat, Item, Kind, MasteryProperty, Species, Subclass};
+use mm_core::kind::{
+    Background, Class, Feat, Item, Kind, MasteryProperty, Species, Spell, Subclass,
+};
 use mm_core::records::{
     AbilityIncrease, AbilityMinimum, BackgroundRecord, ClassRecord, DiceTerm, FeatCategory,
-    FeatRecord, FeatSlot, NamedRecord, Prerequisite, Record, SubclassRecord, WeaponProperty,
-    WeaponRecord,
+    FeatRecord, FeatSlot, NamedRecord, Prerequisite, Record, SpellRecord, SubclassRecord,
+    WeaponProperty, WeaponRecord,
 };
 use mm_core::{Ability, ContentId, UpstreamKey, UpstreamRecord};
 use serde_json::{Map, Value};
@@ -53,6 +57,7 @@ pub struct Gathered {
     pub(crate) feat: Vec<Value>,
     pub(crate) baseitem: Vec<Value>,
     pub(crate) item_mastery: Vec<Value>,
+    pub(crate) spell: Vec<Value>,
 }
 
 impl Gathered {
@@ -88,7 +93,7 @@ impl Gathered {
     }
 
     /// Each list, with the 5e.tools key its records are gathered from.
-    pub(crate) fn lists_mut(&mut self) -> [(&'static str, &mut Vec<Value>); 9] {
+    pub(crate) fn lists_mut(&mut self) -> [(&'static str, &mut Vec<Value>); 10] {
         [
             ("class", &mut self.class),
             ("subclass", &mut self.subclass),
@@ -99,6 +104,7 @@ impl Gathered {
             ("feat", &mut self.feat),
             ("baseitem", &mut self.baseitem),
             ("itemMastery", &mut self.item_mastery),
+            ("spell", &mut self.spell),
         ]
     }
 
@@ -133,6 +139,7 @@ impl Gathered {
         let weapons = (self.baseitem.iter())
             .filter(|r| r.get("weapon").and_then(Value::as_bool) == Some(true));
         kind(each(weapons, |r| cx.weapon(r))?);
+        kind(each(&self.spell, Upstream::spell)?);
         Ok(records)
     }
 }
@@ -278,6 +285,20 @@ impl Upstream<'_> {
             prerequisite: prerequisite(self)?,
             ability_increase: ability_increase(self)?,
             repeatable: self.get("repeatable").and_then(Value::as_bool) == Some(true),
+        }))
+    }
+
+    fn spell(&self) -> Result<Record, ImportError> {
+        let name = self.str("name")?;
+        let level = (self.get("level").and_then(Value::as_u64))
+            .and_then(|level| u8::try_from(level).ok())
+            .filter(|level| *level <= 9)
+            .ok_or_else(|| self.error("has no `level` from 0 to 9"))?;
+        Ok(Record::Spell(SpellRecord {
+            id: self.id::<Spell>(&[name], self.str("source")?)?,
+            name: name.to_owned(),
+            upstream: self.upstream_record(&[])?,
+            level,
         }))
     }
 }

@@ -2,7 +2,7 @@
 source: crates/mm-cli/tests/import.rs
 expression: scratch.redact(&stdout)
 ---
-Imported lock 3d111a0188fbacbf: 32 record(s) for Ruleset 2024
+Imported lock 4dd498bd08063ba3: 33 record(s) for Ruleset 2024
      2 class
      4 subclass
      9 species
@@ -10,6 +10,7 @@ Imported lock 3d111a0188fbacbf: 32 record(s) for Ruleset 2024
     10 feat
      2 mastery-property
      3 item
+     1 spell
 Ruleset 2014, read and not written: 3 record(s)
      1 class
      2 subclass
@@ -22,11 +23,13 @@ Dropped: 3 record(s)
 Out of the class scope: 2 record(s)
      1 class
      1 subclass
+Not in the spell list: 1 record(s)
+     1 spell
 Drift, keys not recognised: 1 record(s)
      1 class.tstDrift
 Legacy-compatible candidates, 2014 subclasses: 1
   Test Champion|Test Warrior|TSTL|TSTL
-Pack: [scratch]/cache/packs/3d111a0188fbacbf/2024
+Pack: [scratch]/cache/packs/4dd498bd08063ba3/2024
   2024:class/test-crusader|tst  Test Crusader|TST
   2024:class/test-warrior|tst  Test Warrior|TST
   2024:subclass/test-crusader/test-ancients|tst  Test Ancients|Test Crusader|TST|TST
@@ -59,5 +62,6 @@ Pack: [scratch]/cache/packs/3d111a0188fbacbf/2024
   2024:item/test-greatblade|tst  Test Greatblade|TST
   2024:item/test-plainblade|tst  Test Plainblade|TST
   2024:item/test-sideblade|tst  Test Sideblade|TST
+  2024:spell/test-smite|tst  Test Smite|TST
 Stale encodings: 0
 Keys added or removed: no baseline, no earlier import in the cache

@@ -1,0 +1,67 @@
+{
+	"_fixture": "synthetic",
+	"spell": [
+		{
+			"name": "Test Smite",
+			"source": "TST",
+			"page": 11,
+			"level": 1,
+			"school": "V",
+			"time": [
+				{
+					"number": 1,
+					"unit": "bonus",
+					"condition": "right after a hit with a weapon"
+				}
+			],
+			"range": {
+				"type": "point",
+				"distance": {
+					"type": "self"
+				}
+			},
+			"components": {
+				"v": true
+			},
+			"duration": [
+				{
+					"type": "instant"
+				}
+			],
+			"entries": [
+				"The struck target takes extra radiant dice, more with a higher slot."
+			],
+			"entriesHigherLevel": [
+				{
+					"type": "entries",
+					"name": "Using a Higher-Level Spell Slot",
+					"entries": [
+						"One more die for each slot level above 1."
+					]
+				}
+			],
+			"damageInflict": [
+				"radiant"
+			],
+			"miscTags": [
+				"SGT"
+			]
+		},
+		{
+			"name": "Test Spark",
+			"source": "TST",
+			"page": 11,
+			"level": 0,
+			"school": "V",
+			"time": [
+				{
+					"number": 1,
+					"unit": "action"
+				}
+			],
+			"entries": [
+				"A cantrip no rulesets.toml lists, so the import leaves it out."
+			]
+		}
+	]
+}
