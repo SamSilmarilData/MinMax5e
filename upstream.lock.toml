@@ -109,3 +109,79 @@ sha256 = "73b9e26b579de8a2410a5a1f9964046e3aca2c62ea490b991ca0c52688685a0e"
 [[file]]
 path = "data/races.json"
 sha256 = "52fed56ef23e7205e4b4806fe54393e7f713d57326f450e24870d8ee698856f8"
+
+[[file]]
+path = "data/spells/spells-aag.json"
+sha256 = "b93bba21b59b457c04c387d7fddbf185bf5eeac16cecff8b6224736149b960a1"
+
+[[file]]
+path = "data/spells/spells-ai.json"
+sha256 = "9bfe1cc5da489e8f5a803aaf3c965b1a1f77dff5d911b7a5a407822502a59ddb"
+
+[[file]]
+path = "data/spells/spells-aitfr-avt.json"
+sha256 = "d6df59a02812d07ffe6f1d5e5317805eea677586b75d693f1d9904fb0468dcb9"
+
+[[file]]
+path = "data/spells/spells-au.json"
+sha256 = "eb359842ce562c83edb21c1d60e0b5e6c1fe965469c8dc5e8c8c855f3f702422"
+
+[[file]]
+path = "data/spells/spells-bmt.json"
+sha256 = "cdbcb5381e2296e3d1ffdf11b5442be3ddb4c32fff62a60694c6bf1b49af7741"
+
+[[file]]
+path = "data/spells/spells-efa.json"
+sha256 = "e4c35eb6a906e59a5a93c4eb00af39e63a8c5714cc847e038444a9e92ebbdac2"
+
+[[file]]
+path = "data/spells/spells-egw.json"
+sha256 = "26391bfe984b09ce963daa386d7dc0eb216590131d38379f4cdaee0de2e48dbd"
+
+[[file]]
+path = "data/spells/spells-frhof.json"
+sha256 = "f6fb29299504a658c1f3828bdf9b9413c9f66bbe3b615d55acfecf0be01666e5"
+
+[[file]]
+path = "data/spells/spells-ftd.json"
+sha256 = "f639b4dea7a3e66d720826c17178c41d878f1cf96c1490443765ab1a1a54377a"
+
+[[file]]
+path = "data/spells/spells-ggr.json"
+sha256 = "d85aefacdeccf8bc395f872b3c0ebb64a0bc2cf77da2fbbcd9554eddb58542a1"
+
+[[file]]
+path = "data/spells/spells-idrotf.json"
+sha256 = "b57aa142fc19fe209332a852a9aa31a99ba8d03d4a4a39348f8f0dbb9d6ea813"
+
+[[file]]
+path = "data/spells/spells-llk.json"
+sha256 = "ec4eb3de178b7140067842f6b7ba72fe8c1c9d2ef253722bec102266df0e1f04"
+
+[[file]]
+path = "data/spells/spells-phb.json"
+sha256 = "41731ecfc0b4da49315e65e7999181b276a1cb40ee3136f75b4051e6ba115dd3"
+
+[[file]]
+path = "data/spells/spells-sato.json"
+sha256 = "4ebeaf6278bc90dbb948588fad5c39a32e0b1e40becc94929e5a17d50756f680"
+
+[[file]]
+path = "data/spells/spells-scc.json"
+sha256 = "76cfd4b23cb6c21b74c2e24aaff55113f343b699aafaf8a11656e83978b52ed8"
+
+[[file]]
+path = "data/spells/spells-tce.json"
+sha256 = "c5cec734c8d6700032313ac7117d0d9c6891e6a21b5a4933e91e47cc82356b32"
+
+[[file]]
+path = "data/spells/spells-wow.json"
+sha256 = "3f730a896736ad437b5773462f4eefc155d2305bd3d6e9b21749346a44496943"
+
+[[file]]
+path = "data/spells/spells-xge.json"
+sha256 = "14a181a18cabcf68d4a21b72c93dafdae15bd6cc4f192be75148bc6a8d60c394"
+
+[[file]]
+path = "data/spells/spells-xphb.json"
+sha256 = "4f5dc87ee487a9c2efb461bfe392cb5a7f4a47757edd8a87ab58d3821728dcf7"

@@ -67,8 +67,8 @@ struct WeaponContribution {
 /// class level grants, the class's before the subclass's, and the class's slot table row.
 #[derive(Debug, PartialEq)]
 struct ClassContribution {
-    /// Whether the class, and the subclass if any, are encoded: compile refuses one that
-    /// is not.
+    /// Whether the class, the subclass if any, and every spell they grant by the level are
+    /// encoded: compile refuses one that is not.
     encoded: bool,
     gained: Vec<Gains>,
     slots: SlotRow,
@@ -294,14 +294,17 @@ impl<'q> Projector<'q> {
                     continue;
                 }
                 let own = subclass.and_then(|sub| sub.encoding.as_ref());
+                let gained = class_gains(
+                    pack,
+                    class.encoding.as_ref().map(|e| e.features.as_slice()),
+                    own.map(|e| e.features.as_slice()),
+                    level,
+                );
                 let contribution = ClassContribution {
                     encoded: class.encoding.is_some()
-                        && subclass.is_none_or(|sub| sub.encoding.is_some()),
-                    gained: class_gains(
-                        class.encoding.as_ref().map(|e| e.features.as_slice()),
-                        own.map(|e| e.features.as_slice()),
-                        level,
-                    ),
+                        && subclass.is_none_or(|sub| sub.encoding.is_some())
+                        && gained.is_some(),
+                    gained: gained.unwrap_or_default(),
                     slots: slot_row.clone(),
                 };
                 let key = ClassKey {
@@ -320,12 +323,15 @@ impl<'q> Projector<'q> {
 }
 
 /// The riders and grants a class at `level` gains, in the order compile gains them: at
-/// each class level, the class's features of that level, then the subclass's.
-fn class_gains(
+/// each class level, the class's features of that level, then the subclass's, each
+/// followed by the features of the spells it grants. `None` if a spell it grants is not
+/// an encoded spell of `pack`, which compile refuses.
+fn class_gains<R: Ruleset>(
+    pack: &Pack<R>,
     class: Option<&[LevelFeature]>,
     subclass: Option<&[LevelFeature]>,
     level: u8,
-) -> Vec<Gains> {
+) -> Option<Vec<Gains>> {
     let mut gained = Vec::new();
     for at in 1..=level {
         for feature in class
@@ -335,7 +341,15 @@ fn class_gains(
             .filter(|feature| feature.level == at)
         {
             gained.push((feature.riders.clone(), feature.grants.clone()));
+            for spell in &feature.spells {
+                let found = pack.features_def::<kind::Spell>(spell)?;
+                let encoding = pack[found].encoding.as_ref()?;
+                gained.extend(
+                    (encoding.features.iter())
+                        .map(|feature| (feature.riders.clone(), feature.grants.clone())),
+                );
+            }
         }
     }
-    gained
+    Some(gained)
 }

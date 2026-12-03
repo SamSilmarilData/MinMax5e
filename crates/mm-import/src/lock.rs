@@ -49,6 +49,10 @@ pub struct LockError(#[from] toml::de::Error);
 /// those [`is_corpus_file`] accepts.
 pub const CLASS_DIRECTORY: &str = "data/class";
 
+/// The directory holding the spell files, one `spells-<source>.json` per source; a lock
+/// pins those [`is_corpus_file`] accepts.
+pub const SPELL_DIRECTORY: &str = "data/spells";
+
 /// The Corpus files outside [`CLASS_DIRECTORY`]: species, backgrounds, feats and base
 /// items.
 pub const CORPUS_FILES: [&str; 4] = [
@@ -59,14 +63,19 @@ pub const CORPUS_FILES: [&str; 4] = [
 ];
 
 /// Whether the import reads the file at `path`, relative to the repository root: the class
-/// files and [`CORPUS_FILES`] (spec #150's record kinds).
+/// files, the spell files (#167) and [`CORPUS_FILES`] (spec #150's record kinds).
 pub fn is_corpus_file(path: &str) -> bool {
-    let class_file = (path.strip_prefix(CLASS_DIRECTORY))
-        .and_then(|rest| rest.strip_prefix("/class-"))
-        .is_some_and(|rest| {
-            !rest.contains('/') && Path::new(rest).extension().is_some_and(|e| e == "json")
-        });
-    class_file || CORPUS_FILES.contains(&path)
+    let in_directory = |directory: &str, prefix: &str| {
+        (path.strip_prefix(directory))
+            .and_then(|rest| rest.strip_prefix('/'))
+            .and_then(|rest| rest.strip_prefix(prefix))
+            .is_some_and(|rest| {
+                !rest.contains('/') && Path::new(rest).extension().is_some_and(|e| e == "json")
+            })
+    };
+    in_directory(CLASS_DIRECTORY, "class-")
+        || in_directory(SPELL_DIRECTORY, "spells-")
+        || CORPUS_FILES.contains(&path)
 }
 
 impl Lock {
@@ -212,9 +221,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_import_reads_class_species_background_feat_and_base_item_files() {
+    fn the_import_reads_class_spell_species_background_feat_and_base_item_files() {
         for path in [
             "data/class/class-fighter.json",
+            "data/spells/spells-xphb.json",
             "data/races.json",
             "data/backgrounds.json",
             "data/feats.json",
@@ -225,6 +235,8 @@ mod tests {
         for path in [
             "data/class/index.json",
             "data/class/fluff-class-fighter.json",
+            "data/spells/fluff-spells-xphb.json",
+            "data/spells/sources.json",
             "data/bestiary/bestiary-mm.json",
             "data/class/class-fighter.json.bak",
             "js/utils.js",
