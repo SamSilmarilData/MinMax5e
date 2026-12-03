@@ -556,7 +556,9 @@ fn render_alternatives(out: &mut String, ranked: &Ranked) {
 }
 
 /// The most origins a shown Build lists as DPR-neutral alternatives: on real content one
-/// factor class can hold billions (#176). No fixture Query's Build has as many.
+/// factor class can hold billions (#176). The number is a choice, not a measure: about a
+/// terminal screen of lines per Build, and more than any fixture Query's Build has, so the
+/// goldens list every origin. #176's owner ruling keeps it until the GUI.
 const ORIGINS_LISTED: usize = 32;
 
 /// An origin's difference from the shown Build on one line: its background, its scores,

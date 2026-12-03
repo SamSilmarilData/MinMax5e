@@ -13,10 +13,11 @@
 //! # Clamped scores
 //!
 //! An ability only prerequisites read is compared up to the highest prerequisite score
-//! that names it, and any score above that as equal to it (#176; #154's heads-up on #152):
-//! both pass every prerequisite, and stay above it after any increase, since increases
-//! never lower a score. So two arrays that differ only above those scores make the same
-//! kits by the same choices, and case 1 below merges them. Str, which compile reads, is
+//! that names it, and any score above that as equal to it (#176; #154's heads-up on #152).
+//! This is the top end of the origin join's clamp, and the [`origin`](crate::origin)
+//! module doc's "Scores clamped" argues why it changes no legal choice. So two arrays that
+//! differ only above those scores make the same kits by the same choices, and case 1
+//! below merges them. Str, which compile reads, is
 //! compared exactly. Were any increase in the pack to lower a score, nothing is clamped.
 //! Real content's prerequisites all ask for 13, which takes point buy's 191,587 arrays to
 //! 61,597 (unpinned: a reading of the XPHB pack, #176); the fixture pack's sole

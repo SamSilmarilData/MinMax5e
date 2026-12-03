@@ -13,10 +13,11 @@
 //! pack through `mm-cli solve`, built with `--release` so that the wall time is an
 //! optimised build's, and prints each one's work counters and wall time, which name no
 //! Content ID ([`work_counters`]); the shown Builds are left out. Each Query runs under
-//! [`ceiling::watch`] (#176): one whose memory passes the ceiling (8 GiB unless
-//! `--ceiling-gib` says otherwise), or still running after [`ceiling::DEFAULT_LIMIT`], is
-//! killed and said to be, which is a reading too, and the next Query runs. Each Query's
-//! line ends with the largest footprint the guard read ([`report`]).
+//! [`ceiling::watch`] (#176): one whose memory passes the ceiling
+//! ([`ceiling::DEFAULT_CEILING_GIB`] GiB unless `--ceiling-gib` says otherwise), or still
+//! running after [`ceiling::DEFAULT_LIMIT`], is killed and said to be, which is a reading
+//! too, and the next Query runs. Each Query's line ends with the largest footprint the
+//! guard read ([`report`]).
 //!
 //! It fails (exit 1) while any in-scope record has no encoding or one is stale, and errors
 //! (exit 2) if a step fails. Not a guard CI runs: CI never fetches the Corpus,
@@ -55,7 +56,31 @@ const STALE: &str = "Stale encodings: ";
 
 /// The S2′ Queries, each a level and a `--mode`: any class in scope, point buy, and the
 /// Encounter Baseline's target at the level, as `mm-cli solve` defaults to.
-pub const QUERIES: [(u8, &str); 4] = [(5, "nova"), (5, "sustained"), (8, "nova"), (8, "sustained")];
+pub const QUERIES: [(u8, Mode); 4] = [
+    (5, Mode::Nova),
+    (5, Mode::Sustained),
+    (8, Mode::Nova),
+    (8, Mode::Sustained),
+];
+
+/// A value of `mm-cli solve`'s `--mode`, as the S2′ Queries use it.
+#[derive(Clone, Copy, Debug)]
+pub enum Mode {
+    /// Ranks by Nova DPR (GLOSSARY.md).
+    Nova,
+    /// Ranks by Sustained DPR (GLOSSARY.md).
+    Sustained,
+}
+
+impl Mode {
+    /// The value `mm-cli solve --mode` takes, which [`run`] also prints.
+    const fn arg(self) -> &'static str {
+        match self {
+            Self::Nova => "nova",
+            Self::Sustained => "sustained",
+        }
+    }
+}
 
 /// The heading of `mm-cli solve`'s work counters, the first line [`work_counters`] keeps.
 const COUNTERS: &str = "S2′ counters";
@@ -120,7 +145,10 @@ pub fn run(root: &Path, ceiling: u64) -> Result<Outcome> {
         time: ceiling::DEFAULT_LIMIT,
     };
     for (level, mode) in QUERIES {
-        println!("S2′ Query: level {level}, {mode}, any class in scope, point buy");
+        println!(
+            "S2′ Query: level {level}, {}, any class in scope, point buy",
+            mode.arg()
+        );
         let mut solve = Command::new(&solver);
         solve
             .arg("solve")
@@ -214,13 +242,13 @@ fn within(command: &mut Command, limits: Limits) -> Result<Watched> {
 }
 
 /// `mm-cli solve`'s arguments for the S2′ Query at `level` in `mode`.
-fn query_args(level: u8, mode: &str) -> Vec<String> {
+fn query_args(level: u8, mode: Mode) -> Vec<String> {
     let level = level.to_string();
     [
         "--level",
         &level,
         "--mode",
-        mode,
+        mode.arg(),
         "--base-arrays",
         "point-buy",
     ]

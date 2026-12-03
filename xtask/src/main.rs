@@ -208,7 +208,7 @@ enum Command {
     /// Fetch the pinned Corpus, import it and validate the pack, then, with coverage
     /// complete, run the S2′ Queries on it, printing counts only (specs #150 and #152,
     /// local only). Fails while any in-scope record has no encoding or one is stale. Each
-    /// Query is killed past a memory ceiling or ten minutes, and said to be (#176).
+    /// Query is killed past a memory ceiling or a time limit, and said to be (#176).
     CorpusCheck {
         /// Each Query's memory ceiling, in GiB.
         #[arg(long, default_value_t = ceiling::DEFAULT_CEILING_GIB)]
