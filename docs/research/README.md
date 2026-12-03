@@ -32,6 +32,12 @@ The owner decided MinMax5e is a personal tool (ADR-0026), sourced from 5e.tools 
 | 14 | [Prior art and refinements](14-prior-art-and-refinements.md) | How others solve each hard problem: Darwiche's arithmetic circuits, BDD unique tables, MDP minimisation, salsa, skyline, any-k, VIPER, Rapier/Gurobi determinism, and existing 2024 tools (all evaluate; none search). Measured findings:<ul><li>BDD-style reduction removes another 1.8–2.4× of nodes, bit-identical.</li><li>One occupancy pass gives exact attribution, exact sensitivities, and a bit-exact "+1 to-hit = one AC lane".</li><li>Simple smite rules lose 2.3–35% against optimal play.</li></ul> | architecture.md rev 3, §10 |
 | 15 | [Problems ahead and methods](15-problems-ahead-and-methods.md) | The problems real content will raise, and the method the literature supports for each:<ul><li>oracle-free correctness: metamorphic and mutation testing (6 exact relations, about 57,000 checks, 0 violations, measured);</li><li>three-class curves: beam-stack search with a certified gap;</li><li>assumption-sensitive rankings: a minimax-regret lens;</li><li>trustworthy explanations: contrastive (Miller);</li><li>playable rotations: size-limited rule policies (OMDT);</li><li>noisy benchmarks: deterministic work counters.</li></ul> | 0047–0057 |
 
+### Measurements on real content, 2026-12-03
+
+| # | Note | Headline finding | ADRs |
+|---|---|---|---|
+| 16 | [S2′ on real content](16-s2-prime-on-real-content.md) | The four S2′ Queries on the XPHB Fighter and Paladin (spec #152), each under an 8 GiB memory ceiling:<ul><li>a Partition has 526 distinct kits at level 5 and 647 at level 8, not 10⁵–10⁶, in 14 Kit Shapes (a lower bound);</li><li>the bounds prune 75–79% of them, slack at most 0.32;</li><li>level 8 takes 25 s, the origin-and-feats join's time; before #176 rebuilt that join, no Query finished.</li></ul> | 0049, 0057 |
+
 ## Where the research contradicts the spec
 
 1. **Data source.** The spec's 5e.tools corpus is now used for personal use (ADR-0027), but its prose still can't be parsed into triggers (ADR-0002), and none of it may be committed to the public repo (ADR-0028).
